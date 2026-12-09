@@ -1,0 +1,46 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+
+      - name: Secret scan
+        run: |
+          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar xz gitleaks
+          ./gitleaks git --redact --verbose .
+
+      - name: Validate Kubernetes manifests (kustomize + kubeconform with CRD schemas)
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | tar xz -C "$RUNNER_TEMP" kubeconform
+          PATH="$RUNNER_TEMP:$PATH" ./scripts/validate-manifests.sh
+
+      - name: Lint Ansible
+        working-directory: ansible
+        run: |
+          pip install --quiet ansible-lint
+          ansible-galaxy collection install -r requirements.yml
+          ansible-lint playbooks/
+
+      - name: Render OpenWrt config from the examples
+        working-directory: ansible
+        run: |
+          if [ -f inventory/hosts.yml ]; then echo "live inventory present (private repo): skipping"; exit 0; fi
+          pip install --quiet ansible-core
+          ansible-galaxy collection install community.sops
+          cp inventory/hosts.yml.example inventory/hosts.yml
+          cp inventory/group_vars/all/vars.yml.example inventory/group_vars/all/vars.yml
+          cp inventory/group_vars/all/secrets.sops.yml.example inventory/group_vars/all/secrets.yml
+          ansible-playbook playbooks/openwrt.yml
+          ls -l ../openwrt
+
+      - uses: actions/setup-go@v5
+        with: { go-version-file: hardware/rack-led/controller/go.mod }
+      - name: Rack LED controller tests
+        working-directory: hardware/rack-led/controller
+        run: go vet ./... && go test ./...

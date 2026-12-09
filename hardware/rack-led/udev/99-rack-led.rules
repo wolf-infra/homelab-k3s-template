@@ -1,0 +1,12 @@
+# Gives the rack LED microcontroller a stable name: /dev/rack-led
+# Find your board's IDs with: udevadm info -a /dev/ttyACM0 | grep -E 'idVendor|idProduct'
+# Keep exactly ONE line uncommented.
+
+# Raspberry Pi Pico / RP2040 running TinyGo (USB CDC)
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2e8a", ATTRS{idProduct}=="000a", SYMLINK+="rack-led", GROUP="dialout", MODE="0660"
+
+# ESP32 dev board with a CP210x USB-UART bridge
+# SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", SYMLINK+="rack-led", GROUP="dialout", MODE="0660"
+
+# ESP32 dev board with a CH340 USB-UART bridge
+# SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", SYMLINK+="rack-led", GROUP="dialout", MODE="0660"

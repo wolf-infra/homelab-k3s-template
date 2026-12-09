@@ -1,0 +1,64 @@
+# Rack status LED controller (hardware/rack-led). Pinned to the node the
+# microcontroller is plugged into; talks to it over /dev/rack-led.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rack-led
+  labels:
+    pod-security.kubernetes.io/enforce: privileged   # host serial device access
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: rack-led, namespace: rack-led }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: rack-led }
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [list]
+  - apiGroups: [longhorn.io]
+    resources: [nodes]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: rack-led }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: rack-led }
+subjects: [{ kind: ServiceAccount, name: rack-led, namespace: rack-led }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: rack-led, namespace: rack-led }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }   # one writer on the serial port
+  selector: { matchLabels: { app: rack-led } }
+  template:
+    metadata: { labels: { app: rack-led } }
+    spec:
+      serviceAccountName: rack-led
+      securityContext:
+        supplementalGroups: [20]   # Debian "dialout": owner group of /dev/rack-led (udev rule)
+      nodeSelector:
+        kubernetes.io/hostname: ${RACK_LED_NODE}
+      containers:
+        - name: controller
+          image: ${RACK_LED_IMAGE}
+          env:
+            - { name: SLOTS, value: "${RACK_LED_SLOTS}" }
+            - { name: DEVICE, value: /dev/rack-led }
+          securityContext:
+            # ponytail: privileged is the simplest way to reach a host char device;
+            # swap for a device plugin (e.g. generic-device-plugin) if that bothers you.
+            privileged: true
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - { name: dev, mountPath: /dev/rack-led }
+          resources:
+            requests: { cpu: 5m, memory: 16Mi }
+            limits: { memory: 64Mi }
+      volumes:
+        - name: dev
+          hostPath: { path: /dev/rack-led, type: CharDevice }

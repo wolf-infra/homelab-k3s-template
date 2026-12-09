@@ -1,0 +1,37 @@
+# Rendered into the monitoring/alertmanager-config Secret by bootstrap.yml.
+route:
+  receiver: notify
+  group_by: [alertname, namespace]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 12h
+  routes:
+    # Always-firing heartbeat -> healthchecks.io. If the pings stop, the cluster (or its
+    # alerting) is dead and healthchecks.io tells you from the outside.
+    - matchers: ['alertname = "Watchdog"']
+      receiver: healthchecks
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 2m
+    - matchers: ['alertname = "InfoInhibitor"']
+      receiver: blackhole
+    - matchers: ['severity = "info"']
+      receiver: blackhole
+receivers:
+  - name: blackhole
+  - name: healthchecks
+    webhook_configs:
+      - url: {{ healthchecks_ping_url | to_json }}
+        send_resolved: false
+  - name: notify
+{% if alert_provider == 'discord' %}
+    discord_configs:
+      - webhook_url: {{ alert_webhook_url | to_json }}
+{% elif alert_provider == 'slack' %}
+    slack_configs:
+      - api_url: {{ alert_webhook_url | to_json }}
+        send_resolved: true
+{% else %}
+    webhook_configs:
+      - url: {{ alert_webhook_url | to_json }}
+{% endif %}

@@ -1,0 +1,22 @@
+# Copy to hosts.yml. Gitignored in the template; `git add -f` it in your private repo.
+#
+# Topology:
+#   3 nodes  -> all three in `server` (HA etcd quorum + workloads), `agent` empty.
+#   4+ nodes -> 3 highest-spec hosts in `server`, the rest in `agent`.
+# Never run 2 or 4 servers: etcd needs an odd count, and 4 tolerates no more failures than 3.
+#
+# IPs come from OpenWrt static DHCP reservations rendered from this file
+# (servers VLAN: .11-.99 reserved hosts, .53 is AdGuard, .100-.199 DHCP pool, .200+ MetalLB).
+# MACs use the locally administered 02:00:00:* range as placeholders: replace with yours.
+k3s_cluster:
+  children:
+    server:
+      hosts:
+        k3s-srv-01: { ansible_host: 10.10.20.11, mac: "02:00:00:00:20:11" }
+        k3s-srv-02: { ansible_host: 10.10.20.12, mac: "02:00:00:00:20:12" }
+        k3s-srv-03: { ansible_host: 10.10.20.13, mac: "02:00:00:00:20:13" }
+    agent:
+      hosts:
+        k3s-agt-01: { ansible_host: 10.10.20.21, mac: "02:00:00:00:20:21" }
+  vars:
+    ansible_user: debian

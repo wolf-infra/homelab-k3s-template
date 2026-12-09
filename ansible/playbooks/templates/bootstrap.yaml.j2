@@ -1,0 +1,93 @@
+apiVersion: v1
+kind: Namespace
+metadata: { name: cert-manager }
+---
+apiVersion: v1
+kind: Namespace
+metadata: { name: longhorn-system }
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels: { pod-security.kubernetes.io/enforce: privileged }
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: grafana-admin, namespace: monitoring }
+stringData:
+  admin-user: admin
+  admin-password: {{ grafana_admin_password | to_json }}
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: alertmanager-config, namespace: monitoring }
+stringData:
+  alertmanager.yaml: {{ lookup('template', 'alertmanager.yaml.j2') | to_json }}
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: sops-age, namespace: flux-system }
+stringData:
+  age.agekey: {{ lookup('env', 'SOPS_AGE_KEY') | to_json }}
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: flux-system, namespace: flux-system }
+stringData:
+  username: git
+  password: {{ flux_git_token | to_json }}
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: cloudflare-api-token, namespace: cert-manager }
+stringData:
+  api-token: {{ cloudflare_api_token | to_json }}
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: longhorn-backup, namespace: longhorn-system }
+stringData:
+  AWS_ACCESS_KEY_ID: {{ s3_access_key | to_json }}
+  AWS_SECRET_ACCESS_KEY: {{ s3_secret_key | to_json }}
+  AWS_ENDPOINTS: {{ ('https://' ~ s3_endpoint_host) | to_json }}
+---
+# LUKS key for the longhorn-offsite StorageClass: backups in R2 are encrypted blocks.
+# Lose it and those backups are unreadable: it lives in secrets.sops.yml (age key in 1Password).
+apiVersion: v1
+kind: Secret
+metadata: { name: longhorn-crypto, namespace: longhorn-system }
+stringData:
+  CRYPTO_KEY_VALUE: {{ longhorn_crypto_key | to_json }}
+  CRYPTO_KEY_PROVIDER: secret
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: backup-guard, namespace: longhorn-system }
+stringData:
+  PUSH_URL: {{ backup_guard_push_url | to_json }}
+  BUCKET: {{ s3_bucket | to_json }}
+  BUDGET_GB: {{ backup_budget_gb | default(9) | string | to_json }}
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: alert-webhook, namespace: flux-system }
+stringData:
+  address: {{ alert_webhook_url | to_json }}
+---
+# Every ${VAR} under kubernetes/ is substituted from here by Flux.
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: cluster-settings, namespace: flux-system }
+data:
+  DOMAIN: {{ domain | to_json }}
+  ACME_EMAIL: {{ acme_email | to_json }}
+  TIMEZONE: {{ timezone | to_json }}
+  ALERT_PROVIDER: {{ alert_provider | to_json }}
+  METALLB_RANGE: {{ metallb_range | to_json }}
+  TRAEFIK_IP: {{ traefik_ip | to_json }}
+  ADGUARD_IP: {{ adguard_ip | to_json }}
+  LONGHORN_BACKUP_TARGET: {{ ('s3://' ~ s3_bucket ~ '@' ~ s3_region ~ '/longhorn') | to_json }}
+  RACK_LED_NODE: {{ rack_led_host | default('') | to_json }}
+  RACK_LED_SLOTS: {{ rack_led_slots | default([]) | join(',') | to_json }}
+  RACK_LED_IMAGE: {{ rack_led_image | default('') | to_json }}

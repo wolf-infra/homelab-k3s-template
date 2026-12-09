@@ -1,0 +1,11 @@
+# Full build, idempotent: re-run any time.
+#   cd ansible && ansible-playbook playbooks/site.yml
+# Upgrading K3s on a live HA cluster: bump k3s_version, then add `-e k3s_server_serial=1`.
+- name: Prepare nodes
+  ansible.builtin.import_playbook: prepare.yml
+
+- name: Install K3s
+  ansible.builtin.import_playbook: k3s.orchestration.site
+
+- name: Bootstrap Flux
+  ansible.builtin.import_playbook: bootstrap.yml

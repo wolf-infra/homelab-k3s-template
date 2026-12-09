@@ -1,0 +1,7 @@
+# Pinned versions outside Kubernetes. Renovate bumps these via the comments.
+# (Chart versions live in the HelmReleases under kubernetes/.)
+
+# renovate: datasource=github-releases depName=k3s-io/k3s
+k3s_version: v1.37.3+k3s1
+# renovate: datasource=github-releases depName=controlplaneio-fluxcd/flux-operator
+flux_operator_version: v0.64.1

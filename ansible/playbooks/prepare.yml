@@ -1,0 +1,129 @@
+- name: Prepare Debian nodes
+  hosts: k3s_cluster
+  become: true
+  tasks:
+    - name: Set hostname to the inventory name (K3s node name, rack LED slot)
+      ansible.builtin.hostname:
+        name: "{{ inventory_hostname }}"
+
+    - name: Install base packages and Longhorn prerequisites
+      ansible.builtin.apt:
+        name: [open-iscsi, nfs-common, cryptsetup, unattended-upgrades]
+        update_cache: true
+
+    - name: Enable automatic security updates (no automatic reboots)
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/20auto-upgrades
+        mode: "0644"
+        content: |
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+
+    - name: Harden SSH (keys only, no root)
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/10-hardening.conf
+        mode: "0644"
+        content: |
+          PermitRootLogin no
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+        validate: /usr/sbin/sshd -t -f %s
+      notify: Restart ssh
+
+    - name: Disable swap now (etcd and the kubelet want predictable memory)
+      ansible.builtin.command: swapoff -a
+      when: ansible_swaptotal_mb | default(0) > 0
+      changed_when: true
+
+    - name: Disable swap at boot
+      ansible.builtin.replace:
+        path: /etc/fstab
+        regexp: '^([^#].*\sswap\s.*)$'
+        replace: '# \1'
+
+    - name: Raise inotify limits (log agents, many pods)
+      ansible.posix.sysctl:
+        name: "{{ item.key }}"
+        value: "{{ item.value }}"
+        sysctl_file: /etc/sysctl.d/90-k3s.conf
+      loop: "{{ {'fs.inotify.max_user_instances': 8192, 'fs.inotify.max_user_watches': 524288} | dict2items }}"
+
+    - name: Create journald drop-in directory
+      ansible.builtin.file:
+        path: /etc/systemd/journald.conf.d
+        state: directory
+        mode: "0755"
+
+    - name: Cap the systemd journal (256 GB disks, logs go to VictoriaLogs anyway)
+      ansible.builtin.copy:
+        dest: /etc/systemd/journald.conf.d/10-size.conf
+        mode: "0644"
+        content: |
+          [Journal]
+          SystemMaxUse=500M
+      notify: Restart journald
+
+    - name: Enable iscsid (Longhorn attaches volumes over iSCSI)
+      ansible.builtin.systemd_service:
+        name: iscsid
+        enabled: true
+        state: started
+
+    - name: Add NetBird apt repository
+      ansible.builtin.deb822_repository:
+        name: netbird
+        uris: https://pkgs.netbird.io/debian
+        suites: stable
+        components: main
+        signed_by: https://pkgs.netbird.io/debian/public.key
+
+    - name: Install NetBird
+      ansible.builtin.apt:
+        name: netbird
+        update_cache: true
+
+    - name: Install NetBird service
+      ansible.builtin.command: netbird service install
+      args:
+        creates: /etc/systemd/system/netbird.service
+
+    - name: Start NetBird service
+      ansible.builtin.systemd_service:
+        name: netbird
+        enabled: true
+        state: started
+
+    - name: Check NetBird status
+      ansible.builtin.command: netbird status
+      register: netbird_status
+      changed_when: false
+      failed_when: false
+
+    - name: Join the NetBird network
+      ansible.builtin.command: netbird up --setup-key {{ netbird_setup_key | quote }}
+      when: "'Management: Connected' not in netbird_status.stdout"
+      changed_when: true
+      no_log: true
+
+    - name: Install rack LED udev rule (stable /dev/rack-led)
+      ansible.builtin.copy:
+        src: ../../hardware/rack-led/udev/99-rack-led.rules
+        dest: /etc/udev/rules.d/99-rack-led.rules
+        mode: "0644"
+      when: inventory_hostname == rack_led_host | default('')
+      notify: Reload udev
+
+  handlers:
+    - name: Restart journald
+      ansible.builtin.systemd_service:
+        name: systemd-journald
+        state: restarted
+
+    - name: Restart ssh
+      ansible.builtin.systemd_service:
+        name: ssh
+        state: restarted
+
+    - name: Reload udev
+      ansible.builtin.shell: udevadm control --reload && udevadm trigger
+      changed_when: true

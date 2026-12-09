@@ -1,0 +1,60 @@
+# Copy to vars.yml. Not secret but personal: gitignored in the template,
+# `git add -f` it in your private repo. Secrets go in secrets.sops.yml.
+
+# --- Identity -----------------------------------------------------------------
+domain: lab.example.com                          # each service gets <name>.<domain> + its own cert
+acme_email: admin@example.com
+git_repo_url: https://github.com/your-user/homelab.git   # your PRIVATE repo, Flux syncs from it
+timezone: America/Toronto
+alert_provider: discord                          # discord | slack | generic (Flux + Alertmanager notifications)
+
+# --- Network plan ---------------------------------------------------------------
+# Per VLAN: .1 router | .2-.99 static reservations | .100-.199 DHCP pool | servers: .200-.250 MetalLB
+#   forward_to:   zones this VLAN may open connections to (internet is always allowed)
+#   router_admin: may reach LuCI/SSH on the router
+#   dns: adguard  DHCP hands out AdGuard directly (+ router as backup). Default: router,
+#                 which forwards to AdGuard and falls back upstream (no hole into servers)
+#   force_dns:    block DNS/DoT to the internet so clients can't bypass the router
+vlans:
+  - { name: trusted, id: 10, net: 10.10.10, forward_to: [servers, iot, gaming, guest, mgmt], router_admin: true, dns: adguard }
+  - { name: servers, id: 20, net: 10.10.20 }
+  - { name: iot,     id: 30, net: 10.10.30, force_dns: true }
+  - { name: gaming,  id: 40, net: 10.10.40 }
+  - { name: guest,   id: 50, net: 10.10.50, force_dns: true }
+  - { name: mgmt,    id: 99, net: 10.10.99, router_admin: true }
+
+# DSA port names on the router (Archer A6 v3: lan1-lan4 + wan).
+router_trunk_ports: [lan1]                       # to the managed switch: every VLAN tagged
+router_access_ports: { trusted: [lan2, lan3, lan4] }
+upstream_dns: [1.1.1.1, 9.9.9.9]                 # router fallback when AdGuard is down
+
+metallb_range: 10.10.20.200-10.10.20.250
+traefik_ip: 10.10.20.200
+adguard_ip: 10.10.20.53                          # outside the DHCP pool, added to the MetalLB pool
+
+# Non-cluster reservations (k3s nodes come from hosts.yml automatically).
+dhcp_reservations:
+  - { name: switch,    mac: "02:00:00:00:99:02", ip: 10.10.99.2 }
+  - { name: gaming-pc, mac: "02:00:00:00:40:10", ip: 10.10.40.10 }
+
+# --- Wi-Fi ----------------------------------------------------------------------
+# Copy each radio's `path` and `band` from the stock /etc/config/wireless on YOUR router.
+wifi_country: CA
+wifi_radios:
+  radio0: { band: 5g, channel: 36, htmode: VHT80, path: "REPLACE/with/stock/radio0/path" }
+  radio1: { band: 2g, channel: 1,  htmode: HT20,  path: "REPLACE/with/stock/radio1/path" }
+wifi_ssids:
+  trusted: HomeLab
+  iot: HomeLab-IoT
+  guest: HomeLab-Guest
+
+# --- Backups (S3-compatible: Cloudflare R2, Backblaze B2, ...) -----------------
+s3_endpoint_host: ACCOUNT_ID.r2.cloudflarestorage.com   # host only, no https://
+s3_region: auto                                          # R2: auto, B2: e.g. us-west-004
+s3_bucket: homelab-backups
+backup_budget_gb: 9                                      # tripwire under R2's 10 GB free tier
+
+# --- Rack status LED (optional, see hardware/rack-led) -------------------------
+rack_led_host: k3s-srv-01                        # node the microcontroller is plugged into
+rack_led_slots: [k3s-srv-01, k3s-srv-02, k3s-srv-03, k3s-agt-01]   # top-to-bottom LED order, "-" = empty slot
+rack_led_image: ghcr.io/your-user/homelab/rack-led-controller:latest

@@ -1,0 +1,43 @@
+# Seeds the cluster with the few things that can't come from git:
+# the age key, Flux's git credentials, provider tokens and cluster-settings.
+# Everything else is reconciled by Flux from kubernetes/.
+- name: Bootstrap Flux
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  environment:
+    KUBECONFIG: "{{ kubeconfig | expanduser }}"
+  vars:
+    kubectl: kubectl --context {{ cluster_context }}
+  tasks:
+    - name: Require the age private key
+      ansible.builtin.assert:
+        that: lookup('env', 'SOPS_AGE_KEY') | length > 0
+        fail_msg: export SOPS_AGE_KEY="$(op read 'op://Homelab/sops-age-key/password')"
+
+    - name: Install Flux Operator
+      ansible.builtin.command: >-
+        {{ kubectl }} apply --server-side
+        -f https://github.com/controlplaneio-fluxcd/flux-operator/releases/download/{{ flux_operator_version }}/install.yaml
+      changed_when: false
+
+    - name: Wait for the FluxInstance CRD
+      ansible.builtin.command: >-
+        {{ kubectl }} wait --for condition=established --timeout=120s
+        crd/fluxinstances.fluxcd.controlplane.io
+      changed_when: false
+
+    - name: Apply secrets and cluster-settings
+      ansible.builtin.command:
+        cmd: "{{ kubectl }} apply -f -"
+        stdin: "{{ lookup('template', 'bootstrap.yaml.j2') }}"
+      register: seeded
+      changed_when: "' created' in seeded.stdout or ' configured' in seeded.stdout"
+      no_log: true
+
+    - name: Apply FluxInstance (Flux starts syncing kubernetes/flux)
+      ansible.builtin.command:
+        cmd: "{{ kubectl }} apply -f -"
+        stdin: "{{ lookup('template', 'flux-instance.yaml.j2') }}"
+      register: flux
+      changed_when: "' created' in flux.stdout or ' configured' in flux.stdout"

@@ -1,0 +1,28 @@
+# Derived settings for the k3s-io/k3s-ansible collection.
+# Edit vars.yml / secrets.sops.yml instead of this file.
+token: "{{ k3s_token }}"
+api_endpoint: "{{ hostvars[groups['server'][0]]['ansible_host'] }}"
+cluster_context: homelab
+kubeconfig: ~/.kube/homelab.yaml
+k3s_server_config_mode: "0600"   # config holds the S3 secret key
+
+server_config_yaml: "{{ k3s_server_config | to_nice_yaml }}"
+# Every registry is mirrored peer-to-peer: an image pulled once is served from the LAN.
+registries_config_yaml: |
+  mirrors:
+    "*":
+k3s_server_config:
+  # Traefik via Flux, MetalLB instead of Klipper, Longhorn instead of local-path
+  # (two default StorageClasses would make PVCs land on whichever is newest).
+  disable: [traefik, servicelb, local-storage]
+  embedded-registry: true        # Spegel: nodes pull images from each other (see registries below)
+  secrets-encryption: true
+  etcd-s3: true                  # etcd snapshots off-site: without them the cluster can't be restored
+  etcd-s3-endpoint: "{{ s3_endpoint_host }}"
+  etcd-s3-region: "{{ s3_region }}"
+  etcd-s3-bucket: "{{ s3_bucket }}"
+  etcd-s3-folder: etcd
+  etcd-s3-retention: 5            # ~5 small full snapshots off-site (a few MB each, compressed)
+  etcd-snapshot-compress: true
+  etcd-s3-access-key: "{{ s3_access_key }}"
+  etcd-s3-secret-key: "{{ s3_secret_key }}"

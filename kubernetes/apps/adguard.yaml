@@ -1,0 +1,86 @@
+# Cluster-hosted DNS sinkhole. LAN clients reach it at ${ADGUARD_IP}:53, either
+# directly (trusted VLAN) or through the router's dnsmasq (every other VLAN).
+# First run: open https://adguard.${DOMAIN}, keep the admin UI on port 3000 in the
+# setup wizard, then add a DNS rewrite *.${DOMAIN} -> ${TRAEFIK_IP}.
+apiVersion: v1
+kind: Namespace
+metadata: { name: adguard }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: adguard-data, namespace: adguard }
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn-offsite   # filters, rewrites, clients: worth keeping off-site
+  resources: { requests: { storage: 2Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: adguard, namespace: adguard }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }   # RWO volume: never two pods at once
+  selector: { matchLabels: { app: adguard } }
+  template:
+    metadata: { labels: { app: adguard } }
+    spec:
+      containers:
+        - name: adguard
+          image: adguard/adguardhome:v1.0.2
+          env: [{ name: TZ, value: "${TIMEZONE}" }]
+          ports:
+            - { name: dns-udp, containerPort: 53, protocol: UDP }
+            - { name: dns-tcp, containerPort: 53, protocol: TCP }
+            - { name: http, containerPort: 3000, protocol: TCP }
+          volumeMounts:
+            - { name: data, mountPath: /opt/adguardhome/conf, subPath: conf }
+            - { name: data, mountPath: /opt/adguardhome/work, subPath: work }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: adguard-data }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: adguard-dns
+  namespace: adguard
+  annotations:
+    metallb.io/loadBalancerIPs: ${ADGUARD_IP}
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local   # keep real client IPs (per-device stats for the trusted VLAN)
+  selector: { app: adguard }
+  ports:
+    - { name: dns-udp, port: 53, targetPort: 53, protocol: UDP }
+    - { name: dns-tcp, port: 53, targetPort: 53, protocol: TCP }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: adguard-http, namespace: adguard }
+spec:
+  selector: { app: adguard }
+  ports: [{ name: http, port: 80, targetPort: 3000 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: adguard
+  namespace: adguard
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: AdGuard Home
+    gethomepage.dev/group: Network
+    gethomepage.dev/icon: adguard-home.png
+spec:
+  tls: [{ hosts: ["adguard.${DOMAIN}"], secretName: adguard-tls }]
+  rules:
+    - host: adguard.${DOMAIN}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: adguard-http, port: { number: 80 } } }

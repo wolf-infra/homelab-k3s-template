@@ -1,0 +1,11 @@
+# Copy to .sops.yaml and replace the recipient with YOUR age public key
+# (`age-keygen` prints it; the private key goes to 1Password, never to disk in the repo).
+# The public key is not secret: commit .sops.yaml in your private repo.
+creation_rules:
+  # Kubernetes Secrets: only encrypt the values, keep the YAML diffable.
+  - path_regex: kubernetes/.*\.sops\.ya?ml$
+    encrypted_regex: ^(data|stringData)$
+    age: age1examplexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  # Ansible vars: encrypt every value.
+  - path_regex: ansible/.*\.sops\.ya?ml$
+    age: age1examplexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx

@@ -1,0 +1,19 @@
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  - repo: local
+    hooks:
+      - id: sops-encrypted
+        name: "*.sops.yml files must be SOPS-encrypted"
+        language: system
+        files: \.sops\.ya?ml$
+        entry: bash -c 'for f in "$@"; do grep -q "^sops:" "$f" || { echo "NOT ENCRYPTED: $f (run sops -e -i $f)"; exit 1; }; done' --
+
+      - id: no-rendered-openwrt
+        name: rendered OpenWrt config must never be committed
+        language: fail
+        entry: "openwrt/ holds plaintext PPPoE and Wi-Fi keys"
+        files: ^openwrt/(?!README\.md$)

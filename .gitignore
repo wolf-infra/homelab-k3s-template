@@ -1,0 +1,27 @@
+# --- Live config: never in the public template -------------------------------
+# In your PRIVATE repo, review each file, then track it once with `git add -f`.
+# (secrets.sops.yml only AFTER `sops -e -i`; the pre-commit hook enforces it.)
+ansible/inventory/hosts.yml
+ansible/inventory/group_vars/all/vars.yml
+ansible/inventory/group_vars/all/secrets.sops.yml
+ansible/inventory/group_vars/all/secrets.yml
+bare-metal/preseed.cfg
+
+# --- Never commit, not even in the private repo -------------------------------
+# Rendered OpenWrt config contains plaintext PPPoE + Wi-Fi keys.
+openwrt/*
+!openwrt/README.md
+*.kubeconfig
+.kubeconfig
+kubeconfig*
+.env
+.env.*
+*.agekey
+age.key
+*.retry
+
+# --- Tooling ------------------------------------------------------------------
+.DS_Store
+*.stl
+*.3mf
+hardware/rack-led/controller/rack-led

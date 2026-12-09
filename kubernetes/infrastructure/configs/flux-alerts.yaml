@@ -1,0 +1,18 @@
+# Push a message when any Flux sync or Helm release fails.
+# Provider type + webhook come from vars.yml (alert_provider) / secrets (alert_webhook_url).
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata: { name: alerts, namespace: flux-system }
+spec:
+  type: ${ALERT_PROVIDER}
+  secretRef: { name: alert-webhook }
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata: { name: flux-failures, namespace: flux-system }
+spec:
+  providerRef: { name: alerts }
+  eventSeverity: error
+  # Kustomizations wait on their HelmReleases, so a failed chart surfaces here too.
+  eventSources:
+    - { kind: Kustomization, name: "*" }

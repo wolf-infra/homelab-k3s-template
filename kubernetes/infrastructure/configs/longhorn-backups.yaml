@@ -1,0 +1,96 @@
+# Backup policy, sized for R2's 10 GB free tier:
+#   - Off-site is OPT-IN: only volumes on the `longhorn-offsite` StorageClass (app state:
+#     configs, SQLite, small DBs) go to R2, LUKS-encrypted. Bulk data and metrics/logs never do.
+#   - Every other volume gets local snapshots only (undo button, costs local disk, not R2).
+#   - Backups are incremental: only changed 2 MiB blocks are uploaded, unchanged blocks are
+#     shared between backups, and blocks no backup references any more are deleted.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata: { name: longhorn-offsite }
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Retain            # app state: never auto-delete with the PVC
+parameters:
+  numberOfReplicas: "3"
+  staleReplicaTimeout: "2880"
+  fsType: ext4
+  dataLocality: best-effort
+  recurringJobSelector: '[{"name":"offsite","isGroup":true}]'
+  encrypted: "true"
+  csi.storage.k8s.io/provisioner-secret-name: longhorn-crypto
+  csi.storage.k8s.io/provisioner-secret-namespace: longhorn-system
+  csi.storage.k8s.io/node-publish-secret-name: longhorn-crypto
+  csi.storage.k8s.io/node-publish-secret-namespace: longhorn-system
+  csi.storage.k8s.io/node-stage-secret-name: longhorn-crypto
+  csi.storage.k8s.io/node-stage-secret-namespace: longhorn-system
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata: { name: offsite-daily, namespace: longhorn-system }
+spec:
+  task: backup
+  cron: "0 3 * * *"
+  groups: [offsite]
+  retain: 7
+  concurrency: 1
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata: { name: offsite-weekly, namespace: longhorn-system }
+spec:
+  task: backup
+  cron: "0 4 * * 0"
+  groups: [offsite]
+  retain: 2
+  concurrency: 1
+---
+# Volumes without a recurring-job label fall in "default": local snapshots, nothing leaves the cluster.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata: { name: local-snapshots, namespace: longhorn-system }
+spec:
+  task: snapshot
+  cron: "30 2 * * *"
+  groups: [default]
+  retain: 3
+  concurrency: 2
+---
+# Tripwire (like the old restic 9 GB check): measures the whole bucket (etcd + Longhorn)
+# daily and reports to an Uptime Kuma push monitor. Over budget -> DOWN; no push at all
+# (job broken) -> Kuma alerts on the missing heartbeat. Overage isn't a disaster
+# (~US$0.015/GB-month), this is about noticing early.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup-guard
+  namespace: longhorn-system
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled   # keep the shell ${vars} below intact
+spec:
+  schedule: "0 6 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: guard
+              image: rclone/rclone:1.76.0
+              envFrom:
+                - secretRef: { name: longhorn-backup }   # AWS_ACCESS_KEY_ID / SECRET / ENDPOINTS
+                - secretRef: { name: backup-guard }      # PUSH_URL, BUCKET, BUDGET_GB
+              command: [sh, -c]
+              args:
+                - |
+                  set -eu
+                  bytes=$(rclone size --json ":s3,provider=Cloudflare,env_auth=true,endpoint='$AWS_ENDPOINTS':$BUCKET" \
+                    | sed -n 's/.*"bytes":\([0-9]*\).*/\1/p')
+                  gb=$(awk "BEGIN{printf \"%.2f\", $bytes/1e9}")
+                  status=up; [ "$bytes" -gt $((BUDGET_GB * 1000000000)) ] && status=down
+                  echo "bucket=$BUCKET size=${gb}GB budget=${BUDGET_GB}GB status=$status"
+                  wget -qO- "$PUSH_URL?status=$status&msg=${gb}GB%20of%20${BUDGET_GB}GB&ping=" >/dev/null
+              resources:
+                requests: { cpu: 10m, memory: 32Mi }
+                limits: { memory: 128Mi }

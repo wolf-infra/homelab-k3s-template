@@ -1,0 +1,17 @@
+# Storage classes (the default `longhorn` class comes from the chart: 3 replicas, local snapshots):
+#   longhorn          3 replicas, daily local snapshots           -> general app data
+#   longhorn-offsite  3 replicas, encrypted, backed up to R2      -> app state you can't lose
+#   longhorn-bulk     2 replicas, no snapshots, no backups        -> metrics, logs, caches
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata: { name: longhorn-bulk }
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Delete
+parameters:
+  numberOfReplicas: "2"
+  staleReplicaTimeout: "2880"
+  fsType: ext4
+  dataLocality: best-effort
+  # A group with no jobs: keeps these volumes OUT of "default" (no snapshots of churny TSDBs).
+  recurringJobSelector: '[{"name":"none","isGroup":true}]'

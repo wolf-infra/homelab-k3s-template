@@ -1,0 +1,55 @@
+# Entry point synced by the FluxInstance (path: kubernetes/flux).
+# Order: controllers (charts + CRDs) -> configs (CRs using those CRDs) -> apps.
+# ${VARS} come from the cluster-settings ConfigMap seeded by ansible/playbooks/bootstrap.yml.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infra-controllers
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  sourceRef: { kind: GitRepository, name: flux-system }
+  path: ./kubernetes/infrastructure/controllers
+  prune: true
+  wait: true
+  decryption: { provider: sops, secretRef: { name: sops-age } }
+  postBuild:
+    substituteFrom: [{ kind: ConfigMap, name: cluster-settings }]
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infra-configs
+  namespace: flux-system
+spec:
+  dependsOn: [{ name: infra-controllers }]
+  interval: 30m
+  retryInterval: 2m
+  timeout: 5m
+  sourceRef: { kind: GitRepository, name: flux-system }
+  path: ./kubernetes/infrastructure/configs
+  prune: true
+  wait: true
+  decryption: { provider: sops, secretRef: { name: sops-age } }
+  postBuild:
+    substituteFrom: [{ kind: ConfigMap, name: cluster-settings }]
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: apps
+  namespace: flux-system
+spec:
+  dependsOn: [{ name: infra-configs }]
+  interval: 10m
+  retryInterval: 2m
+  timeout: 15m   # the monitoring chart takes a while on first install
+  sourceRef: { kind: GitRepository, name: flux-system }
+  path: ./kubernetes/apps
+  prune: true
+  wait: true
+  decryption: { provider: sops, secretRef: { name: sops-age } }
+  postBuild:
+    substituteFrom: [{ kind: ConfigMap, name: cluster-settings }]

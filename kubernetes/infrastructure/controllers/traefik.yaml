@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: Namespace
+metadata: { name: traefik }
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata: { name: traefik, namespace: traefik }
+spec:
+  interval: 24h
+  url: https://traefik.github.io/charts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata: { name: traefik, namespace: traefik }
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: traefik
+      version: 43.1.0
+      sourceRef: { kind: HelmRepository, name: traefik }
+  values:
+    deployment:
+      replicas: 2          # safe: certs come from cert-manager, not Traefik's single-instance ACME
+    # Never both replicas on one node: with externalTrafficPolicy Local, MetalLB can only
+    # move the IP to a node that runs a Traefik pod.
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels: { app.kubernetes.io/name: traefik, app.kubernetes.io/instance: traefik-traefik }
+    podDisruptionBudget:
+      enabled: true
+      maxUnavailable: 1    # node drains take one replica at a time
+    ingressClass:
+      enabled: true
+      isDefaultClass: true
+    ports:
+      web:
+        http:
+          redirections:
+            entryPoint: { to: websecure, scheme: https, permanent: true }
+    service:
+      annotations:
+        metallb.io/loadBalancerIPs: ${TRAEFIK_IP}
+      spec:
+        externalTrafficPolicy: Local   # keep real client IPs (access logs, IP allowlists, SSO)

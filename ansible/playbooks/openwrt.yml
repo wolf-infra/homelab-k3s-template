@@ -1,0 +1,16 @@
+# Renders full UCI config files into openwrt/ (gitignored: contains plaintext keys).
+#   cd ansible && ansible-playbook playbooks/openwrt.yml
+# Then review and copy them to the router yourself: see docs/02-network.md.
+- name: Render OpenWrt config
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    out_dir: "{{ playbook_dir }}/../../openwrt"
+  tasks:
+    - name: Render UCI files
+      ansible.builtin.template:
+        src: "openwrt/{{ item }}.j2"
+        dest: "{{ out_dir }}/{{ item }}"
+        mode: "0600"
+      loop: [network, dhcp, firewall, wireless]

@@ -1,0 +1,52 @@
+# {{ ansible_managed }}
+# dnsmasq forwards to AdGuard first; strictorder falls back upstream only when AdGuard
+# doesn't answer, so DNS survives a cluster outage (ads leak until it's back).
+
+config dnsmasq
+	option domainneeded '1'
+	option boguspriv '1'
+	option localise_queries '1'
+	option rebind_protection '1'
+	option rebind_localhost '1'
+	list rebind_domain '{{ domain }}'
+	option local '/lan/'
+	option domain 'lan'
+	option expandhosts '1'
+	option authoritative '1'
+	option readethers '1'
+	option leasefile '/tmp/dhcp.leases'
+	option noresolv '1'
+	option strictorder '1'
+	list server '{{ adguard_ip }}'
+{% for s in upstream_dns %}
+	list server '{{ s }}'
+{% endfor %}
+{% for v in vlans %}
+
+config dhcp '{{ v.name }}'
+	option interface '{{ v.name }}'
+	option start '100'
+	option limit '100'
+	option leasetime '12h'
+{% if v.dns | default('router') == 'adguard' %}
+	list dhcp_option '6,{{ adguard_ip }},{{ v.net }}.1'
+{% endif %}
+{% endfor %}
+
+config dhcp 'wan'
+	option interface 'wan'
+	option ignore '1'
+{% for h in groups['k3s_cluster'] | default([]) %}
+
+config host
+	option name '{{ h }}'
+	option mac '{{ hostvars[h].mac }}'
+	option ip '{{ hostvars[h].ansible_host }}'
+{% endfor %}
+{% for r in dhcp_reservations %}
+
+config host
+	option name '{{ r.name }}'
+	option mac '{{ r.mac }}'
+	option ip '{{ r.ip }}'
+{% endfor %}

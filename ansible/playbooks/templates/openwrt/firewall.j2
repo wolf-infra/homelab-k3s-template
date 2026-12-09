@@ -1,0 +1,56 @@
+# {{ ansible_managed }}
+# Default deny. Every allowed flow is listed below: if it isn't here, it's blocked.
+
+config defaults
+	option input 'REJECT'
+	option output 'ACCEPT'
+	option forward 'REJECT'
+	option synflood_protect '1'
+
+config zone
+	option name 'wan'
+	list network 'wan'
+	option input 'REJECT'
+	option output 'ACCEPT'
+	option forward 'REJECT'
+	option masq '1'
+	option mtu_fix '1'
+{% for v in vlans %}
+
+# --- {{ v.name }} (VLAN {{ v.id }}) ---
+config zone
+	option name '{{ v.name }}'
+	list network '{{ v.name }}'
+	option input '{{ "ACCEPT" if v.router_admin | default(false) else "REJECT" }}'
+	option output 'ACCEPT'
+	option forward 'REJECT'
+
+config forwarding
+	option src '{{ v.name }}'
+	option dest 'wan'
+{% for d in v.forward_to | default([]) %}
+
+config forwarding
+	option src '{{ v.name }}'
+	option dest '{{ d }}'
+{% endfor %}
+{% if not v.router_admin | default(false) %}
+
+config rule
+	option name 'Allow-DHCP-DNS-{{ v.name }}'
+	option src '{{ v.name }}'
+	option proto 'tcp udp'
+	option dest_port '53 67'
+	option target 'ACCEPT'
+{% endif %}
+{% if v.force_dns | default(false) %}
+
+config rule
+	option name 'Block-External-DNS-{{ v.name }}'
+	option src '{{ v.name }}'
+	option dest 'wan'
+	option proto 'tcp udp'
+	option dest_port '53 853'
+	option target 'REJECT'
+{% endif %}
+{% endfor %}

@@ -1,0 +1,45 @@
+# {{ ansible_managed }}
+# DSA bridge VLAN filtering: one bridge, one bridge-vlan + interface per VLAN.
+
+config interface 'loopback'
+	option device 'lo'
+	option proto 'static'
+	option ipaddr '127.0.0.1'
+	option netmask '255.0.0.0'
+
+config globals 'globals'
+	option packet_steering '1'
+
+config device
+	option name 'br-lan'
+	option type 'bridge'
+{% for p in (router_trunk_ports + router_access_ports.values() | flatten) | unique %}
+	list ports '{{ p }}'
+{% endfor %}
+{% for v in vlans %}
+
+config bridge-vlan
+	option device 'br-lan'
+	option vlan '{{ v.id }}'
+{% for p in router_trunk_ports %}
+	list ports '{{ p }}:t'
+{% endfor %}
+{% for p in router_access_ports[v.name] | default([]) %}
+	list ports '{{ p }}:u*'
+{% endfor %}
+
+config interface '{{ v.name }}'
+	option device 'br-lan.{{ v.id }}'
+	option proto 'static'
+	option ipaddr '{{ v.net }}.1'
+	option netmask '255.255.255.0'
+{% endfor %}
+
+# ISP modem in bridge mode: the router does PPPoE. IPv4 only (IPv6 is out of scope for v1).
+config interface 'wan'
+	option device 'wan'
+	option proto 'pppoe'
+	option username '{{ pppoe_username }}'
+	option password '{{ pppoe_password }}'
+	option peerdns '0'
+	option ipv6 '0'

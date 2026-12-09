@@ -1,0 +1,46 @@
+# {{ ansible_managed }}
+{% for name, r in wifi_radios.items() %}
+
+config wifi-device '{{ name }}'
+	option type 'mac80211'
+	option path '{{ r.path }}'
+	option band '{{ r.band }}'
+	option channel '{{ r.channel }}'
+	option htmode '{{ r.htmode }}'
+	option country '{{ wifi_country }}'
+	option cell_density '0'
+{% endfor %}
+{% set radio_2g = wifi_radios | dict2items | selectattr('value.band', 'equalto', '2g') | map(attribute='key') | first %}
+
+# Trusted: every band, WPA3/WPA2 mixed.
+{% for name, r in wifi_radios.items() %}
+
+config wifi-iface 'trusted_{{ name }}'
+	option device '{{ name }}'
+	option mode 'ap'
+	option network 'trusted'
+	option ssid '{{ wifi_ssids.trusted }}'
+	option encryption 'sae-mixed'
+	option key '{{ wifi_trusted_key }}'
+{% endfor %}
+
+# IoT: 2.4 GHz only, WPA2 for old devices, clients isolated, no fast roaming.
+config wifi-iface 'iot'
+	option device '{{ radio_2g }}'
+	option mode 'ap'
+	option network 'iot'
+	option ssid '{{ wifi_ssids.iot }}'
+	option encryption 'psk2'
+	option key '{{ wifi_iot_key }}'
+	option isolate '1'
+	option ieee80211r '0'
+
+# Guest: 2.4 GHz, clients isolated.
+config wifi-iface 'guest'
+	option device '{{ radio_2g }}'
+	option mode 'ap'
+	option network 'guest'
+	option ssid '{{ wifi_ssids.guest }}'
+	option encryption 'sae-mixed'
+	option key '{{ wifi_guest_key }}'
+	option isolate '1'

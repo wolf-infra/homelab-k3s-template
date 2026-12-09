@@ -1,0 +1,69 @@
+# 02 · Network: OpenWrt, VLANs, firewall, DNS
+
+## VLAN plan
+
+| VLAN | Subnet | Purpose | Can open connections to |
+|---|---|---|---|
+| 10 Trusted | 10.10.10.0/24 | Your devices, main SSID | everything |
+| 20 Servers | 10.10.20.0/24 | K3s nodes, MetalLB IPs | internet only |
+| 30 IoT | 10.10.30.0/24 | 2.4 GHz SSID, isolated | internet only (DNS forced through the router) |
+| 40 Gaming | 10.10.40.0/24 | Gaming PC, consoles | internet only (reachable *from* Trusted for Moonlight/Sunshine) |
+| 50 Guest | 10.10.50.0/24 | 2.4 GHz SSID, isolated | internet only (DNS forced through the router) |
+| 99 Mgmt | 10.10.99.0/24 | Router + switch admin | internet only (reachable *from* Trusted) |
+
+Addressing in every VLAN: `.1` is the router, `.2–.99` are reservations, `.100–.199` is the
+DHCP pool. In the Servers VLAN, `.53` is AdGuard and `.200–.250` belong to MetalLB.
+
+All of this lives in the `vlans:` block of `vars.yml`. Change it there, then re-render.
+
+## 1. Render
+
+```sh
+cd ansible && ansible-playbook playbooks/openwrt.yml   # writes openwrt/{network,dhcp,firewall,wireless}
+```
+
+Before applying, copy each radio's `path` from your router's stock `/etc/config/wireless`
+into `wifi_radios` in `vars.yml`.
+
+## 2. Apply (carefully: you can lock yourself out)
+
+1. Connect your laptop to **router port lan2–lan4**. Those ports become Trusted access ports,
+   so you keep access after the switch to VLANs.
+2. Back up first: `ssh root@192.168.1.1 sysupgrade -b /tmp/backup.tar.gz` and `scp` it off the router.
+3. Copy the files over and reboot:
+   ```sh
+   scp -O openwrt/{network,dhcp,firewall,wireless} root@192.168.1.1:/etc/config/
+   ssh root@192.168.1.1 reboot
+   ```
+4. Reconnect: the router is now `10.10.10.1`.
+5. If something goes wrong, use OpenWrt failsafe mode (hold reset during boot) and restore the backup.
+
+## 3. Managed switch (manual, in the switch web UI)
+
+| Port | Mode | VLANs |
+|---|---|---|
+| 1 (to router lan1) | Trunk | 10, 20, 30, 40, 50, 99 tagged |
+| 2–5 (nodes) | Access | 20 untagged (PVID 20) |
+| 6 (gaming PC) | Access | 40 untagged (PVID 40) |
+| 7–8 | spare / Trusted | 10 untagged |
+
+Give the switch's management interface **VLAN 99** with a reservation at `10.10.99.2`,
+then remove it from VLAN 1.
+
+## DNS flow
+
+```
+Trusted  ──► AdGuard 10.10.20.53 (direct; router as backup)
+others   ──► router dnsmasq ──► AdGuard ──(no answer)──► 1.1.1.1 / 9.9.9.9
+```
+
+- The router's `strictorder` setting tries AdGuard first and only uses upstream when AdGuard
+  doesn't answer. If the cluster is down, DNS keeps working; ads leak through until it's back.
+- `rebind_domain` lets `*.your-domain` resolve to private IPs.
+- In AdGuard, add one **DNS rewrite**: `*.your-domain → 10.10.20.200` (Traefik). That makes
+  every service reachable by name on the LAN.
+
+## Optional
+
+- **UPnP for consoles (Gaming VLAN):** install `luci-app-upnp` and restrict it to the `gaming` interface.
+- **IPv6** is out of scope for v1: the WAN runs IPv4 only.

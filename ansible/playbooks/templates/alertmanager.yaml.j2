@@ -24,14 +24,6 @@ receivers:
       - url: {{ healthchecks_ping_url | to_json }}
         send_resolved: false
   - name: notify
-{% if alert_provider == 'discord' %}
-    discord_configs:
-      - webhook_url: {{ alert_webhook_url | to_json }}
-{% elif alert_provider == 'slack' %}
-    slack_configs:
-      - api_url: {{ alert_webhook_url | to_json }}
-        send_resolved: true
-{% else %}
+    # ntfy turns Alertmanager's webhook JSON into a readable push via its built-in template.
     webhook_configs:
-      - url: {{ alert_webhook_url | to_json }}
-{% endif %}
+      - url: {{ (ntfy_url ~ '?template=alertmanager') | to_json }}

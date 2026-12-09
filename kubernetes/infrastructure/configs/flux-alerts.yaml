@@ -1,11 +1,11 @@
-# Push a message when any Flux sync or Helm release fails.
-# Provider type + webhook come from vars.yml (alert_provider) / secrets (alert_webhook_url).
+# Flux sync or Helm release failures go to Alertmanager, which routes them to ntfy with
+# everything else (one notification channel to configure).
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata: { name: alerts, namespace: flux-system }
 spec:
-  type: ${ALERT_PROVIDER}
-  secretRef: { name: alert-webhook }
+  type: alertmanager
+  address: http://vmalertmanager-vm.monitoring.svc:9093/api/v2/alerts/
 ---
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Alert

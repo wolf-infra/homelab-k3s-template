@@ -2,7 +2,7 @@
 #   vmsingle  metrics store (PromQL-compatible, ~1/3 the RAM of Prometheus)
 #   vlsingle  log store (VictoriaLogs) fed by vlagent on every node
 #   vmalert   default kube-prometheus rules + ours below
-#   alertmanager -> Discord/Slack; the always-firing Watchdog -> healthchecks.io (dead-man switch)
+#   alertmanager -> ntfy (Flux failures included); the always-firing Watchdog -> healthchecks.io (dead-man switch)
 #   grafana   https://grafana.${DOMAIN}
 # Secrets (grafana-admin, alertmanager-config) are seeded by ansible bootstrap.
 apiVersion: v1

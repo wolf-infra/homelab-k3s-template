@@ -26,7 +26,7 @@ flowchart LR
 | LoadBalancer | MetalLB L2 | Stable IPs that move with the pod (`.53` DNS, `.200` ingress) |
 | Storage | Longhorn, 3 replicas, 25% disk reserve | Survives node loss; heals on its own when a node dies |
 | Backups | Opt-in **encrypted** off-site class → R2, sized for the 10 GB free tier | Incremental; a daily tripwire watches the bucket size |
-| Observability | Uptime Kuma + VictoriaMetrics/VictoriaLogs + Grafana + Homepage | ~1–1.5 GB of RAM; Discord alerts + healthchecks.io dead-man switch |
+| Observability | Uptime Kuma + VictoriaMetrics/VictoriaLogs + Grafana + Homepage | ~1–1.5 GB of RAM; ntfy alerts + healthchecks.io dead-man switch |
 | Secrets | SOPS + age, **age key in 1Password** | Encrypted in git, can't be lost |
 | Remote access | NetBird | Nothing on the router is exposed |
 | Hardware | 3D-printed trays + nameplates, single-MCU rack status LED | [hardware/](hardware/) |

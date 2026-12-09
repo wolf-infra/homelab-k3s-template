@@ -5,7 +5,7 @@
 | Is it up? | **Uptime Kuma** | `https://kuma.<domain>`, with status pages |
 | How is it doing? | **VictoriaMetrics + Grafana** | `https://grafana.<domain>` |
 | What did it log? | **VictoriaLogs** (vlagent on every node) | Grafana → Explore → VictoriaLogs |
-| Is something wrong? | **Alertmanager** → Discord/Slack | `alert_provider` + `alert_webhook_url` |
+| Is something wrong? | **Alertmanager** → ntfy push | `ntfy_url` |
 | Is the cluster itself dead? | **healthchecks.io** (dead-man switch) | `healthchecks_ping_url` |
 | What's in the lab? | **Homepage** | `https://home.<domain>` |
 
@@ -28,8 +28,12 @@ logs, rules, Alertmanager and Grafana. Estimated footprint: about **1–1.5 GB o
   ...) are installed by the chart's sync job.
 - **Homelab rules** (in `monitoring.yaml`): a Longhorn volume degraded or faulted, a Longhorn
   disk over 80%, a certificate expiring in under 14 days (meaning renewal is failing).
-- **Flux sync failures** come from Flux's own notification controller
-  (`kubernetes/infrastructure/configs/flux-alerts.yaml`).
+- **Flux sync failures** are sent by Flux to Alertmanager
+  (`kubernetes/infrastructure/configs/flux-alerts.yaml`), so they arrive on the same ntfy topic.
+- **Notifications** use [ntfy](https://ntfy.sh): install the phone app and subscribe to the
+  topic in `ntfy_url`. The topic name acts as the password, so make it long and random.
+  Another channel (Pushover, Telegram, email) is a one-receiver change in
+  `ansible/playbooks/templates/alertmanager.yaml.j2`.
 - **The dead-man switch:** the `Watchdog` alert always fires, and Alertmanager forwards it to
   healthchecks.io every 2 minutes. On healthchecks.io, create a check with a 5-minute period
   and a 5-minute grace time. If the pings stop, healthchecks.io notifies you from outside the cluster.

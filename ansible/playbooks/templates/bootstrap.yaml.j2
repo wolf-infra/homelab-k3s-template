@@ -69,12 +69,6 @@ stringData:
   BUCKET: {{ s3_bucket | to_json }}
   BUDGET_GB: {{ backup_budget_gb | default(9) | string | to_json }}
 ---
-apiVersion: v1
-kind: Secret
-metadata: { name: alert-webhook, namespace: flux-system }
-stringData:
-  address: {{ alert_webhook_url | to_json }}
----
 # Every ${VAR} under kubernetes/ is substituted from here by Flux.
 apiVersion: v1
 kind: ConfigMap
@@ -83,7 +77,6 @@ data:
   DOMAIN: {{ domain | to_json }}
   ACME_EMAIL: {{ acme_email | to_json }}
   TIMEZONE: {{ timezone | to_json }}
-  ALERT_PROVIDER: {{ alert_provider | to_json }}
   METALLB_RANGE: {{ metallb_range | to_json }}
   TRAEFIK_IP: {{ traefik_ip | to_json }}
   ADGUARD_IP: {{ adguard_ip | to_json }}

@@ -2,12 +2,36 @@
 
 ## 1. Install Debian on each node
 
-**Unattended install (recommended):** copy `bare-metal/preseed.cfg.example` to `preseed.cfg`
-(it's gitignored), then set a password hash and your SSH public key. Copy the Debian 13
-netinst ISO, `ventoy.json` and `preseed.cfg` to a [Ventoy](https://www.ventoy.net) USB stick,
-then boot each node from it. You get a full-disk LVM install with two volumes (64 GB for the OS, the rest mounted at
-`/var/lib/longhorn`), the `debian` user with your key
-and passwordless sudo, and SSH. Ansible sets the hostnames afterwards.
+**Unattended install (recommended).** Copy `bare-metal/preseed.cfg.example` to `preseed.cfg`
+(it's gitignored), then set a password hash and your SSH public key. Lay out a
+[Ventoy](https://www.ventoy.net) USB stick like this:
+
+```
+/debian-13-amd64-netinst.iso     # rename the downloaded ISO to exactly this
+/ventoy/ventoy.json              # from bare-metal/
+/ventoy/preseed.cfg              # your filled-in copy
+/ventoy/debian-grub.cfg          # from bare-metal/ventoy/
+```
+
+Each install wipes the whole disk and creates two volumes: 64 GB for the OS, and the rest
+mounted at `/var/lib/longhorn`. You also get the `debian` user with your key, passwordless
+sudo and SSH. Ansible sets the hostnames afterwards.
+
+**Once per node, with a screen and keyboard,** set these in the BIOS:
+
+- USB before the internal disk in the boot order
+- power on after a power cut
+
+**Then it runs headless:**
+
+1. Plug in the stick and power on.
+2. The install starts on its own after about 8 seconds.
+3. The node **powers off** when it's done, after roughly 10 minutes.
+4. Pull the stick, then power the node back on.
+
+Never leave the stick in a node: with USB first in the boot order, it reinstalls (wiping
+the disk) on the next boot. Watch the **first** node with a screen, because any question the
+preseed doesn't answer (disk choice, network card) stops the install and waits.
 
 **Manual install:** Debian 13 netinst with only **SSH server** selected, a `debian` user, then
 `ssh-copy-id debian@<ip>` and a `NOPASSWD` sudoers entry.

@@ -1,9 +1,21 @@
 {
+  "control": [
+    { "VTOY_DEFAULT_IMAGE": "/debian-13-amd64-netinst.iso" },
+    { "VTOY_MENU_TIMEOUT": "5" },
+    { "VTOY_SECONDARY_BOOT_MENU": "0" }
+  ],
   "auto_install": [
     {
       "image": "/debian-13-amd64-netinst.iso",
       "template": "/ventoy/preseed.cfg",
       "autosel": 1
+    }
+  ],
+  "conf_replace": [
+    {
+      "iso": "/debian-13-amd64-netinst.iso",
+      "org": "/boot/grub/grub.cfg",
+      "new": "/ventoy/debian-grub.cfg"
     }
   ]
 }

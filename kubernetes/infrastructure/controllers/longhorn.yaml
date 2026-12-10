@@ -32,7 +32,7 @@ spec:
       defaultDataLocality: best-effort   # keep a replica on the pod's node: reads stay off the 1 GbE wire
     defaultSettings:
       defaultReplicaCount: 3
-      storageReservedPercentageForDefaultDisk: 25   # of the longhorn volume: headroom for rebuilds, ext4 never hits 100%
+      storageReservedPercentageForDefaultDisk: 15   # of the longhorn volume: headroom for rebuilds, ext4 never hits 100%
       replicaAutoBalance: best-effort               # spread replicas again when a node comes back / joins
       # Without this, pods on a dead node stay Terminating forever and their volume never
       # moves: this is what makes "a node died" heal on its own.

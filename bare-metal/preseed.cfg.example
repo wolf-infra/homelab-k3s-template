@@ -81,3 +81,6 @@ d-i preseed/late_command string \
   echo 'debian ALL=(ALL) NOPASSWD:ALL' > /target/etc/sudoers.d/debian; \
   in-target chmod 440 /etc/sudoers.d/debian
 d-i finish-install/reboot_in_progress note
+# Power off instead of rebooting: the stick boots the installer by default, so a reboot
+# with it still plugged in would reinstall. Node goes dark = done, pull the stick, power on.
+d-i debian-installer/exit/poweroff boolean true

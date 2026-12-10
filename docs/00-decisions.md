@@ -73,7 +73,7 @@ Debian stays stock, and the router config rendered from `hosts.yml` is the singl
 
 - Run 3 servers. Never 2 or 4: etcd needs an odd number of members, and 4 tolerates no more
   failures than 3. Servers also run workloads.
-- Longhorn reserves 25% of each disk and keeps 3 replicas by default. Details in [04](04-storage-backups.md).
+- Longhorn reserves 15% of its own volume on each disk and keeps 3 replicas by default. Details in [04](04-storage-backups.md).
 
 ## Remote access: NetBird, nothing exposed
 

@@ -69,6 +69,24 @@
         enabled: true
         state: started
 
+    # HP business PCs (EliteDesk/ProDesk) expose BIOS settings to Linux through hp-bioscfg.
+    # On other hardware the module doesn't load and the next task is skipped.
+    - name: Load the HP BIOS settings driver
+      ansible.builtin.command: modprobe hp-bioscfg
+      register: hp_bioscfg
+      changed_when: false
+      failed_when: false
+
+    - name: Power on after a power cut (HP "After Power Loss", applies from next boot)
+      ansible.builtin.shell: |
+        f='/sys/class/firmware-attributes/hp-bioscfg/attributes/After Power Loss/current_value'
+        [ -f "$f" ] || exit 0
+        grep -qx 'Power On' "$f" && exit 0
+        echo 'Power On' > "$f" && echo changed
+      register: power_loss
+      changed_when: power_loss.stdout == 'changed'
+      when: hp_bioscfg.rc == 0
+
     - name: Add NetBird apt repository
       ansible.builtin.deb822_repository:
         name: netbird

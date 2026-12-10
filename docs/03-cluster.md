@@ -17,21 +17,20 @@ Each install wipes the whole disk and creates two volumes: 64 GB for the OS, and
 mounted at `/var/lib/longhorn`. You also get the `debian` user with your key, passwordless
 sudo and SSH. Ansible sets the hostnames afterwards.
 
-**Once per node, with a screen and keyboard,** set these in the BIOS:
+**BIOS:** leave the defaults (internal disk first). The setting that matters, power on after a
+power cut, is set by Ansible later on HP EliteDesk/ProDesk Minis (through the `hp-bioscfg` driver).
+On other brands, set it once by hand.
 
-- USB before the internal disk in the boot order
-- power on after a power cut
+**First install of each node** needs a keyboard and screen for about a minute:
 
-**Then it runs headless:**
+1. Plug in the stick, power on, and press **F9** (HP) to pick the USB stick once.
+2. With Secure Boot on, Ventoy asks once per machine to enroll its key: choose
+   *Enroll key from disk* → `ENROLL_THIS_KEY_IN_MOKMANAGER.cer`, then reboot and press F9 again.
+3. The install starts on its own and the node **powers off** when it's done (about 10 minutes).
+   Pull the stick and power it back on.
 
-1. Plug in the stick and power on.
-2. The install starts on its own after about 8 seconds.
-3. The node **powers off** when it's done, after roughly 10 minutes.
-4. Pull the stick, then power the node back on.
-
-Never leave the stick in a node: with USB first in the boot order, it reinstalls (wiping
-the disk) on the next boot. Watch the **first** node with a screen, because any question the
-preseed doesn't answer (disk choice, network card) stops the install and waits.
+Watch the **first** node through to the end: any question the preseed doesn't answer (disk
+choice, network card) stops the install and waits.
 
 **Manual install:** Debian 13 netinst with only **SSH server** selected, a `debian` user, then
 `ssh-copy-id debian@<ip>` and a `NOPASSWD` sudoers entry.

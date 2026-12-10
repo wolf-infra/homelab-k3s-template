@@ -43,7 +43,10 @@
     # The kernel unpacks every initrd GRUB passes, so this adds /preseed.cfg to the
     # installer's root, where it is picked up automatically (before any question).
     - name: Pack the preseed as a second initrd
-      ansible.builtin.shell: cd /boot/d-i/preseed && echo preseed.cfg | cpio --quiet -o -H newc > ../preseed.cpio
+      ansible.builtin.shell: set -o pipefail && echo preseed.cfg | cpio --quiet -o -H newc > ../preseed.cpio
+      args:
+        chdir: /boot/d-i/preseed
+        executable: /bin/bash
       changed_when: true
 
     - name: Add the installer to the GRUB menu

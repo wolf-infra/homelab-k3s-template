@@ -5,7 +5,8 @@
 **Unattended install (recommended):** copy `bare-metal/preseed.cfg.example` to `preseed.cfg`
 (it's gitignored), then set a password hash and your SSH public key. Copy the Debian 13
 netinst ISO, `ventoy.json` and `preseed.cfg` to a [Ventoy](https://www.ventoy.net) USB stick,
-then boot each node from it. You get a full-disk LVM install, the `debian` user with your key
+then boot each node from it. You get a full-disk LVM install with two volumes (64 GB for the OS, the rest mounted at
+`/var/lib/longhorn`), the `debian` user with your key
 and passwordless sudo, and SSH. Ansible sets the hostnames afterwards.
 
 **Manual install:** Debian 13 netinst with only **SSH server** selected, a `debian` user, then

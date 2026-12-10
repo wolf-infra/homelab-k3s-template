@@ -36,4 +36,4 @@ AdGuard). On 4 nodes with 8–16 GB each, about **75–80% of RAM is left for yo
 2. **Need bulk storage** (media)? Add an NFS NAS with a `csi-driver-nfs` StorageClass. Keep
    Longhorn for databases and app state.
 3. **Optional:** the G3/G4 Mini has both an M.2 slot and a 2.5" bay. A second disk dedicated
-   to Longhorn removes the 25% reservation trade-off.
+   to Longhorn can be added from the Longhorn UI as an extra disk.

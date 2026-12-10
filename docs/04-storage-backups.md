@@ -4,7 +4,7 @@
 
 | Setting | Value | Why |
 |---|---|---|
-| Disk reservation | 25% (~60 GiB of a 256 GB SSD) | Debian, container images and the kubelet never run out of space |
+| Disk reservation | 25% of the `longhorn` volume (~45 GB) | Replica rebuilds always have room and the filesystem never fills up. The OS has its own 64 GB volume, so Longhorn can't starve it |
 | Usable per node | ~175 GiB | |
 | Default replicas | 3 | Data survives losing any two nodes |
 | Effective capacity | (nodes × 175 GiB) / replicas | 4 nodes, 3 replicas ≈ 233 GiB of redundant data |

@@ -23,14 +23,43 @@ d-i clock-setup/utc boolean true
 d-i time/zone string America/Toronto
 d-i clock-setup/ntp boolean true
 
-# Whole disk, LVM, single root: Longhorn lives in /var/lib/longhorn with a 25% reserve.
+# Whole disk, LVM, two volumes so Longhorn can never fill the OS disk:
+#   root      64 GB  -> / (OS, container images, etcd, logs)
+#   longhorn  rest   -> /var/lib/longhorn (Longhorn's default data path)
+# No swap (K3s wants it off). Resize later with lvextend/lvreduce if needed.
 d-i partman-auto/method string lvm
 d-i partman-auto-lvm/guided_size string max
 d-i partman-lvm/device_remove_lvm boolean true
 d-i partman-md/device_remove_md boolean true
 d-i partman-lvm/confirm boolean true
 d-i partman-lvm/confirm_nooverwrite boolean true
-d-i partman-auto/choose_recipe select atomic
+d-i partman-basicfilesystems/no_swap boolean false
+d-i partman-auto/choose_recipe select k3s
+d-i partman-auto/expert_recipe string                     \
+  k3s ::                                                  \
+    538 538 1075 free                                     \
+      $iflabel{ gpt } $reusemethod{ }                     \
+      method{ efi } format{ }                             \
+    .                                                     \
+    1024 1024 1024 ext4                                   \
+      $primary{ } $bootable{ }                            \
+      method{ format } format{ }                          \
+      use_filesystem{ } filesystem{ ext4 }                \
+      mountpoint{ /boot }                                 \
+    .                                                     \
+    64000 64000 64000 ext4                                \
+      $lvmok{ } lv_name{ root }                           \
+      method{ format } format{ }                          \
+      use_filesystem{ } filesystem{ ext4 }                \
+      mountpoint{ / }                                     \
+    .                                                     \
+    10000 10000 -1 ext4                                   \
+      $lvmok{ } lv_name{ longhorn }                       \
+      method{ format } format{ }                          \
+      use_filesystem{ } filesystem{ ext4 }                \
+      mountpoint{ /var/lib/longhorn }                     \
+      options/noatime{ noatime }                          \
+    .
 d-i partman-partitioning/confirm_write_new_label boolean true
 d-i partman/choose_partition select finish
 d-i partman/confirm boolean true

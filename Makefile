@@ -1,7 +1,7 @@
 ANSIBLE := cd ansible &&
 export KUBECONFIG := $(HOME)/.kube/homelab.yaml
 
-.PHONY: help tools key openwrt site bootstrap secrets validate ui-flux ui-longhorn ui-adguard
+.PHONY: help tools key openwrt site reinstall bootstrap secrets validate ui-flux ui-longhorn ui-adguard
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -19,6 +19,10 @@ openwrt: key ## Render router config into openwrt/
 
 site: key ## Build everything: nodes, K3s, Flux
 	$(ANSIBLE) ansible-playbook playbooks/site.yml
+
+reinstall: key ## WIPE + reinstall one node over SSH, no USB/screen (NODE=k3s-srv-01)
+	@test -n "$(NODE)" || { echo 'Usage: make reinstall NODE=<inventory name>'; exit 1; }
+	$(ANSIBLE) ansible-playbook playbooks/reinstall.yml -l $(NODE) -e confirm_wipe=$(NODE)
 
 bootstrap: key ## Re-seed secrets + cluster-settings (after editing vars/secrets)
 	$(ANSIBLE) ansible-playbook playbooks/bootstrap.yml

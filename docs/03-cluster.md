@@ -2,9 +2,34 @@
 
 ## 1. Install Debian on each node
 
-**Unattended install (recommended).** Copy `bare-metal/preseed.cfg.example` to `preseed.cfg`
-(it's gitignored), then set a password hash and your SSH public key. Lay out a
-[Ventoy](https://www.ventoy.net) USB stick like this:
+Copy `bare-metal/preseed.cfg.example` to `preseed.cfg` (it's gitignored), then set a password
+hash and your SSH public key. Both install methods below use it. Each install wipes the whole
+disk and creates two volumes: 64 GB for the OS, and the rest mounted at `/var/lib/longhorn`.
+You also get the `debian` user with your key, passwordless sudo and SSH. Ansible sets the
+hostnames afterwards.
+
+### A. The node still boots Linux: over SSH (no USB, no screen)
+
+`playbooks/reinstall.yml` copies the Debian installer and your preseed into `/boot`, makes it
+the default boot entry and reboots. The installer wipes the disk, installs, and **powers off**
+(about 10 minutes). Power the node back on.
+
+```sh
+make reinstall NODE=k3s-srv-01        # a node from hosts.yml
+
+# First move off an old OS, still on its old IP and user (-K if sudo asks for a password):
+cd ansible && ansible-playbook playbooks/reinstall.yml -i 192.168.1.50, -u olduser -e confirm_wipe=192.168.1.50
+```
+
+It refuses to run without `confirm_wipe` set to that exact host, one node per command.
+
+With either method, watch the **first** install to the end on a screen if you can: any
+question the preseed doesn't answer (disk choice, network card) stops the installer and it
+waits. Over SSH, a node that hasn't powered off after 20 minutes is stuck on such a question.
+
+### B. Blank or dead node: USB stick
+
+Lay out a [Ventoy](https://www.ventoy.net) USB stick like this:
 
 ```
 /debian-13-amd64-netinst.iso     # rename the downloaded ISO to exactly this
@@ -13,24 +38,17 @@
 /ventoy/debian-grub.cfg          # from bare-metal/ventoy/
 ```
 
-Each install wipes the whole disk and creates two volumes: 64 GB for the OS, and the rest
-mounted at `/var/lib/longhorn`. You also get the `debian` user with your key, passwordless
-sudo and SSH. Ansible sets the hostnames afterwards.
-
 **BIOS:** leave the defaults (internal disk first). The setting that matters, power on after a
 power cut, is set by Ansible later on HP EliteDesk/ProDesk Minis (through the `hp-bioscfg` driver).
 On other brands, set it once by hand.
 
-**First install of each node** needs a keyboard and screen for about a minute:
+**Booting from the stick** needs a keyboard and screen for about a minute:
 
 1. Plug in the stick, power on, and press **F9** (HP) to pick the USB stick once.
 2. With Secure Boot on, Ventoy asks once per machine to enroll its key: choose
    *Enroll key from disk* → `ENROLL_THIS_KEY_IN_MOKMANAGER.cer`, then reboot and press F9 again.
 3. The install starts on its own and the node **powers off** when it's done (about 10 minutes).
    Pull the stick and power it back on.
-
-Watch the **first** node through to the end: any question the preseed doesn't answer (disk
-choice, network card) stops the install and waits.
 
 **Manual install:** Debian 13 netinst with only **SSH server** selected, a `debian` user, then
 `ssh-copy-id debian@<ip>` and a `NOPASSWD` sudoers entry.
@@ -101,4 +119,5 @@ that uses no cluster RAM.
 | Upgrade K3s | Bump `k3s_version` (Renovate opens the PR), then `ansible-playbook playbooks/site.yml -e k3s_server_serial=1` |
 | Upgrade charts | Renovate PRs on the HelmReleases; merging is the upgrade |
 | Add an app | Add a YAML file to `kubernetes/apps/` and list it in `kustomization.yaml` |
+| Rebuild a node | `kubectl drain <node> --ignore-daemonsets --delete-emptydir-data`, `kubectl delete node <node>` (K3s also drops its etcd member), `make reinstall NODE=<node>`, power on, then `make site`. Longhorn re-replicates its volumes on its own |
 | Change a setting | Edit `vars.yml`, then re-run `ansible-playbook playbooks/bootstrap.yml` (it refreshes `cluster-settings`) |

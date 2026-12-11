@@ -13,6 +13,16 @@ Nothing on the router is exposed to the internet: no port forwards and no VPN li
 4. **DNS:** add a nameserver group that sends `your-domain` to `10.10.20.53` (AdGuard), so
    service names resolve the same way remotely as on the LAN.
 5. **Access policy:** allow only your user's devices to reach `homelab-nodes`.
+6. **Switch and router admin (Mgmt VLAN):** add a second network route, `10.10.99.0/24`, with
+   the single routing peer named in `netbird_mgmt_peer` (not the group), **Masquerade off**,
+   and distribute it only to your own devices. The switch UI (`10.10.99.2`) and LuCI/SSH on
+   the router then work remotely.
+
+   Why masquerade off: the router then sees NetBird's own addresses (`100.64.0.0/10`), and its
+   firewall lets only that range into Mgmt, on ports 22/80/443. Ordinary node and pod traffic
+   comes from `10.10.20.x` and stays blocked, so a compromised container still can't reach
+   the admin pages. The cost: one routing peer, so if that node is down, use another node
+   as the peer (change it in `vars.yml`, re-run `make openwrt`) or manage from home.
 
 ## Gaming PC
 

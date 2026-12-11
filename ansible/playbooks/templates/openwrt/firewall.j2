@@ -54,3 +54,22 @@ config rule
 	option target 'REJECT'
 {% endif %}
 {% endfor %}
+
+# --- Remote admin over NetBird ---
+# Only the NetBird overlay range, arriving via the Servers VLAN, may reach the management UIs.
+config rule
+	option name 'NetBird-Admin-Router'
+	option src 'servers'
+	option src_ip '{{ netbird_overlay }}'
+	option proto 'tcp'
+	option dest_port '22 80 443'
+	option target 'ACCEPT'
+
+config rule
+	option name 'NetBird-Admin-Mgmt'
+	option src 'servers'
+	option src_ip '{{ netbird_overlay }}'
+	option dest 'mgmt'
+	option proto 'tcp'
+	option dest_port '22 80 443'
+	option target 'ACCEPT'

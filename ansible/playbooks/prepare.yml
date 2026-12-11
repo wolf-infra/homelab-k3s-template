@@ -123,6 +123,61 @@
       changed_when: true
       no_log: true
 
+    # Floating IP for the router's return route to NetBird (remote Mgmt admin). Priority follows
+    # the order of netbird_mgmt_peers, like the NetBird route metrics; a node whose NetBird is
+    # disconnected gives the IP up.
+    - name: Install keepalived (NetBird Mgmt routing peers)
+      ansible.builtin.apt:
+        name: keepalived
+      when: inventory_hostname in netbird_mgmt_peers | default([])
+
+    - name: Install the keepalived health check (is NetBird connected?)
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/netbird-connected
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          /usr/bin/netbird status | grep -q 'Management: Connected'
+      when: inventory_hostname in netbird_mgmt_peers | default([])
+
+    - name: Configure keepalived
+      ansible.builtin.copy:
+        dest: /etc/keepalived/keepalived.conf
+        mode: "0644"
+        content: |
+          global_defs {
+            enable_script_security
+            script_user root
+          }
+          vrrp_script netbird_connected {
+            script "/usr/local/sbin/netbird-connected"
+            interval 5
+            fall 2
+            rise 2
+          }
+          vrrp_instance netbird_mgmt {
+            state BACKUP
+            interface {{ ansible_default_ipv4.interface }}
+            virtual_router_id 99
+            priority {{ 200 - 10 * netbird_mgmt_peers.index(inventory_hostname) }}
+            advert_int 1
+            virtual_ipaddress {
+              {{ netbird_mgmt_vip }}/24
+            }
+            track_script {
+              netbird_connected
+            }
+          }
+      when: inventory_hostname in netbird_mgmt_peers | default([])
+      notify: Restart keepalived
+
+    - name: Enable keepalived
+      ansible.builtin.systemd_service:
+        name: keepalived
+        enabled: true
+        state: started
+      when: inventory_hostname in netbird_mgmt_peers | default([])
+
     - name: Install rack LED udev rule (stable /dev/rack-led)
       ansible.builtin.copy:
         src: ../../hardware/rack-led/udev/99-rack-led.rules
@@ -140,6 +195,11 @@
     - name: Restart ssh
       ansible.builtin.systemd_service:
         name: ssh
+        state: restarted
+
+    - name: Restart keepalived
+      ansible.builtin.systemd_service:
+        name: keepalived
         state: restarted
 
     - name: Reload udev

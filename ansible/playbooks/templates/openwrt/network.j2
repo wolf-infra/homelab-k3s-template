@@ -35,11 +35,11 @@ config interface '{{ v.name }}'
 	option netmask '255.255.255.0'
 {% endfor %}
 
-# Return path for NetBird remote admin (see netbird_mgmt_peer in vars.yml).
+# Return path for NetBird remote admin: the keepalived VIP follows the active routing peer.
 config route
 	option interface 'servers'
 	option target '{{ netbird_overlay }}'
-	option gateway '{{ hostvars[netbird_mgmt_peer].ansible_host }}'
+	option gateway '{{ netbird_mgmt_vip }}'
 
 # ISP modem in bridge mode: the router does PPPoE. IPv4 only (IPv6 is out of scope for v1).
 config interface 'wan'

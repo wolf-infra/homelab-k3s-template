@@ -31,10 +31,13 @@ metallb_range: 10.10.20.200-10.10.20.250
 traefik_ip: 10.10.20.200
 adguard_ip: 10.10.20.53                          # outside the DHCP pool, added to the MetalLB pool
 
-# Remote admin over NetBird: VPN clients reach Mgmt (switch UI, LuCI/SSH) through ONE node,
-# routing 10.10.99.0/24 *without masquerade*. The router then sees the NetBird overlay address
+# Remote admin over NetBird: VPN clients reach Mgmt (switch UI, LuCI/SSH) through a node that
+# routes 10.10.99.0/24 *without masquerade*. The router then sees the NetBird overlay address
 # and only lets that range in: plain node or pod traffic (source 10.10.20.x) stays blocked.
-netbird_mgmt_peer: k3s-srv-01                    # inventory name of the routing peer
+# Failover: the list order is the priority. NetBird picks the first connected peer (route
+# metrics 1, 2, 3...) and keepalived moves the VIP, the router's return path, to the same node.
+netbird_mgmt_peers: [k3s-srv-01, k3s-srv-02, k3s-srv-03]
+netbird_mgmt_vip: 10.10.20.10                    # floating IP, outside DHCP and node reservations
 netbird_overlay: 100.64.0.0/10                   # NetBird's address range (CGNAT)
 
 # Non-cluster reservations (k3s nodes come from hosts.yml automatically).

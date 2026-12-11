@@ -13,16 +13,21 @@ Nothing on the router is exposed to the internet: no port forwards and no VPN li
 4. **DNS:** add a nameserver group that sends `your-domain` to `10.10.20.53` (AdGuard), so
    service names resolve the same way remotely as on the LAN.
 5. **Access policy:** allow only your user's devices to reach `homelab-nodes`.
-6. **Switch and router admin (Mgmt VLAN):** add a second network route, `10.10.99.0/24`, with
-   the single routing peer named in `netbird_mgmt_peer` (not the group), **Masquerade off**,
-   and distribute it only to your own devices. The switch UI (`10.10.99.2`) and LuCI/SSH on
-   the router then work remotely.
+6. **Switch and router admin (Mgmt VLAN):** add a network route `10.10.99.0/24` with
+   **Masquerade off**, distributed only to your own devices. Add each node from
+   `netbird_mgmt_peers` as its own routing peer (*Add Peer* in the High Availability column,
+   not the group), with metric 1, 2, 3 in the same order. The switch UI (`10.10.99.2`) and
+   LuCI/SSH on the router then work remotely.
 
-   Why masquerade off: the router then sees NetBird's own addresses (`100.64.0.0/10`), and its
-   firewall lets only that range into Mgmt, on ports 22/80/443. Ordinary node and pod traffic
-   comes from `10.10.20.x` and stays blocked, so a compromised container still can't reach
-   the admin pages. The cost: one routing peer, so if that node is down, use another node
-   as the peer (change it in `vars.yml`, re-run `make openwrt`) or manage from home.
+   - **Why masquerade off:** the router sees NetBird's own addresses (`100.64.0.0/10`) and its
+     firewall lets only that range into Mgmt, on ports 22/80/443. Ordinary node and pod
+     traffic comes from `10.10.20.x` and stays blocked, so a compromised container still
+     can't reach the admin pages.
+   - **Failover:** replies need a way back, so the router routes `100.64.0.0/10` to a floating
+     IP (`netbird_mgmt_vip`) that keepalived keeps on the first healthy node in the list.
+     NetBird clients pick the same node (lowest metric among connected peers). When that node
+     or its NetBird goes down, both move to the next node, usually within a minute, and move
+     back when it returns.
 
 ## Gaming PC
 

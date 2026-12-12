@@ -3,7 +3,7 @@
 # Each line of variants.txt: name|camera|openscad -D options (separated by spaces)
 #   camera: front (3/4 front), back (3/4 back), top, side
 set -euo pipefail
-list=$1; out=$2; mkdir -p "$out"
+list=$(realpath "$1"); mkdir -p "$2"; out=$(realpath "$2")
 cd "$(dirname "$0")"
 declare -A cam=([front]="0,0,0,62,0,28,0" [back]="0,0,0,62,0,208,0" [top]="0,0,0,25,0,20,0" [side]="0,0,0,80,0,90,0")
 while IFS='|' read -r name view opts; do

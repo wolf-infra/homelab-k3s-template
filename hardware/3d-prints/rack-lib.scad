@@ -22,7 +22,7 @@ screw_d = 3.4;         // M3 clearance in tray panels and tabs
 insert_d = 4.0;        // M3 heat-set insert hole in the posts
 insert_depth = 6;
 rod_d = 4.5;           // M4 threaded rod through each post (clamps the frame)
-plate_t = 5;           // top and bottom plates
+cap_t = 5;             // top and bottom caps (plates)
 
 /* [Device on the tray] (defaults: HP EliteDesk/ProDesk G3/G4 Mini) */
 pc_w = 177;
@@ -65,7 +65,7 @@ tray_len = pc_y0 + pc_d + clr + wall; // front of panel to back of the rear tabs
 fit_gap = 0.2;                        // modelled gap where parts press together
 front_post_y = panel_t + fit_gap;     // posts sit right behind the tray panels
 rear_post_y = tray_len + fit_gap;     // rear tabs bear on the rear posts' front face
-rack_depth = rear_post_y + post_d - front_post_y; // plate depth
+rack_depth = rear_post_y + post_d - front_post_y; // cap depth
 win_x0 = pc_x1 - pc_window_w;
 pocket_w = plate_w + 2 * plate_clr;
 pocket_h = plate_h + 2 * plate_clr;
@@ -88,7 +88,7 @@ assert(lens_x + pixel_pocket / 2 + 1.2 + gap <= win_x0,
 assert(insert_depth + rod_d / 2 < post_d / 2, "insert holes would break into the rod channel");
 // Printed front-face down: the panel footprint is rack_w x panel_h, the tray length is the height.
 assert(fits_bed([rack_w, panel_h], tray_len), str("tray (", rack_w, " x ", tray_len, " mm) doesn't fit the printer"));
-assert(fits_bed([rack_w, rack_depth], plate_t), str("plates (", rack_w, " x ", rack_depth, " mm) don't fit the printer"));
+assert(fits_bed([rack_w, rack_depth], cap_t), str("caps (", rack_w, " x ", rack_depth, " mm) don't fit the printer"));
 assert(fits_bed([ear, post_d], seg_u * u) || fits_bed([seg_u * u, post_d], ear),
        str("a ", seg_u, "U post segment doesn't fit the printer: lower seg_u"));
 assert(rack_u % seg_u == 0, "rack_u must be a multiple of seg_u");
@@ -143,21 +143,21 @@ module post(n = seg_u) {
   }
 }
 
-module plate() {
+module cap() {
   difference() {
-    cube([rack_w, rack_depth, plate_t]);
-    for (p = rod_pos) translate([p[0], p[1] - front_post_y, -1]) cylinder(d = rod_d, h = plate_t + 2);
+    cube([rack_w, rack_depth, cap_t]);
+    for (p = rod_pos) translate([p[0], p[1] - front_post_y, -1]) cylinder(d = rod_d, h = cap_t + 2);
   }
 }
 
-// The assembled frame, in rack coordinates (z = 0 is the top of the bottom plate).
+// The assembled frame, in rack coordinates (z = 0 is the top of the bottom cap).
 module frame() {
   for (x = [0, rack_w - ear], k = [0 : seg_u : rack_u - 1]) {
     translate([x, front_post_y, k * u]) post();
     translate([x, rear_post_y, k * u]) post();
   }
-  translate([0, front_post_y, -plate_t]) plate();
-  translate([0, front_post_y, rack_u * u]) plate();
+  translate([0, front_post_y, -cap_t]) cap();
+  translate([0, front_post_y, rack_u * u]) cap();
 }
 
 // M3 screws as they'd sit in every slot: through the panel / rear tab into the post inserts.

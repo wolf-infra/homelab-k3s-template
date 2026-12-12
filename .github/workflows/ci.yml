@@ -99,7 +99,7 @@ jobs:
           openscad --hardwarnings -o tray.stl mini-pc-tray.scad
           openscad --hardwarnings -D 'pc_align="left"' -o tray-left.stl mini-pc-tray.scad
           openscad --hardwarnings -D 'part="post"' -o post.stl rack-frame.scad
-          openscad --hardwarnings -D 'part="plate"' -o plate.stl rack-frame.scad
+          openscad --hardwarnings -D 'part="cap"' -o cap.stl rack-frame.scad
           openscad --hardwarnings -D 'name="k3s-srv-01"' -D 'part="base"' -o plate-base.stl nameplate.scad
           openscad --hardwarnings -D 'name="k3s-srv-01"' -D 'part="text"' -o plate-text.stl nameplate.scad
           ls -l *.stl

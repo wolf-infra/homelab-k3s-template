@@ -4,43 +4,99 @@ on:
   pull_request:
 
 jobs:
-  validate:
+  secrets:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-
-      - name: Secret scan
+      - name: Secret scan (full history)
         run: |
           curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar xz gitleaks
           ./gitleaks git --redact --verbose .
 
-      - name: Validate Kubernetes manifests (kustomize + kubeconform with CRD schemas)
+  kubernetes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install kubeconform + helm
         run: |
           curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | tar xz -C "$RUNNER_TEMP" kubeconform
-          PATH="$RUNNER_TEMP:$PATH" ./scripts/validate-manifests.sh
+          curl -sSL https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz | tar xz -C "$RUNNER_TEMP" --strip-components 1 linux-amd64/helm
+          pip install --quiet pyyaml
+      - name: Validate manifests and rendered Helm charts against Kubernetes + CRD schemas
+        run: PATH="$RUNNER_TEMP:$PATH" ./scripts/validate-manifests.sh
 
-      - name: Lint Ansible
-        working-directory: ansible
+  ansible:
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: ansible }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ansible
         run: |
-          pip install --quiet ansible-lint
+          pip install --quiet ansible-lint pyyaml
           ansible-galaxy collection install -r requirements.yml
-          ansible-lint playbooks/
-
-      - name: Render OpenWrt config from the examples
-        working-directory: ansible
+      - name: Lint
+        run: ansible-lint playbooks/
+      - name: Use the example inventory
         run: |
           if [ -f inventory/hosts.yml ]; then echo "live inventory present (private repo): skipping"; exit 0; fi
-          pip install --quiet ansible-core
-          ansible-galaxy collection install community.sops
           cp inventory/hosts.yml.example inventory/hosts.yml
           cp inventory/group_vars/all/vars.yml.example inventory/group_vars/all/vars.yml
           cp inventory/group_vars/all/secrets.sops.yml.example inventory/group_vars/all/secrets.yml
-          ansible-playbook playbooks/openwrt.yml
-          ls -l ../openwrt
+      - name: Render OpenWrt config
+        run: ansible-playbook playbooks/openwrt.yml && ls -l ../openwrt
+      - name: Render bootstrap secrets + Alertmanager config
+        run: |
+          cat > playbooks/ci-render.yml <<'EOF'
+          - hosts: localhost
+            gather_facts: false
+            tasks:
+              - ansible.builtin.copy:
+                  content: "{{ lookup('template', 'bootstrap.yaml.j2') }}"
+                  dest: "{{ playbook_dir }}/../bootstrap.rendered.yaml"
+          EOF
+          ansible-playbook playbooks/ci-render.yml
+      - name: Check Alertmanager config with amtool
+        run: |
+          curl -sSL https://github.com/prometheus/alertmanager/releases/download/v0.35.1/alertmanager-0.35.1.linux-amd64.tar.gz \
+            | tar xz -C "$RUNNER_TEMP" --strip-components 1 alertmanager-0.35.1.linux-amd64/amtool
+          python3 -c "import yaml; d=[x for x in yaml.safe_load_all(open('bootstrap.rendered.yaml')) if x and x['metadata']['name']=='alertmanager-config'][0]; open('am.yaml','w').write(d['stringData']['alertmanager.yaml'])"
+          "$RUNNER_TEMP/amtool" check-config am.yaml
 
+  rack-led:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version-file: hardware/rack-led/controller/go.mod }
-      - name: Rack LED controller tests
+      - name: Controller tests
         working-directory: hardware/rack-led/controller
         run: go vet ./... && go test ./...
+      - name: Firmware builds (Pico + ESP32)
+        run: |
+          for target in pico esp32-coreboard-v2; do
+            docker run --rm -v "$PWD/hardware/rack-led/firmware:/src:ro" -w /src tinygo/tinygo:0.45.0 \
+              tinygo build -target="$target" -o "/tmp/firmware-$target.bin" .
+            echo "$target: ok"
+          done
+
+  3d-prints:
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: hardware/3d-prints }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenSCAD
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq openscad
+      - name: Render the tray and nameplate (fails on any assert, e.g. a PC that doesn't fit)
+        run: |
+          openscad --hardwarnings -o tray.stl mini-pc-tray.scad
+          openscad --hardwarnings -D 'pc_window_w=130' -D 'pc_align="left"' -o tray-left.stl mini-pc-tray.scad
+          openscad --hardwarnings -D 'name="k3s-srv-01"' -D 'part="base"' -o plate-base.stl nameplate.scad
+          openscad --hardwarnings -D 'name="k3s-srv-01"' -D 'part="text"' -o plate-text.stl nameplate.scad
+          ls -l *.stl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stl
+          path: hardware/3d-prints/*.stl

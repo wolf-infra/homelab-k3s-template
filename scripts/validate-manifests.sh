@@ -10,11 +10,24 @@ export DOMAIN=lab.example.com ACME_EMAIL=admin@example.com TIMEZONE=UTC \
   RACK_LED_NODE=k3s-srv-01 RACK_LED_SLOTS=k3s-srv-01 RACK_LED_IMAGE=ghcr.io/example/rack-led:latest
 vars='${DOMAIN} ${ACME_EMAIL} ${TIMEZONE} ${METALLB_RANGE} ${TRAEFIK_IP} ${ADGUARD_IP} ${LONGHORN_BACKUP_TARGET} ${RACK_LED_NODE} ${RACK_LED_SLOTS} ${RACK_LED_IMAGE}'
 
-{
+stream=$({
   for d in kubernetes/infrastructure/controllers kubernetes/infrastructure/configs kubernetes/apps; do
     kubectl kustomize "$d"; echo '---'
   done
   for f in kubernetes/flux/*.yaml kubernetes/apps/rack-led.yaml; do cat "$f"; echo '---'; done
-} | envsubst "$vars" | kubeconform -strict -summary -ignore-missing-schemas \
+} | envsubst "$vars")
+
+validate() {
+  kubeconform -strict -summary -ignore-missing-schemas \
     -schema-location default \
     -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+}
+
+echo "== Manifests"
+validate <<<"$stream"
+
+# Charts too, rendered with our values (needs helm + python3-yaml; skipped without helm).
+if command -v helm >/dev/null; then
+  echo "== Helm charts"
+  python3 scripts/render-charts.py <<<"$stream" | validate
+fi

@@ -30,7 +30,7 @@ bootstrap: key ## Re-seed secrets + cluster-settings (after editing vars/secrets
 secrets: key ## Edit the encrypted Ansible secrets
 	sops ansible/inventory/group_vars/all/secrets.sops.yml
 
-validate: ## Validate Kubernetes manifests like CI does (needs kubeconform)
+validate: ## Validate manifests + rendered Helm charts like CI does
 	./scripts/validate-manifests.sh
 
 ui-flux: ## Flux web UI on http://localhost:9080

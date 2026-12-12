@@ -29,7 +29,7 @@ panels. Gear bolts to the front of the front posts and to the back of the rear p
 | 1–2 | 2U honeycomb blank (power bay) | open |
 
 **Hardware for the default build** (the model prints this list as a `BOM` line):
-68 × M6 × 12 button head, 68 × M6 square nuts, and 32 × 6 × 2 mm magnets if you use
+76 × M6 × 12 button head, 76 × M6 square nuts, and 32 × 6 × 2 mm magnets if you use
 magnetic side panels.
 
 ## Options (`rack-lib.scad`)

@@ -34,6 +34,7 @@ const SCHEMA = [
   { key: "top_style", label: "Top plate", type: "select", def: "grill-logo", options: {
     "grill-logo": "Grill with logo", logo: "Solid with logo", honeycomb: "Grill, no logo" } },
   { key: "logo_text", label: "Logo text", type: "text", def: "HOMELAB" },
+  { key: "medallion", label: "Logo frame", type: "select", def: "pill", options: { pill: "Pill", rounded: "Rounded rectangle", circle: "Circle", none: "None" } },
   { key: "front_text", label: "Name on the top frame", type: "text", def: "" },
   { key: "u_numbers", label: "U numbers on the post", type: "toggle", def: true },
   { group: "Faceplates" },

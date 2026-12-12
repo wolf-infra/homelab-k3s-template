@@ -63,6 +63,7 @@ top_style = "grill-logo"; // [grill-logo, logo, honeycomb] top plate
 logo_text = "HOMELAB"; // printed on the top plate (or set logo_svg)
 logo_svg = "";         // path to an SVG logo; overrides logo_text
 logo_size = 60;        // logo width in mm
+medallion = "pill";    // [pill, rounded, circle, none] frame around the logo
 hex_d = 9;             // hexagon size across corners
 hex_web = 2.5;         // material between hexagons
 seed = 7;              // changes the partial pattern
@@ -380,7 +381,7 @@ module seam_marks(m, f) {
 // frame colour for a two-tone logo). top_logo() is the raised part, kept separate so the
 // preview can colour it.
 top_size = [plate_in[0] + 6, plate_in[1] + 6];
-pill = [logo_size + 22, 22];
+pill = medallion == "circle" ? [logo_size + 16, logo_size + 16] : [logo_size + 22, 22];
 pill_at = [(top_size[0] - pill[0]) / 2, (top_size[1] - pill[1]) / 2];
 
 module top_plate_body(style = top_style) {
@@ -394,7 +395,8 @@ module top_plate_body(style = top_style) {
 }
 
 module top_logo(style = top_style) if (style != "honeycomb" && detail) translate([0, 0, 3]) {
-  translate(pill_at) linear_extrude(0.6) difference() { rrect(pill, 10); offset(-1.4) rrect(pill, 10); }
+  pr = medallion == "circle" ? pill[0] / 2 - 0.01 : medallion == "rounded" ? 4 : 10;
+  if (medallion != "none") translate(pill_at) linear_extrude(0.6) difference() { rrect(pill, pr); offset(-1.4) rrect(pill, pr); }
   translate([top_size[0] / 2, top_size[1] / 2]) linear_extrude(0.6) logo2d();
 }
 

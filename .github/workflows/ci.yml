@@ -145,6 +145,17 @@ jobs:
             fi
             echo "ok: $check"
           done
+      - name: Mixed devices fit too (NUC and Pi shelves, Lenovo, HP, custom box)
+        run: |
+          mix='layout=[["blank",1],["nuc"],["pi"],["lenovo-tiny"],["hp-mini"],["custom"]]'
+          for check in frame screws; do
+            openscad -D 'rack_u=10' -D "$mix" -D "check=\"$check\"" -o /tmp/check.stl fit-check.scad 2>&1 | tee /tmp/check.log
+            if grep -q 'ERROR' /tmp/check.log; then echo "FAIL: $check (model error)"; exit 1; fi
+            if ! grep -q 'top level object is empty' /tmp/check.log; then
+              python3 overlap-report.py /tmp/check.stl || { echo "FAIL: mixed $check (parts overlap)"; exit 1; }
+            fi
+            echo "ok: mixed $check"
+          done
       - name: The checks can fail (control overlap, too-small printer)
         run: |
           openscad -D 'check="control"' -o /tmp/control.stl fit-check.scad 2>&1 | tee /tmp/control.log

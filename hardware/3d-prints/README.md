@@ -18,7 +18,11 @@ STL/3MF exports are gitignored. Generate them yourself from the `.scad` files.
   move `pc_window_w` or flip `pc_align`. Check the front intake vents aren't blocked.
 - The panel is 254 mm wide and needs a 256 mm bed. Print it front-face down.
 - The floor has a vent cut-out under the PC, and side guides plus a back stop keep the PC in place.
-- An `assert` stops the render if the label and LED don't fit next to the window.
+- **Fit checks:** the render stops with an error if the PC doesn't fit the tray or 1U, if the
+  label and LED don't fit next to the window, if the tray doesn't fit your **printer** (`bed`,
+  default 256 × 256 × 256 mm) or your **rack's depth** (`rack_depth`). Set both at the top of
+  the file. CI renders every part on each push, so a change that breaks a fit fails the build,
+  and the STLs are downloadable from the run (artifact `stl`).
 
 ```sh
 openscad -o tray.stl mini-pc-tray.scad

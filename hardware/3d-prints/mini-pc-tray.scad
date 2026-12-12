@@ -23,6 +23,10 @@ ear_pitch = 236.525; // horizontal hole spacing
 ear_hole_d = 6.5;
 ear_hole_z = [6.35, 38.1];
 
+/* [Printer + rack fit] (CI renders this file, so a part that won't fit fails the build) */
+bed = [256, 256, 256]; // printer build volume x, y, z in mm (256 = Bambu A1/P1S/X1 class)
+rack_depth = undef;    // usable depth of YOUR rack from the front rails, in mm (undef = not checked)
+
 /* [Tray] */
 panel_t = 4;
 floor_t = 2.4;
@@ -59,6 +63,12 @@ lens_x = plate_x0 + pocket_w + gap + pixel_pocket / 2;
 mid_z = u / 2;
 
 assert(pc_h + floor_t < u, "PC too tall for 1U");
+// Printed front-face down: the 254 x 44.45 mm panel lies on the bed, the depth is the height.
+assert(max(rack_w, u) <= max(bed[0], bed[1]) && min(rack_w, u) <= min(bed[0], bed[1]),
+       str("Panel (", rack_w, " x ", u, " mm) doesn't fit the printer bed"));
+assert(floor_y1 <= bed[2], str("Tray depth ", floor_y1, " mm is taller than the printer's Z"));
+assert(is_undef(rack_depth) || floor_y1 <= rack_depth,
+       str("Tray depth ", floor_y1, " mm doesn't fit the rack (", rack_depth, " mm)"));
 assert(pc_x0 - clr - wall > in_x0, "PC too wide for the rack opening");
 assert(lens_x + pixel_pocket / 2 + 1.2 + gap <= win_x0,
        "nameplate + LED don't fit beside the window: shrink pc_window_w or plate_w");

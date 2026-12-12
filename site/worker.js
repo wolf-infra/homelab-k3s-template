@@ -23,7 +23,13 @@ function defines(params) {
   });
 }
 
-self.onmessage = async ({ data }) => {
+// One job at a time: each holds a whole OpenSCAD instance in memory.
+let queue = Promise.resolve();
+self.onmessage = ({ data }) => { queue = queue.then(() => run(data)); };
+
+let backendFlag = ["--backend=manifold"];   // dropped if this build doesn't know the option
+
+async function run(data) {
   const { id, params, logoSvg } = data;
   const log = [];
   try {
@@ -36,18 +42,24 @@ self.onmessage = async ({ data }) => {
     const p = { ...params };
     if (logoSvg) { os.FS.writeFile("/logo.svg", logoSvg); p.logo_svg = "/logo.svg"; }
     const t0 = performance.now();
-    const rc = os.callMain(["/main.scad", "-o", "/out.stl", "--export-format=binstl", "--backend=manifold", ...defines(p)]);
+    let rc = os.callMain(["/main.scad", "-o", "/out.stl", "--export-format=binstl", ...backendFlag, ...defines(p)]);
+    if (rc !== 0 && backendFlag.length && log.some((l) => /backend|unrecogni[sz]ed|unknown option/i.test(l))) {
+      backendFlag = [];                       // older build: retry once with the default renderer
+      return run(data);
+    }
     const ms = Math.round(performance.now() - t0);
     let stl = null;
     try { stl = os.FS.readFile("/out.stl", { encoding: "binary" }); } catch { /* no output: see log */ }
     const errors = log.filter((l) => /ERROR|Assertion/.test(l)).map(cleanError);
     const bom = (log.find((l) => l.includes('"BOM ')) || "").replace(/^.*ECHO: "?|"$/g, "");
+    const empty = log.some((l) => /top level object is empty/i.test(l));
     if (stl) self.postMessage({ id, ok: true, stl, ms, bom, errors }, [stl.buffer]);
+    else if (empty && !errors.length) self.postMessage({ id, ok: true, stl: null, bom, errors });
     else self.postMessage({ id, ok: false, errors: errors.length ? errors : [`OpenSCAD exited with ${rc}`], log: log.slice(-20), bom });
   } catch (e) {
     self.postMessage({ id, ok: false, errors: [String(e.message || e)], log: log.slice(-20) });
   }
-};
+}
 
 // "ERROR: Assertion '...' failed: "PC too wide..." in file ..." -> "PC too wide..."
 function cleanError(line) {

@@ -54,7 +54,7 @@ magnet_d = 6.2;        // 6 x 2 mm disc magnets
 magnet_h = 2.2;
 
 /* [Style] */
-pattern = "hex";       // [hex, circle, slot, triangle, diamond] vent cell shape
+pattern = "hex";       // [hex, circle, slot, diamond] vent cell shape
 vents = "grade";       // [grade, radial, fade, band, full, solid] honeycomb: which cells open
 fade_cut = 0.62;       // grade/radial/fade/band: how far the open area reaches (0..1)
 grade_span = 0.4;      // grade: width of the zone where open hexagons shrink (to 45 %)
@@ -74,6 +74,7 @@ detail = true;         // false skips vents and logos (fast collision checks)
 layout = [["blank", 2], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["blank", 1]];
 custom_device = [150, 150, 40]; // custom: w, d, h in mm
 switch_tray = true;    // TL-SG108E tray at the back of the top U
+fill_blanks = true;    // fill U left over by the layout with one blank at the top
 
 /* [Faceplates] */
 window_style = "open"; // [open, grill] open window over the device, or a honeycomb grill
@@ -174,9 +175,8 @@ function in_keep(x, y, keep) = len([for (k = keep) if (x > k[0] - hex_d / 2 && x
 
 module cell2d(d, flip = false) {
   if (pattern == "circle") circle(d = d * 0.9, $fn = 28);
-  else if (pattern == "slot") hull() for (x = [-d * 0.28, d * 0.28]) translate([x, 0]) circle(d = d * 0.42, $fn = 20);
-  else if (pattern == "triangle") rotate(flip ? 180 : 0) translate([0, -d * 0.1]) circle(d = d * 1.05, $fn = 3);
-  else if (pattern == "diamond") scale([0.7, 1]) rotate(45) square(d * 0.62, center = true);
+  else if (pattern == "slot") hull() for (x = [-d * 0.22, d * 0.22]) translate([x, 0]) circle(d = d * 0.5, $fn = 24);
+  else if (pattern == "diamond") scale([0.7, 1]) rotate(45) square(d * 0.8, center = true);
   else rotate(30) circle(d = d, $fn = 6);
 }
 
@@ -254,8 +254,8 @@ module post_piece(n = seg_max, bottom = true, top = true) {
     }
     // U numbers engraved on the lip (front-left post only: drawn when $u0 is set)
     if (u_numbers && detail && !is_undef($u0)) for (k = [0 : n - 1])
-      translate([(px - 0.4) / 2, -lip_t + 0.6, k * u + u / 2]) rotate([90, 0, 0]) linear_extrude(1)
-        text(str($u0 + k + 1), size = 4, font = "Liberation Sans:style=Bold", halign = "center", valign = "center");
+      translate([(px - 0.4) / 2, -lip_t + 0.8, k * u + u / 2]) rotate([90, 0, 0]) linear_extrude(1.2)
+        text(str($u0 + k + 1), size = min(5, px - 4), font = "Liberation Sans:style=Bold", halign = "center", valign = "center");
     // rack holes + square nuts behind a 3 mm wall (nuts slide in from the inner face)
     for (k = [0 : n - 1], z = hole_z) {
       translate([hole_x, -lip_t - 1, k * u + z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = lip_t + deep + 1);
@@ -429,17 +429,23 @@ module side_panel(n = seg_max, idx = 0) {  // flat, outer face at z = 0, magnet 
 // spans the opening; its back edge rests on the same rear ledges.
 function dev_u(d) = max(1, ceil((d[2] + pc_lift + 4) / u));
 function dev_wide(d) = d[0] >= inner_w - 20;
-function dev_floor(d) = dev_wide(d) ? pc_lift : pc_lift + 2.4;  // device bottom above its U
+// Device bottom above its first U: centred in its U span (never below the ledges / shelf)
+function dev_floor(d) = max(dev_wide(d) ? pc_lift : pc_lift + 2.4, (dev_u(d) * u - d[2]) / 2);
+function dev_rest(d) = dev_wide(d) ? dev_floor(d) : dev_floor(d) - 2.4;    // top of the ledges / bottom of the shelf
+// Window widths snap to three classes so mixed faceplates read as one family
+function win_w(d) = let(full = plate_w - 2 * (hole_x - px) - 20 - (nameplates ? 78 : 0),
+                        c = [for (f = [1, 2 / 3, 1 / 3]) if (full * f <= d[0] - 6) full * f])
+                    len(c) > 0 ? c[0] : d[0] - 6;
 
 module device_front(name) {
   d = device(name);
   n = dev_u(d);
   h = n * u - 0.8;
   wide = dev_wide(d);
-  np = nameplates ? 72 : 0;                                 // room for nameplate + LED
-  win = [min(d[0] - 6, plate_w - 2 * (hole_x - px) - 20) - np, d[2] - 2];
+  np = nameplates ? 78 : 0;                                 // room for nameplate + LED
+  win = [win_w(d), d[2] - 2];
   wx = W / 2 - (win[0] + np) / 2 + (window_align == "right" ? np : 0);
-  wz = z0 + dev_floor(d) + 1;
+  wz = dev_floor(d) + 1;
   nx = window_align == "right" ? wx - np + 4 : wx + win[0] + 6;  // nameplate pocket x
   shelf_d = min(rear_y - plate_t - gap - 1, bed[2] - plate_t - 2);
   assert(d[0] + 2 < inner_w, str(name, " (", d[0], " mm) is too wide for the ", inner_w, " mm opening"));
@@ -449,14 +455,15 @@ module device_front(name) {
       translate([px, plate_t, z0]) rotate([90, 0, 0]) linear_extrude(plate_t) rrect([plate_w, h], 2);
       for (z = [z0, z0 + h - 2]) translate([post_w + 0.5, plate_t, z]) cube([inner_w - 1, 8, 2]); // ribs
       if (wide) for (x = [(W - d[0]) / 2 - 0.5, (W + d[0]) / 2 - 13.5])   // front ledges under the device
-        translate([x, plate_t, z0]) cube([14, 30, pc_lift - z0]);
+        translate([x, plate_t, z0]) cube([14, 30, dev_rest(d) - z0]);
       else {                                                           // shelf, back edge on the rear ledges
-        translate([post_w + 0.5, plate_t, z0 + pc_lift]) difference() {
+        translate([post_w + 0.5, plate_t, dev_rest(d)]) difference() {
           cube([inner_w - 1, shelf_d, 2.4]);
           if (detail) translate([10, 12, 0]) hex_field([inner_w - 21, shelf_d - 24], 2.4, 6, $vents = "full", $hex_d = 8);
         }
-        for (x = [(W - d[0]) / 2 - 3, (W + d[0]) / 2]) translate([x, plate_t, z0 + pc_lift]) cube([3, d[1] + 3, 8]); // device guides
-        translate([(W - d[0]) / 2 - 3, plate_t + d[1] + 0.5, z0 + pc_lift]) cube([d[0] + 6, 3, 8]);          // back stop
+        for (x = [(W - d[0]) / 2 - 3, (W + d[0]) / 2]) translate([x, plate_t, dev_rest(d)]) cube([3, d[1] + 3, 10.4]); // device guides
+        translate([(W - d[0]) / 2 - 3, plate_t + d[1] + 0.5, dev_rest(d)]) cube([d[0] + 6, 3, 10.4]);          // back stop
+        translate([post_w + 0.5, plate_t, z0]) cube([inner_w - 1, 3, dev_rest(d) - z0]);                      // web to the plate
       }
     }
     if (window_style == "grill" && detail) translate([wx, plate_t, wz]) rotate([90, 0, 0])
@@ -469,7 +476,7 @@ module device_front(name) {
     if (nameplates) {                                                  // pocket for nameplate.scad + LED lens
       translate([nx, -1, wz + win[1] / 2 - 7.15]) cube([55.3, 1.6 + 1, 14.3]);
       translate([nx + 5, -1, wz + win[1] / 2 - 4]) cube([45.3, plate_t + 2, 8]);  // push-out slot
-      translate([nx + 62, -1, wz + win[1] / 2]) rotate([-90, 0, 0]) cylinder(d = 5, h = plate_t + 2);
+      translate([nx + 63, -1, wz + win[1] / 2]) rotate([-90, 0, 0]) cylinder(d = 5, h = plate_t + 2);
     }
     for (k = [0 : n - 1], x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, -1, k * u + z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = plate_t + 2);
     for (z = [z0, z0 + h]) translate([px - 1, -0.01, z]) rotate([0, 90, 0]) linear_extrude(plate_w + 2) polygon([[-0.8, 0], [0.8, 0], [0, 0.8]]);
@@ -488,9 +495,9 @@ module device_ledge(name) {
   difference() {
     union() {
       translate([px, by, z0]) cube([ax + 14 - px, flange, 28]);
-      translate([ax, y0, z0]) cube([14, by - y0 + 0.01, pc_lift - z0]);
-      if (wide) translate([ax, back + 0.5, z0]) cube([14, 3, pc_lift - z0 + 10]);   // stop behind the device
-      translate([ax, max(back + 0.5, y0), z0]) cube([3, by - max(back + 0.5, y0), 28]);
+      translate([ax, y0, z0]) cube([14, by - y0 + 0.01, dev_rest(d) - z0]);
+      if (wide) translate([ax, back + 0.5, z0]) cube([14, 3, dev_rest(d) - z0 + 10]);   // stop behind the device
+      translate([ax, max(back + 0.5, y0), z0]) cube([3, by - max(back + 0.5, y0), max(28, dev_rest(d) + 6)]);
       translate([ax, by, z0]) rotate([90, 0, 0]) linear_extrude(min(by - back - 3.5, by - y0)) polygon([[3, 0], [14, 0], [3, 22]]);
     }
     for (z = [hole_z[0], hole_z[1]]) translate([hole_x, by - 1, z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = flange + 2);
@@ -510,7 +517,7 @@ layout_u = layout_at(len(layout));
 assert(layout_u <= rack_u, str("the layout needs ", layout_u, " U but the rack has ", rack_u, ": raise rack_u"));
 
 // Every gear screw for the layout: faceplates from the front, ledges from the back.
-module layout_screws() for (i = [0 : len(layout) - 1]) {
+module layout_screws() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {
   it = layout[i];
   n = item_u(it);
   if (it[0] != "empty") translate([0, 0, layout_at(i) * u]) {
@@ -525,7 +532,14 @@ module layout_screws() for (i = [0 : len(layout) - 1]) {
   }
 }
 
-module layout_gear() for (i = [0 : len(layout) - 1]) {
+fill_u = fill_blanks ? rack_u - layout_u : 0;
+
+module layout_gear() {
+  // filler: 2U blanks (+ one 1U), so no blank gets taller than the bed
+  if (fill_u > 0) for (k = [0 : 2 : fill_u - 1]) translate([0, 0, (layout_u + k) * u]) blank(min(2, fill_u - k));
+  layout_items();
+}
+module layout_items() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {
   it = layout[i];
   translate([0, 0, layout_at(i) * u]) {
     if (it[0] == "blank") blank(item_u(it));
@@ -533,7 +547,7 @@ module layout_gear() for (i = [0 : len(layout) - 1]) {
   }
 }
 
-module layout_devices() for (i = [0 : len(layout) - 1]) {  // the devices themselves, for pictures
+module layout_devices() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {  // the devices themselves, for pictures
   it = layout[i];
   if (it[0] != "blank" && it[0] != "empty") let(d = device(it[0]))
     translate([(W - d[0]) / 2, plate_t + gap, layout_at(i) * u + dev_floor(d)]) cube(d);
@@ -723,7 +737,7 @@ module bom() {
   panels = side == "none" ? 0 : 2 * n_seg;
   side_bolts = side == "bolt" ? panels * 4 : 0;
   gear = sum_to([for (it = layout) it[0] == "empty" ? 0 : it[0] == "blank" ? 4 * item_u(it) : 4 * dev_u(device(it[0])) + 4], len(layout));
-  screws = corner + splice + side_bolts + gear + (switch_tray ? 4 : 0);
+  screws = corner + splice + side_bolts + gear + (switch_tray ? 4 : 0) + 4 * max(fill_u, 0);
   echo(str("BOM ", rack_u, "U: ", screws, " x M6x12 button head + ", screws, " x M6 square nut",
            side == "magnet" ? str(", ", panels * 4 * 2, " x 6x2 mm magnets") : "",
            fan == "base" ? ", 1 x 140 mm fan" : ""));

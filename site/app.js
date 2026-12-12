@@ -9,7 +9,7 @@ const DEVICES = {
   "dell-micro": "Dell OptiPlex Micro", nuc: "Intel / ASUS NUC", pi: "Raspberry Pi 4 / 5 (case)",
   custom: "Custom size", blank: "Honeycomb blank", empty: "Leave free",
 };
-const DEVICE_U = { "hp-mini": 1, "lenovo-tiny": 1, "dell-micro": 1, nuc: 2, pi: 1 };
+const DEVICE_H = { "hp-mini": 34, "lenovo-tiny": 34.5, "dell-micro": 36, nuc: 54, pi: 30 }; // heights, as in rack-lib.scad
 
 const SCHEMA = [
   { group: "Printer and size" },
@@ -28,7 +28,7 @@ const SCHEMA = [
     grade: "Grade: openings shrink into dimples", radial: "Radial", fade: "Fade from a corner", band: "Band",
     full: "Full grill", solid: "Solid" } },
   { key: "pattern", label: "Vent shape", type: "select", def: "hex", options: {
-    hex: "Hexagon", circle: "Circle", slot: "Slot", triangle: "Triangle", diamond: "Diamond" } },
+    hex: "Hexagon", circle: "Circle", slot: "Slot", diamond: "Diamond" } },
   { key: "hex_d", label: "Cell size (mm)", type: "range", def: 9, min: 6, max: 14, step: 0.5 },
   { key: "fade_cut", label: "Open area", type: "range", def: 0.62, min: 0.3, max: 0.9, step: 0.02 },
   { key: "top_style", label: "Top plate", type: "select", def: "grill-logo", options: {
@@ -43,6 +43,7 @@ const SCHEMA = [
   { key: "custom_device", label: "Custom device w, d, h (mm)", type: "vec3", def: [150, 150, 40],
     when: (s) => s.layout.some((r) => r[0] === "custom") },
   { key: "switch_tray", label: "Switch tray at the back of the top U", type: "toggle", def: true },
+  { key: "fill_blanks", label: "Fill unused U with blanks", type: "toggle", def: true },
   { group: "Sides and airflow" },
   { key: "side", label: "Side panels", type: "select", def: "magnet", options: {
     magnet: "Lift-off (magnets)", bolt: "Bolted (stiffest)", none: "None (open frame)" } },
@@ -88,7 +89,7 @@ function control(o) {
   const id = `opt-${o.key}`;
   const v = state[o.key];
   // Rebuild the controls when this option shows/hides others or changes its own label.
-  const on = (fn) => (e) => { fn(e); changed(["printer", "nameplates", "side"].includes(o.key) || o.type === "range"); };
+  const on = (fn) => (e) => { fn(e); changed(["printer", "nameplates", "side", "custom_device"].includes(o.key) || o.type === "range"); };
   if (o.type === "toggle") {
     const i = el("input", { type: "checkbox", id, checked: v });
     i.addEventListener("change", on(() => { state[o.key] = i.checked; }));
@@ -115,7 +116,7 @@ function control(o) {
     });
     input = box;
   } else {
-    input = el("input", { id, type: o.type === "range" ? "range" : o.type, value: v, min: o.min, max: o.max, step: o.step });
+    input = el("input", { id, type: o.type === "range" ? "range" : o.type, min: o.min, max: o.max, step: o.step, value: v }); // value last
     input.addEventListener("change", on(() => { state[o.key] = o.type === "text" ? input.value : Number(input.value); }));
   }
   const label = el("span", {}, o.label + (o.type === "range" ? ` (${v})` : ""));
@@ -125,7 +126,12 @@ function control(o) {
 }
 
 // ---- layout editor -------------------------------------------------------------
-function rowU(r) { return (r[0] === "blank" || r[0] === "empty") ? (r[1] || 1) : (DEVICE_U[r[0]] || 1); }
+// Same rule as dev_u() in rack-lib.scad
+function rowU(r) {
+  if (r[0] === "blank" || r[0] === "empty") return r[1] || 1;
+  const h = r[0] === "custom" ? state.custom_device[2] : DEVICE_H[r[0]];
+  return Math.max(1, Math.ceil((h + 9) / 44.45));
+}
 function renderLayout() {
   const ol = $("layout");
   ol.innerHTML = "";
@@ -161,11 +167,19 @@ $("logo-clear").addEventListener("click", () => { logoSvg = null; $("logo-file")
 // ---- OpenSCAD worker queue ---------------------------------------------------------
 let worker = null, jobId = 0;
 const pending = new Map();
+let jobsOnWorker = 0;
 function scad(params) {
+  if (worker && jobsOnWorker >= 8 && pending.size === 0) { worker.terminate(); worker = null; }  // free wasm memory
   if (!worker) {
     worker = new Worker("worker.js", { type: "module" });
+    jobsOnWorker = 0;
     worker.onmessage = ({ data }) => { pending.get(data.id)?.(data); pending.delete(data.id); };
+    worker.onerror = (e) => {
+      for (const r of pending.values()) r({ ok: false, errors: [e.message || "OpenSCAD failed to load"] });
+      pending.clear(); worker = null;
+    };
   }
+  jobsOnWorker++;
   return new Promise((resolve) => {
     const id = ++jobId;
     pending.set(id, resolve);
@@ -281,6 +295,10 @@ function partsList() {
     list.push({ name: `${DEVICES[k]}: rear ledge, left`, qty: q, params: { part: "device-ledge", device: k, right: false } });
     list.push({ name: `${DEVICES[k]}: rear ledge, right`, qty: q, params: { part: "device-ledge", device: k, right: true } });
   }
+  const used = state.layout.reduce((a, r) => a + rowU(r), 0);
+  const fill = state.fill_blanks ? Math.max(0, state.rack_u - used) : 0;   // 2U blanks + one 1U, as in rack-lib.scad
+  if (fill >= 2) list.push({ name: "Blank, 2U (fills the top)", qty: Math.floor(fill / 2), params: { part: "blank", n: 2 } });
+  if (fill % 2) list.push({ name: "Blank, 1U (fills the top)", qty: 1, params: { part: "blank", n: 1 } });
   if (state.switch_tray) list.push({ name: "Switch tray (TL-SG108E)", qty: 1, params: { part: "switch-tray" } });
   if (state.filters) list.push({ name: "Filter frame (top/base)", qty: 2, params: { part: "filter-retainer" } });
   if (state.feet_h > 0) list.push({ name: "Foot", qty: 4, params: { part: "foot" } });
@@ -297,20 +315,22 @@ function renderParts() {
       b.disabled = true; b.textContent = "Rendering…";
       const r = await scad(scadParams({ ...p.params, detail: true }));
       b.disabled = false; b.textContent = "STL";
-      if (r.ok) save(new Blob([r.stl], { type: "model/stl" }), `${slug(p.name)}.stl`);
-      else showErrors(r.errors);
+      if (r.ok && r.stl) save(new Blob([r.stl], { type: "model/stl" }), `${slug(p.name)}.stl`);
+      else showErrors(r.errors?.length ? r.errors : [`${p.name}: nothing to print with these options`]);
     });
     tb.append(el("tr", {}, el("td", {}, p.name), el("td", { className: "qty" }, `× ${p.qty}`), el("td", {}, b)));
   }
 }
 $("zip").addEventListener("click", async () => {
-  const btn = $("zip"), list = partsList(), zip = new JSZip();
+  const btn = $("zip"), list = partsList(), zip = new JSZip(), failed = [];
   btn.disabled = true;
   for (const [i, p] of list.entries()) {
     btn.textContent = `Rendering ${i + 1}/${list.length}…`;
     const r = await scad(scadParams({ ...p.params, detail: true }));
-    if (r.ok) zip.file(`${String(i + 1).padStart(2, "0")}-${slug(p.name)}-x${p.qty}.stl`, r.stl);
+    if (r.ok && r.stl) zip.file(`${String(i + 1).padStart(2, "0")}-${slug(p.name)}-x${p.qty}.stl`, r.stl);
+    else failed.push(`${p.name}: ${(r.errors || ["no output"]).join("; ")}`);
   }
+  if (failed.length) showErrors(failed);
   zip.file("config.json", JSON.stringify(state, null, 2));
   zip.file("README.txt", `Rack parts. Quantities are in the file names (-xN).\nHardware: ${$("bom").textContent}\nConfiguration: config.json\n`);
   save(await zip.generateAsync({ type: "blob" }), "rack-parts.zip");
@@ -325,7 +345,7 @@ function save(blob, name) {
 // ---- share link -----------------------------------------------------------------------
 function saveLink() {
   const c = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
-  history.replaceState(null, "", `?c=${c}`);
+  history.replaceState(null, "", `?c=${encodeURIComponent(c)}`);
 }
 $("share").addEventListener("click", async () => {
   saveLink();

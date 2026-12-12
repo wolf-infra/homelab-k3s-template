@@ -1,5 +1,7 @@
 # name|camera|options
-o-devices|front|-D 'rack_u=10' -D 'layout=[["blank",1],["nuc"],["pi"],["lenovo-tiny"],["hp-mini"],["custom"],["blank",1]]'
-o-devices-face|face|-D 'rack_u=10' -D 'layout=[["blank",1],["nuc"],["pi"],["lenovo-tiny"],["hp-mini"],["custom"],["blank",1]]'
-o-corner-text|corner|-D 'front_text="k3s-homelab"'
-o-dell-too-wide|face|-D 'layout=[["dell-micro"]]'
+f-devices|front|-D 'rack_u=10' -D 'layout=[["blank",1],["nuc"],["pi"],["lenovo-tiny"],["hp-mini"],["custom"]]'
+f-devices-face|face|-D 'rack_u=10' -D 'layout=[["blank",1],["nuc"],["pi"],["lenovo-tiny"],["hp-mini"],["custom"]]'
+f-nameplates|face|-D 'nameplates=true'
+f-slot|face|-D 'pattern="slot"'
+f-diamond|face|-D 'pattern="diamond"'
+f-corner|corner|-D 'front_text="k3s-homelab"'

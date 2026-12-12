@@ -1,15 +1,6 @@
 # name|camera|options
-grade-front|front|
-grade-face|face|
-grade-corner|corner|
-grade-blanks|blanks|
-grade-top|topview|
-grade-rear|back|
-radial-face|face|-D 'vents="radial"'
-radial-top|topview|-D 'vents="radial"'
-full-face|face|-D 'vents="full"'
-full-top|topview|-D 'vents="full"' -D 'top_style="honeycomb"'
-logo-top|topview|-D 'top_style="logo"'
-fan-filter-front|front|-D 'fan="base"' -D 'feet_h=18' -D 'filters=true'
-enclosed-back|back|-D 'rear="cover"' -D 'fan="base"' -D 'feet_h=18'
-open-sides-front|front|-D 'side="none"'
+r3-front|front|
+r3-corner|corner|
+r3-rear|back|
+r3-open|front|-D 'show_sides=false'
+r3-fan|front|-D 'fan="base"' -D 'feet_h=18' -D 'filters=true'

@@ -29,9 +29,9 @@ module m(on) if (on) mirror([1, 0, 0]) children(); else children();
 
 bom(servers, 2);
 
-if (part == "post") m(right) post_piece(segs[piece], piece == 0, piece == n_seg - 1);
+if (part == "post") m(right) post_print(segs[piece], piece == 0, piece == n_seg - 1);
 else if (part == "cross-beam") translate([0, -front_y, 0]) cross_beam(front_y);
-else if (part == "side-beam") translate([0, -front_y, 0]) side_beam(0, grip);
+else if (part == "side-beam") translate([0, -front_y, 0]) side_beam(0, grip, !grip);
 else if (part == "top-plate") top_plate();
 else if (part == "base-plate") base_plate();
 else if (part == "side-panel") side_panel(segs[piece]);

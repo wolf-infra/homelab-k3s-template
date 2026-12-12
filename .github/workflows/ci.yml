@@ -81,7 +81,7 @@ jobs:
             echo "$target: ok"
           done
 
-  3d-prints:
+  prints:
     runs-on: ubuntu-latest
     defaults:
       run: { working-directory: hardware/3d-prints }

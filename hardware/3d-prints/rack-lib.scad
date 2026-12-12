@@ -62,6 +62,7 @@ side_overlap = 8;      // how far a panel laps onto each post
 side_vents = pick("all", "all", "all"); // [lower, all, none] which side panel pieces get a vent band
 magnet_d = 6.2;        // 6 x 2 mm disc magnets
 magnet_h = 2.2;
+pin_d = 6.2;           // side panel locating pins (holes are 6.6): tune after a test print
 
 /* [Style] */
 pattern = pick("hex", "louvre", "circle"); // [hex, circle, slot, louvre, diamond] vent cell shape
@@ -153,6 +154,7 @@ function fits_bed(footprint, h) =
   h <= bed[2] && ((a <= max(bed[0], bed[1]) - m && b <= s) || (a + b) / sqrt(2) <= s);
 
 // --- checks ----------------------------------------------------------------
+assert(rack_u >= 2, "the smallest rack is 2U (a 1U side piece has no room for its magnets)");
 assert(standard != "10inch" || min(bed[0], bed[1]) >= 256, "the 10-inch standard needs a 256 mm bed: use standard = narrow");
 assert(clamp + nut_t - 0.6 <= bolt_len, "screw too short for a full nut");
 assert(pc_w + 2 < inner_w, "PC too wide for the opening");
@@ -508,7 +510,7 @@ module side_panel(n = seg_max, idx = 0) {  // flat, outer face at z = 0, magnet 
   }
   // magnet panels: pins into the posts' side-bolt holes make each panel a shear wall
   if (side == "magnet") for (y = [side_overlap / 2 - 0.2, size[0] - side_overlap / 2 + 0.2], z = [min(40, n * u / 4), n * u - min(40, n * u / 4)])
-    translate([y, z - gap, side_t - 0.01]) { cylinder(d = 6.4, h = 2.4, $fn = 24); translate([0, 0, 2.39]) cylinder(d1 = 6.4, d2 = 5, h = 0.6, $fn = 24); }
+    translate([y, z - gap, side_t - 0.01]) { cylinder(d = pin_d, h = 2.4, $fn = 24); translate([0, 0, 2.39]) cylinder(d1 = pin_d, d2 = 5, h = 0.6, $fn = 24); }
 }
 
 // --- gear ----------------------------------------------------------------------

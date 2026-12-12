@@ -344,8 +344,8 @@ module side_panel(n = seg_max, idx = 0) {  // flat, outer face at z = 0, magnet 
     if (detail && vented) translate([18, 18, side_t]) mirror([0, 0, 1]) hex_field(band, side_t, band[1] / 2);
     if (vented) translate([18, 18, 0]) retainer_holes(band, 0, side_t);
     translate([size[0] / 2 - 15, size[1] - 17, -1]) linear_extrude(side_t + 2) rrect([30, 7], 3.49); // finger slot
-    for (y = [side_overlap / 2, size[0] - side_overlap / 2], z = [24, n * u - 24]) {
-      if (side == "magnet") translate([y, z - gap + 12, side_t - magnet_h + 0.01]) cylinder(d = magnet_d, h = magnet_h);
+    for (y = [side_overlap / 2, size[0] - side_overlap / 2], z = [40, n * u - 40]) {   // match post_piece
+      if (side == "magnet") translate([y, z - gap + (z < n * u / 2 ? 12 : -12), side_t - magnet_h + 0.01]) cylinder(d = magnet_d, h = magnet_h);
       if (side == "bolt") translate([y, z - gap, -1]) {
         cylinder(d = bolt_hole, h = side_t + 2);
         cylinder(d = head_d, h = 1 + side_t - flange);  // counterbore leaves the 3 mm flange

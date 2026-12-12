@@ -1,6 +1,20 @@
 # name|camera|options
-r3-front|front|
-r3-corner|corner|
-r3-rear|back|
-r3-open|front|-D 'show_sides=false'
-r3-fan|front|-D 'fan="base"' -D 'feet_h=18' -D 'filters=true'
+a1-grade|front|
+a2-radial|front|-D 'vents="radial"'
+a3-full|front|-D 'vents="full"'
+b1-top-grill-logo|topview|
+b2-top-logo|topview|-D 'top_style="logo"'
+b3-top-honeycomb|topview|-D 'top_style="honeycomb"'
+b4-top-radial-grill|topview|-D 'vents="radial"'
+c1-sides-magnet|front|
+c2-sides-allvents|front|-D 'side_vents="all"'
+c3-sides-none|front|-D 'side="none"'
+d1-open|back|
+d2-fan-filter|front|-D 'fan="base"' -D 'feet_h=18' -D 'filters=true'
+d3-enclosed|back|-D 'rear="cover"' -D 'fan="base"' -D 'feet_h=18'
+e1-classic|front|
+e2-inverse|front|-D 'colors="inverse"'
+e3-stealth|front|-D 'colors="stealth"'
+z-corner|corner|
+z-blanks|blanks|
+z-face|face|

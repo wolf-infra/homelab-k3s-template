@@ -14,7 +14,7 @@
 //   openscad rack-frame.scad      # colored preview of the whole rack
 include <rack-lib.scad>
 
-part = "assembly"; // [assembly, post, cross-beam, side-beam, top-plate, base-plate, side-panel, hp-front, hp-ledge, blank]
+part = "assembly"; // [assembly, post, cross-beam, side-beam, top-plate, base-plate, side-panel, hp-front, hp-ledge, blank, switch-tray, rear-cover, filter-retainer, foot]
 piece = 0;         // post / side-panel: which piece, 0 = bottom
 right = false;     // post, hp-ledge: right-hand version (mirrored)
 grip = true;       // side-beam: finger grip (top frame) or plain (base)
@@ -38,9 +38,15 @@ else if (part == "side-panel") side_panel(segs[piece]);
 else if (part == "hp-front") hp_front();
 else if (part == "hp-ledge") m(right) hp_rear_ledge();
 else if (part == "blank") blank(n);
+else if (part == "switch-tray") switch_tray();
+else if (part == "rear-cover") rear_cover(segs[piece]);
+else if (part == "filter-retainer") filter_retainer([plate_in[0] + 6 - 28, plate_in[1] + 6 - 28]);
+else if (part == "foot") foot();
 else {
-  color(cream) { posts(); frames(); }
-  color(dark) { plates(); if (show_sides) side_panels(); }
+  color(cream) { posts(); frames(); logo_placed(); feet(); }
+  color(dark) { plates(); if (show_sides) side_panels(); rear_covers(); }
+  color(dark) translate([0, 0, (rack_u - 1) * u]) switch_tray();
+  color("#1C1D1F") translate([(W - sw[0]) / 2, rear_y + post_d - sw_recess - sw[1], (rack_u - 1) * u + z0 + 2.4]) cube(sw);
   color(dark) {
     blank(2);
     for (k = [2 : 1 + servers]) translate([0, 0, k * u]) hp_set();

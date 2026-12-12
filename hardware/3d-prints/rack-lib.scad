@@ -41,13 +41,14 @@ clamp = flange + wall;
 side = "magnet";       // [none, magnet, bolt] none = open frame, magnet = lift-off, bolt = permanent
 side_t = 4;
 side_overlap = 8;      // how far a panel laps onto each post
+side_vents = "lower";  // [lower, all, none] which side panel pieces get a vent band
 magnet_d = 6.2;        // 6 x 3 mm disc magnets
 magnet_h = 3.2;
 
 /* [Style] */
-vents = "fade";        // [fade, radial, band, full, solid] honeycomb: which cells are open
-fade_cut = 0.45;       // fade/radial/band: how much of the area is open (0..1)
-fade_jitter = 0.18;    // how ragged the edge between open and closed cells is
+vents = "grade";       // [grade, radial, fade, band, full, solid] honeycomb: which cells open
+fade_cut = 0.55;       // grade/radial/fade/band: how far the open area reaches (0..1)
+grade_span = 0.35;     // grade: width of the zone where hexagons shrink to closed dimples
 top_style = "grill-logo"; // [grill-logo, logo, honeycomb] top plate
 logo_text = "HOMELAB"; // printed on the top plate (or set logo_svg)
 logo_svg = "";         // path to an SVG logo; overrides logo_text
@@ -66,6 +67,17 @@ plate_t = 3;           // faceplate thickness (the flange at the ears)
 plate_w = 204;         // faceplate width: 2U blanks must lie flat on the bed
 ledge_arm = 75;        // rear ledge reach under the PC
 
+/* [Enclosure + airflow] */
+filters = false;       // filter retainers behind the vents (mesh sheet sandwiched by a clip-in frame)
+filter_t = 1;          // filter sheet thickness: nylon PC dust mesh ~0.5-1 mm
+fan = "none";          // [none, base] one 140 mm fan in the base plate, filtered intake
+rear = "open";         // [open, cover] rear covers for a fully enclosed rack
+feet_h = 0;            // feet under the base (needed for a base fan: 15 mm)
+
+/* [Gear: TP-Link TL-SG108E switch, rear tray in the top U] */
+sw = [158, 101, 25];   // switch w, d, h (measure yours)
+sw_recess = 25;        // switch sits this far inside the rear posts (cable bend room)
+
 $fn = 40;
 
 // --- derived ---------------------------------------------------------------
@@ -77,6 +89,7 @@ function sum_to(v, i) = i <= 0 ? 0 : v[i - 1] + sum_to(v, i - 1);
 seg_start = [for (i = [0 : n_seg - 1]) sum_to(segs, i)];
 gap = 0.2;                            // modelled gap where parts press together
 front_y = plate_t + gap;              // faceplates sit in front of the front posts
+lip_t = front_y;                      // post lip / beam overhang that frames the faceplates
 rear_y = front_y + rack_d - post_d;   // rear posts
 px = (W - plate_w) / 2;               // faceplate left edge
 hole_x = px + 6;                      // rack holes sit 6 mm in from the faceplate edge
@@ -100,7 +113,7 @@ assert(pc_w + 2 < inner_w, "PC too wide for the opening");
 assert(pc_d + 3 <= rack_d - 2 * post_d, "PC too deep for the rack");
 assert(fits_bed([post_w, post_d], seg_max * u), "post piece doesn't fit: lower seg_max");
 assert(fits_bed([W, post_d], beam_h), str("cross beam (", W, " mm) doesn't fit the printer"));
-assert(fits_bed([rack_d, post_w], beam_h), str("side beam (", rack_d, " mm) doesn't fit the printer"));
+assert(fits_bed([rack_d + 2 * front_y, post_w], beam_h), str("side beam (", rack_d, " mm) doesn't fit the printer"));
 assert(fits_bed(plate_in, 3), "top/base plate doesn't fit the printer");
 assert(fits_bed([side_len, seg_max * u], side_t), str("side panel (", side_len, " mm) doesn't fit: lower rack_d or seg_max"));
 assert(fits_bed([plate_w, 2 * u], plate_t), "2U blank doesn't fit the printer: lower plate_w");
@@ -110,45 +123,60 @@ assert(fits_bed([plate_w, panel_h], plate_t + 30), "HP faceplate doesn't fit the
 // --- 2D helpers --------------------------------------------------------------
 module rrect(size, r) offset(r) offset(-r) square(size);
 
-// Hexagon cells over `size`, kept if fully inside the rounded area. open=true returns the
-// through-cells, open=false the closed ones (cut 1 mm deep as decoration). Styles:
-//   fade    open cells gather in one corner and dissolve towards the opposite one
-//   radial  open in the middle, dissolving outwards
-//   band    a horizontal band of open cells
-//   full    every cell open        solid  no cells at all
-function cell_open(x, y, size, r) =
-  vents == "full" ? true :
-  vents == "solid" ? false :
-  let(t = vents == "radial" ? norm([x / size[0] - 0.5, y / size[1] - 0.5]) * 1.41
-        : vents == "band" ? abs(y / size[1] - 0.5) * 2
-        : (x / size[0] + y / size[1]) / 2)
-  t + (r - 0.5) * 2 * fade_jitter < fade_cut;
+// Honeycomb. Only whole cells, on a grid centred in the field; cells inside `keep` rectangles
+// ([x0, y0, x1, y1]) are left out. Each cell is open (through), closed (a chamfered 1 mm
+// dimple on the +z face) or, with "grade", an open hexagon whose size shrinks smoothly to a
+// dimple across the field: the honeycomb dissolves instead of switching on and off.
+//   grade   open in the middle, shrinking outwards     radial  open in the middle, then dimples
+//   fade    open towards one corner                    band    a horizontal band
+//   full    every cell open                            solid   no cells
+hex_flat = hex_d * sqrt(3) / 2;
+function smooth(e0, e1, x) = let(t = max(0, min(1, (x - e0) / (e1 - e0)))) t * t * (3 - 2 * t);
 
-module hex_cells(size, open = true, r = 10) {
-  dx = hex_d * sqrt(3) / 2 + hex_web;
+// 0 = closed dimple, else the open hexagon size (fraction of hex_d)
+function cell_size(u, v) = let(vents = is_undef($vents) ? vents : $vents)
+  vents == "full" ? 1 : vents == "solid" ? -1 : vents == "solid_dimples" ? 0 :
+  let(t = vents == "fade" ? (u + v) / 2 : vents == "band" ? abs(v - 0.5) * 2 : norm([u - 0.5, v - 0.5]) * 1.41)
+  vents == "grade" ? let(k = 1 - smooth(fade_cut - grade_span / 2, fade_cut + grade_span / 2, t)) (k < 0.3 ? 0 : k)
+                   : (t < fade_cut ? 1 : 0);
+
+function in_keep(x, y, keep) = len([for (k = keep) if (x > k[0] - hex_d / 2 && x < k[2] + hex_d / 2 && y > k[1] - hex_d / 2 && y < k[3] + hex_d / 2) 1]) > 0;
+
+module hex_prism(d, h, chamfer = 0) {
+  if (chamfer > 0) linear_extrude(h, scale = (d + 2 * chamfer) / d) rotate(30) circle(d = d, $fn = 6);
+  else linear_extrude(h) rotate(30) circle(d = d, $fn = 6);
+}
+
+// 3D cutters for a w x h field of thickness t, decorative face at z = t.
+module hex_field(size, t, r = 8, keep = [], margin = 2) {
+  dx = hex_flat + hex_web;
   dy = dx * sqrt(3) / 2;
-  nx = ceil(size[0] / dx) + 1;
-  ny = ceil(size[1] / dy) + 1;
-  rnd = rands(0, 1, (nx + 1) * (ny + 1), seed);
-  intersection() {
-    offset(-hex_web) rrect(size, r);
-    for (j = [0 : ny], i = [0 : nx]) {
-      x = i * dx + (j % 2) * dx / 2;
-      y = j * dy;
-      if (cell_open(x, y, size, rnd[j * nx + i]) == open) translate([x, y]) rotate(30) circle(d = hex_d, $fn = 6);
+  cols = floor((size[0] - 2 * margin - hex_flat - dx / 2) / dx) + 1;
+  rows = floor((size[1] - 2 * margin - hex_d) / dy) + 1;
+  x0 = (size[0] - ((cols - 1) * dx + dx / 2 + hex_flat)) / 2 + hex_flat / 2;
+  y0 = (size[1] - ((rows - 1) * dy + hex_d)) / 2 + hex_d / 2;
+  rc = r - margin - hex_d / 2;   // rounded corners: centre distance limit
+  for (j = [0 : rows - 1], i = [0 : cols - 1]) {
+    x = x0 + i * dx + (j % 2) * dx / 2;
+    y = y0 + j * dy;
+    cx = min(max(x, r), size[0] - r);
+    cy = min(max(y, r), size[1] - r);
+    if (norm([x - cx, y - cy]) <= max(rc, 0) + 0.01 && !in_keep(x, y, keep)) {
+      k = cell_size(x / size[0], y / size[1]);
+      if (k >= 0) translate([x, y, 0])
+        if (k > 0) translate([0, 0, -1]) hex_prism(hex_d * k, t + 2);
+        else translate([0, 0, t - 1]) hex_prism(hex_d - 1.2, 1.01, 0.6);
     }
   }
 }
 
-// Flat panel `size` x t with a vent area (inset `border`) on its +z face.
-module vent_panel(size, t, border = 12, r = 2, area_r = 10) {
+// Flat panel `size` x t with a vent field (inset `border`) on its +z face.
+module vent_panel(size, t, border = 12, r = 2, area_r = 10, keep = []) {
   area = [size[0] - 2 * border, size[1] - 2 * border];
   difference() {
     linear_extrude(t) rrect(size, r);
-    if (detail && vents != "solid") translate([border, border, 0]) {
-      translate([0, 0, -1]) linear_extrude(t + 2) hex_cells(area, true, area_r);
-      translate([0, 0, t - 1]) linear_extrude(2) hex_cells(area, false, area_r);
-    }
+    if (detail) translate([border, border, 0]) hex_field(area, t, area_r, [for (k = keep) k - [border, border, border, border]]);
+    retainer_holes(area, border, t);
   }
 }
 
@@ -174,6 +202,8 @@ module post_piece(n = seg_max, bottom = true, top = true) {
   difference() {
     union() {
       rounded_bar([post_w, post_d, n * u]);
+      // cream lip beside the faceplates: they sit recessed in the frame, like R3
+      translate([0, -lip_t, 0]) rounded_bar([px - 0.4, lip_t + corner_r * 2, n * u]);
       if (!top) translate([5.4, 10, n * u]) cube([12.8, 12.8, 15.6]);  // splice tongue
     }
     // rack holes + square nuts behind a 3 mm wall (nuts slide in from the inner face)
@@ -212,25 +242,29 @@ module post_piece(n = seg_max, bottom = true, top = true) {
 // counterbore: one M6 x 12 clamps both into the post's corner nut.
 corner_pts = [for (x = [corner_x, W - corner_x], y = [front_y + corner_by, rear_y + post_d - corner_by]) [x, y]];
 
-module cross_beam(y) {  // front or back beam, full width
+module cross_beam(y) {  // front or back beam, full width, overhanging the post lips
+  front = y < rear_y;
+  y0 = front ? 0 : y;
+  d = post_d + lip_t;
   difference() {
-    translate([0, y, 0]) rounded_bar([W, post_d, beam_h]);
-    for (x = [0, W - post_w]) translate([x - 1, y - 1, -1]) cube([post_w + 1 + (x > 0 ? 1 : 0), post_d + 2, wall + 1]);
+    translate([0, y0, 0]) rounded_bar([W, d, beam_h]);
+    for (x = [0, W - post_w]) translate([x - 1, y0 - 1, -1]) cube([post_w + 2, d + 2, wall + 1]);  // laps
     for (p = corner_pts) if (abs(p[1] - y - post_d / 2) < post_d) {
       translate([p[0], p[1], -1]) cylinder(d = bolt_hole, h = beam_h + 2);
       translate([p[0], p[1], wall + flange]) cylinder(d = head_d, h = beam_h);
     }
-    translate([post_w, y + (y < rear_y ? post_d - 3 : 0), beam_h - 3]) cube([inner_w, 3.01, 4]); // plate rebate
+    translate([post_w, y + (front ? post_d - 3 : 0), beam_h - 3]) cube([inner_w, 3.01, 4]); // plate rebate
   }
 }
 
 module side_beam(x, grip = true) {  // runs front to back; thin laps at both corners
+  len_ = rack_d + 2 * lip_t;
   difference() {
-    translate([x, front_y, 0]) rounded_bar([post_w, rack_d, beam_h]);
-    for (y = [front_y, rear_y]) translate([x - 1, y - 1, wall]) cube([post_w + 2, post_d + 2, beam_h]);
+    translate([x, 0, 0]) rounded_bar([post_w, len_, beam_h]);
+    for (yr = [[-1, front_y + post_d + 1], [rear_y - 1, len_ + 1]]) translate([x - 1, yr[0], wall]) cube([post_w + 2, yr[1] - yr[0], beam_h]);
     for (p = corner_pts) if (abs(p[0] - x - post_w / 2) < post_w) translate([p[0], p[1], -1]) cylinder(d = bolt_hole, h = wall + 2);
     translate([x + (x < W / 2 ? post_w - 3 : 0), front_y + post_d, beam_h - 3]) cube([3.01, rack_d - 2 * post_d, 4]); // plate rebate
-    if (grip) translate([x < W / 2 ? x - 1 : x + post_w - 3, front_y + rack_d / 2 - 35, beam_h / 2 - 3.5]) cube([4, 70, 7]);
+    if (grip) translate([x < W / 2 ? x - 1 : x + post_w - 3, len_ / 2 - 35, beam_h / 2 - 3.5]) cube([4, 70, 7]);
   }
 }
 
@@ -239,36 +273,43 @@ module frame_end(grip = true) {
   for (x = [0, W - post_w]) side_beam(x, grip);
 }
 
-// Top/base plate: rests in the 3 mm rebates of the four beams.
-module top_plate(style = top_style) {
-  size = [plate_in[0] + 6, plate_in[1] + 6];
+// Top/base plate: rests in the 3 mm rebates of the four beams. The top can carry a logo
+// medallion: a solid pill with a raised rim and raised text (print the last 0.6 mm in the
+// frame colour for a two-tone logo). top_logo() is the raised part, kept separate so the
+// preview can colour it.
+top_size = [plate_in[0] + 6, plate_in[1] + 6];
+pill = [logo_size + 22, 22];
+pill_at = [(top_size[0] - pill[0]) / 2, (top_size[1] - pill[1]) / 2];
+
+module top_plate_body(style = top_style) {
   t = 3;
-  if (style == "honeycomb") vent_panel(size, t, 14, 2, 14);
-  else difference() {
-    union() {
-      if (style == "grill-logo") vent_panel(size, t, 14, 2, 14);
-      else linear_extrude(t) rrect(size, 2);
-      // solid medallion behind the logo in the grill
-      if (style == "grill-logo") translate([size[0] / 2, size[1] / 2, 0])
-        linear_extrude(t) offset(6) hull() logo2d();
-    }
-    if (detail) translate([size[0] / 2, size[1] / 2, t - 0.8]) linear_extrude(1) logo2d(); // 0.8 mm deep: fill or paint
+  keep = style == "honeycomb" ? [] : [[pill_at[0] - 2, pill_at[1] - 2, pill_at[0] + pill[0] + 2, pill_at[1] + pill[1] + 2]];
+  if (style == "logo") difference() {   // dimpled field all over (no ventilation), logo pill in the middle
+    linear_extrude(t) rrect(top_size, 2);
+    if (detail) translate([14, 14, 0]) hex_field(top_size - [28, 28], t, 14, [for (k = keep) k - [14, 14, 14, 14]], $vents = "solid_dimples");
   }
+  else vent_panel(top_size, t, 14, 2, 14, keep);
 }
+
+module top_logo(style = top_style) if (style != "honeycomb" && detail) translate([0, 0, 3]) {
+  translate(pill_at) linear_extrude(0.6) difference() { rrect(pill, 10); offset(-1.4) rrect(pill, 10); }
+  translate([top_size[0] / 2, top_size[1] / 2]) linear_extrude(0.6) logo2d();
+}
+
+module top_plate(style = top_style) { top_plate_body(style); top_logo(style); }
 
 module base_plate() vent_panel([plate_in[0] + 6, plate_in[1] + 6], 3, 14, 2, 14);
 
 // --- side panels -----------------------------------------------------------
-module side_panel(n = seg_max) {  // flat, outer face at z = 0, magnet face at z = side_t
+module side_panel(n = seg_max, idx = 0) {  // flat, outer face at z = 0, magnet face at z = side_t
   size = [side_len, n * u - 2 * gap];
-  band = [size[0] - 40, min(50, size[1] / 3)];  // vent band low on each panel, like R3
+  band = [size[0] - 36, min(56, size[1] * 0.36)];
+  vented = side_vents == "all" || (side_vents == "lower" && idx == 0);
   difference() {
     linear_extrude(side_t) rrect(size, 2);
-    if (detail && vents != "solid") translate([20, 16, 0]) {
-      translate([0, 0, -1]) linear_extrude(side_t + 2) hex_cells(band, true, band[1] / 2 - 1);
-      translate([0, 0, -1]) linear_extrude(2) hex_cells(band, false, band[1] / 2 - 1);
-    }
-    translate([size[0] / 2 - 15, size[1] - 16, -1]) linear_extrude(side_t + 2) rrect([30, 7], 3.4); // finger slot
+    if (detail && vented) translate([18, 18, side_t]) mirror([0, 0, 1]) hex_field(band, side_t, band[1] / 2);
+    if (vented) translate([18, 18, 0]) retainer_holes(band, 0, side_t);
+    translate([size[0] / 2 - 15, size[1] - 17, -1]) linear_extrude(side_t + 2) rrect([30, 7], 3.49); // finger slot
     for (y = [side_overlap / 2, size[0] - side_overlap / 2], z = [24, n * u - 24]) {
       if (side == "magnet") translate([y, z - gap + 12, side_t - magnet_h + 0.01]) cylinder(d = magnet_d, h = magnet_h);
       if (side == "bolt") translate([y, z - gap, -1]) {
@@ -284,19 +325,21 @@ module side_panel(n = seg_max) {  // flat, outer face at z = 0, magnet face at z
 // the whole PC face (3 mm lip each side stops it), and two short ledges under the PC's front
 // corners. Mostly air: about a third of the plastic of a full faceplate.
 module hp_front() {
-  win = [pc_w - 6, pc_h - 2];
+  win = [pc_w - 6, 32];
   wx = (W - win[0]) / 2;
+  wz = z0 + (panel_h - win[1]) / 2;   // window centred: equal top and bottom bars
   lz = pc_lift;
   difference() {
     union() {
-      translate([px, 0, z0]) cube([plate_w, plate_t, panel_h]);
+      translate([px, plate_t, z0]) rotate([90, 0, 0]) linear_extrude(plate_t) rrect([plate_w, panel_h], 2);
       for (z = [z0, z0 + panel_h - 2]) translate([post_w + 0.5, plate_t, z]) cube([inner_w - 1, 8, 2]); // ribs
-      for (x = [(W - pc_w) / 2 - 0.5, (W + pc_w) / 2 - 13.5]) {  // front ledges
+      for (x = [(W - pc_w) / 2 - 0.5, (W + pc_w) / 2 - 13.5]) {  // front ledges under the PC
         translate([x, plate_t, lz - 2.5]) cube([14, 30, 2.5]);
         translate([x + 5.5, plate_t, z0]) cube([3, 30, lz - 2.5 - z0]);
       }
     }
-    translate([wx, -1, lz + 1]) cube([win[0], plate_t + 2, win[1]]);
+    translate([wx, plate_t + 1, wz]) rotate([90, 0, 0]) linear_extrude(plate_t + 2) rrect(win, 3);
+    translate([wx - 0.8, 0.8, wz - 0.8]) rotate([90, 0, 0]) linear_extrude(2) rrect(win + [1.6, 1.6], 3.8); // front bevel
     for (x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, -1, z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = plate_t + 2);
   }
 }
@@ -310,7 +353,7 @@ module hp_rear_ledge() {
   y0 = pc_back - ledge_arm;
   difference() {
     union() {
-      translate([0, by, z0]) cube([ax + 14, flange, 28]);                    // flange
+      translate([px, by, z0]) cube([ax + 14 - px, flange, 28]);              // flange (clears the post lip)
       translate([ax, y0, pc_lift - 2.5]) cube([14, by - y0 + 0.01, 2.5]);    // shelf
       translate([ax, y0, z0]) cube([3, by - y0 + 0.01, pc_lift - 2.5 - z0 + 0.01]); // web
       translate([ax, pc_back + 0.5, pc_lift]) cube([14, 3, 10]);             // stop behind the PC
@@ -327,6 +370,90 @@ module blank(n = 1) {
     translate([px, plate_t, z0]) rotate([90, 0, 0]) vent_panel([plate_w, h], plate_t, 13, 2, 6);
     for (k = [0 : n - 1], x = ear_x, z = [hole_z[0], hole_z[2]])
       translate([x, -1, k * u + z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = plate_t + 2);
+  }
+}
+
+// --- enclosure parts -----------------------------------------------------------
+// Filter retainer: an open frame with cross bars that clips under a vent area (pegs into
+// holes in the solid border) and sandwiches a sheet of filter mesh against the plate.
+function retainer_size(area) = [area[0] + 8, area[1] + 8];
+
+module filter_retainer(area) {
+  size = retainer_size(area);
+  difference() {
+    linear_extrude(1.6) rrect(size, 3);
+    translate([4, 4, -1]) linear_extrude(4) difference() {
+      rrect(area, 6);
+      for (i = [1 : 2]) translate([i * area[0] / 3 - 1, 0]) square([2, area[1]]);  // bars keep the mesh flat
+      translate([0, area[1] / 2 - 1]) square([area[0], 2]);
+    }
+  }
+  for (p = retainer_pegs(size)) translate([p[0], p[1], 1.6]) difference() {   // split friction pegs
+    cylinder(d = 3.8, h = filter_t + 2.6);
+    translate([-0.4, -3, filter_t + 0.6]) cube([0.8, 6, 3]);
+  }
+}
+function retainer_pegs(size) = [for (x = [2, size[0] - 2], y = [size[1] * 0.25, size[1] * 0.75]) [x, y]];
+
+// Holes for the retainer pegs, in panel coordinates (vent area at `border`).
+module retainer_holes(area, border, t) if (filters)
+  for (p = retainer_pegs(retainer_size(area))) translate([border - 4 + p[0], border - 4 + p[1], -1]) cylinder(d = 4, h = t + 2);
+
+// Base plate with a 140 mm fan: guard of hexagons over the rotor, M4 fan screw holes.
+module base_plate_fan() {
+  size = [plate_in[0] + 6, plate_in[1] + 6];
+  c = size / 2;
+  difference() {
+    linear_extrude(3) rrect(size, 2);
+    if (detail) translate([c[0] - 66, c[1] - 66, 0]) hex_field([132, 132], 3, 66, $vents = "full");
+    for (dx = [-62.25, 62.25], dy = [-62.25, 62.25]) translate([c[0] + dx, c[1] + dy, -1]) cylinder(d = 4.4, h = 5);
+  }
+}
+
+// Foot: a pad under each end of the base cross beams (screws to nothing: glued or press-fit
+// over the corner screw head counterbore).
+module foot() if (feet_h > 0) difference() {
+  linear_extrude(feet_h) rrect([30, post_d], corner_r);
+  translate([corner_x, corner_by, -1]) cylinder(d = head_d + 1, h = feet_h - 2 + 1);
+}
+
+// Rear cover, n U: sits behind the rear posts on cups at the free hole of each U (38.1 mm;
+// the HP ledges use the other two). The cup floor is the 3 mm flange, so an M6 x 12 still
+// clamps 6 mm. Cable slot with flexible comb fingers along the bottom edge.
+module rear_cover(n = 4, slot = true) {
+  h = n * u - 0.8;
+  cup_d = 14;
+  difference() {
+    union() {
+      translate([px, 0, z0]) cube([plate_w, 3, h]);
+      for (k = [0 : n - 1], x = ear_x) translate([x, 0, k * u + hole_z[2]]) rotate([-90, 0, 0]) cylinder(d = cup_d, h = 3 + flange);
+    }
+    for (k = [0 : n - 1], x = ear_x) translate([x, 0, k * u + hole_z[2]]) rotate([-90, 0, 0]) {
+      translate([0, 0, -1]) cylinder(d = bolt_hole, h = 10);
+      translate([0, 0, -1]) cylinder(d = head_d, h = 1 + 3);  // head sits in the cup
+    }
+    if (slot) translate([W / 2 - 60, -1, z0 + 6]) cube([120, 5, 22]);  // cable slot
+    if (detail) translate([px + 22, 0, z0 + 34]) rotate([90, 0, 0]) mirror([0, 0, 1]) hex_field([plate_w - 44, h - 48], 3, 8);
+  }
+  if (slot) for (i = [0 : 23]) translate([W / 2 - 60 + 1 + i * 5, 0, z0 + 6]) cube([3, 0.8, 13]);  // comb fingers
+}
+
+// TL-SG108E rear tray (top U): a 1U plate on the back of the rear posts with the port
+// opening, and a shelf with side walls reaching forward; the switch sits sw_recess inside.
+module switch_tray() {
+  by = rear_y + post_d + gap;
+  sx = (W - sw[0]) / 2;
+  shelf_y0 = by - sw_recess - sw[1] - 3;
+  difference() {
+    union() {
+      translate([px, by, z0]) cube([plate_w, flange, panel_h]);
+      translate([sx - 3, shelf_y0, z0]) cube([sw[0] + 6, by - shelf_y0, 2.4]);           // shelf
+      for (x = [sx - 3, sx + sw[0]]) translate([x, shelf_y0, z0]) cube([3, by - shelf_y0, 12]); // walls
+      translate([sx - 3, shelf_y0, z0]) cube([sw[0] + 6, 3, 10]);                          // front stop
+    }
+    translate([sx + 10, by - 1, z0 + 6]) cube([sw[0] - 20, flange + 2, sw[2] + 6]);       // ports
+    for (x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, by - 1, z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = flange + 2);
+    translate([sx + 20, shelf_y0 + 10, z0 - 1]) cube([sw[0] - 40, sw[1] - 20, 4]);       // vent
   }
 }
 
@@ -348,17 +475,32 @@ module frames() {
 }
 
 module plates() {
-  translate([post_w - 2.5, front_y + post_d - 2.5, H + beam_h - 3]) top_plate();
-  translate([post_w - 2.5, front_y + post_d - 2.5, -beam_h]) base_plate();
+  translate([post_w - 2.5, front_y + post_d - 2.5, H + beam_h - 3]) top_plate_body();
+  translate([post_w - 2.5, front_y + post_d - 2.5, -beam_h])
+    if (fan == "base") base_plate_fan(); else base_plate();
+  if (fan == "base") color("#202224") translate([W / 2 - 70, front_y + rack_d / 2 - 70, -beam_h + 3]) difference() {
+    cube([140, 140, 25]);  // the fan, for the picture and the fit checks
+    translate([70, 70, -1]) cylinder(d = 134, h = 27, $fn = 64);
+  }
+}
+
+module logo_placed() translate([post_w - 2.5, front_y + post_d - 2.5, H + beam_h - 3]) top_logo();
+
+module feet() if (feet_h > 0) for (x = [0, W - 30], y = [front_y, rear_y])
+  translate([x == 0 ? 0 : W - 30, y, -beam_h - feet_h]) foot();
+
+module rear_covers() if (rear == "cover") for (i = [0 : n_seg - 1]) {
+  n = segs[i] - (i == n_seg - 1 ? 1 : 0);  // the top U is the switch tray
+  if (n > 0) translate([0, rear_y + post_d + gap + 3 + flange, seg_start[i] * u]) mirror([0, 1, 0]) rear_cover(n);
 }
 
 module side_panels() if (side != "none") for (i = [0 : n_seg - 1]) {
   z = seg_start[i] * u + gap;
-  translate([0, side_y0, z]) rotate([90, 0, 90]) side_panel(segs[i]);
-  translate([W, side_y0, z]) rotate([90, 0, 90]) mirror([0, 0, 1]) side_panel(segs[i]);
+  translate([0, side_y0, z]) rotate([90, 0, 90]) side_panel(segs[i], i);
+  translate([W, side_y0, z]) rotate([90, 0, 90]) mirror([0, 0, 1]) side_panel(segs[i], i);
 }
 
-module frame() { posts(); frames(); plates(); side_panels(); }
+module frame() { posts(); frames(); plates(); side_panels(); feet(); rear_covers(); }
 
 module hp_set() { hp_front(); hp_rear_ledge(); translate([W, 0, 0]) mirror([1, 0, 0]) hp_rear_ledge(); }
 

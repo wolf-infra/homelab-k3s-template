@@ -94,17 +94,28 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install OpenSCAD
         run: sudo apt-get update -qq && sudo apt-get install -y -qq openscad
-      - name: Render the tray and nameplate (fails on any assert, e.g. a PC that doesn't fit)
+      - name: Render every part (fails on any fit assert, including the printer bed)
         run: |
           openscad --hardwarnings -o tray.stl mini-pc-tray.scad
-          openscad --hardwarnings -D 'pc_window_w=130' -D 'pc_align="left"' -o tray-left.stl mini-pc-tray.scad
+          openscad --hardwarnings -D 'pc_align="left"' -o tray-left.stl mini-pc-tray.scad
+          openscad --hardwarnings -D 'part="post"' -o post.stl rack-frame.scad
+          openscad --hardwarnings -D 'part="plate"' -o plate.stl rack-frame.scad
           openscad --hardwarnings -D 'name="k3s-srv-01"' -D 'part="base"' -o plate-base.stl nameplate.scad
           openscad --hardwarnings -D 'name="k3s-srv-01"' -D 'part="text"' -o plate-text.stl nameplate.scad
           ls -l *.stl
-      - name: The fit checks work (a too-small printer must fail the render)
+      - name: Assembly checks (trays vs frame, screw holes line up, trays stack)
         run: |
-          if openscad --hardwarnings -D 'bed=[250,210,220]' -o /tmp/x.stl mini-pc-tray.scad 2>/dev/null; then
-            echo "expected the 250 x 210 mm bed to be rejected"; exit 1
+          for check in frame screws stack; do
+            openscad -D "check=\"$check\"" -o /tmp/check.stl fit-check.scad 2>&1 | tee /tmp/check.log
+            grep -q 'top level object is empty' /tmp/check.log || { echo "FAIL: $check (parts overlap)"; exit 1; }
+            echo "ok: $check"
+          done
+      - name: The checks can fail (control overlap, too-small printer)
+        run: |
+          openscad -D 'check="control"' -o /tmp/control.stl fit-check.scad 2>&1 | tee /tmp/control.log
+          if grep -q 'top level object is empty' /tmp/control.log; then echo "control overlap not detected"; exit 1; fi
+          if openscad --hardwarnings -D 'bed=[180,180,180]' -o /tmp/x.stl mini-pc-tray.scad 2>/dev/null; then
+            echo "expected a 180 mm bed to be rejected"; exit 1
           fi
       - uses: actions/upload-artifact@v4
         with:

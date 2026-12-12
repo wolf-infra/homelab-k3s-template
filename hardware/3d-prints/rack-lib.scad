@@ -434,8 +434,8 @@ function dev_floor(d) = max(dev_wide(d) ? pc_lift : pc_lift + 2.4, (dev_u(d) * u
 function dev_rest(d) = dev_wide(d) ? dev_floor(d) : dev_floor(d) - 2.4;    // top of the ledges / bottom of the shelf
 // Window widths snap to three classes so mixed faceplates read as one family
 function win_w(d) = let(full = plate_w - 2 * (hole_x - px) - 20 - (nameplates ? 78 : 0),
-                        c = [for (f = [1, 2 / 3, 1 / 3]) if (full * f <= d[0] - 6) full * f])
-                    len(c) > 0 ? c[0] : d[0] - 6;
+                        c = [for (f = [1, 2 / 3, 1 / 3]) if (full * f <= d[0] - 6 + 3) full * f])  // 3 mm tolerance
+                    min(len(c) > 0 ? c[0] : d[0] - 6, d[0] - 6);
 
 module device_front(name) {
   d = device(name);

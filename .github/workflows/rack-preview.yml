@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install OpenSCAD (current snapshot: much faster full renders than the distro 2021 build)
+      - name: "Install OpenSCAD (current snapshot, much faster full renders than the 2021 distro build)"
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libfuse2 fonts-liberation
           curl -fsSL -o "$RUNNER_TEMP/openscad.AppImage" https://files.openscad.org/snapshots/OpenSCAD-2026.12.11-x86_64.AppImage

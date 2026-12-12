@@ -101,7 +101,8 @@ jobs:
           r() { openscad --hardwarnings "$@"; }
           r -D 'part="post"' -D 'piece=0' -o post-lower.stl rack-frame.scad
           r -D 'part="post"' -D 'piece=1' -o post-upper.stl rack-frame.scad
-          r -D 'part="cross-beam"' -o cross-beam.stl rack-frame.scad
+          r -D 'part="cross-beam"' -o cross-beam-top.stl rack-frame.scad
+          r -D 'part="cross-beam"' -D 'base=true' -o cross-beam-base.stl rack-frame.scad
           r -D 'part="side-beam"' -o side-beam-top.stl rack-frame.scad
           r -D 'part="side-beam"' -D 'grip=false' -o side-beam-base.stl rack-frame.scad
           r -D 'part="top-plate"' -o top-plate-grill-logo.stl rack-frame.scad

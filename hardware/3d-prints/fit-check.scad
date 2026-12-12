@@ -18,7 +18,7 @@ module screws_all() for (k = [0 : rack_u - 1]) translate([0, 0, k * u]) gear_scr
 
 if (check == "frame") intersection() { gear(); frame(); }
 else if (check == "screws") intersection() { screws_all(); union() { frame(); gear(); } }
-else if (check == "joints") intersection() { frame_screws(); frame(); }
+else if (check == "joints") intersection() { frame_screws(); union() { frame(); gear(); } }
 else if (check == "parts") union() {
   intersection() { posts(); union() { frames(); side_panels(); } }
   intersection() { frames(); side_panels(); }

@@ -23,6 +23,7 @@ inner_w = 182;         // opening between the posts (HP Mini: 177.8 mm)
 post_w = 24;           // post width (x)
 post_d = 30;           // post depth (y)
 cb = 24;               // how far the cross beams cover the post tops (the side beams take the rest)
+tongue = 24;           // splice tongue length
 corner_r = 3;          // rounding on posts and beams
 beam_h = 14;           // top and base frame height
 
@@ -112,9 +113,9 @@ function fits_bed(footprint, h) =
 assert(clamp + nut_t - 0.6 <= bolt_len, "screw too short for a full nut");
 assert(pc_w + 2 < inner_w, "PC too wide for the opening");
 assert(plate_t + gap + pc_d + 8 <= rack_d - post_d / 2, "PC too deep for the rack");
-assert(fits_bed([seg_max * u + 15.6, post_d + lip_t], post_w), "post piece doesn't fit lying down: lower seg_max");
+assert(fits_bed([seg_max * u + tongue, post_d + lip_t], post_w), "post piece doesn't fit lying down: lower seg_max");
 assert(fits_bed([W, cb + lip_t], beam_h), str("cross beam (", W, " mm) doesn't fit the printer"));
-assert(fits_bed([rack_d + 2 * front_y, post_w], beam_h), str("side beam (", rack_d, " mm) doesn't fit the printer"));
+assert(fits_bed([rack_d - 2 * cb + 2 * nose[1], post_w], beam_h + b_z + 8), str("side beam (", rack_d, " mm deep rack) doesn't fit the printer"));
 assert(fits_bed(plate_in + [6, 6], 3), "top/base plate doesn't fit the printer");
 assert(fits_bed([side_len, seg_max * u], side_t), str("side panel (", side_len, " mm) doesn't fit: lower rack_d or seg_max"));
 assert(fits_bed([plate_w, 2 * u], plate_t), "2U blank doesn't fit the printer: lower plate_w");
@@ -210,7 +211,7 @@ module post_piece(n = seg_max, bottom = true, top = true) {
       translate([0, -lip_t, 0]) rounded_bar([px - 0.4, lip_t + corner_r * 2, n * u]);
       // splice tongue, flush with the inner face so the post prints lying on that face
       if (!top) difference() {
-        translate([6.7, 11.2, n * u]) cube([post_w - 6.7, 15.6, 15.6]);
+        translate([6.7, 11.2, n * u]) cube([post_w - 6.7, 15.6, tongue - 0.4]);
         translate([post_w - 0.4, 11.19, n * u - 1]) cube([1, 0.41, 18]);  // elephant-foot reliefs
         translate([post_w - 0.4, 26.4, n * u - 1]) cube([1, 0.41, 18]);
       }
@@ -232,7 +233,7 @@ module post_piece(n = seg_max, bottom = true, top = true) {
     }
     // splice, upper piece: socket at the bottom, open on the inner face; screw through the back wall
     if (!bottom) {
-      translate([6.5, 11, -1]) cube([post_w + 1, 16, 17]);
+      translate([6.5, 11, -1]) cube([post_w + 1, 16, tongue + 1]);
       translate([6.1, 10.6, -1]) cube([post_w + 1, 16.8, 1.4]);  // entry chamfer
       translate([b_x, post_d + 1, 8]) rotate([90, 0, 0]) cylinder(d = bolt_hole, h = wall + 2);
     }
@@ -258,7 +259,7 @@ module post_print(n, bottom, top) translate([0, 0, post_w]) rotate([0, 90, 0]) p
 // Top frame in local coordinates (z = 0 sits on the posts). At each corner the side beam is a
 // 3 mm lap on the post and the cross beam sits on it with a 3 mm flange at the bottom of a
 // counterbore: one M6 x 12 clamps both into the post's corner nut.
-a_x = 10; a_y = 16.5;   // cross beam screw, in post coordinates
+a_x = 12; a_y = 16;     // cross beam screw, in post coordinates
 nose = [4, 6];          // side beam nose into the cross beam (x, y): the L-shaped corner seam
 b_x = 15; b_z = 17;     // side beam tab screw: x in the post, depth below the frame
 corner_pts = [for (x = [a_x, W - a_x], y = [front_y + a_y, rear_y + post_d - a_y]) [x, y]];
@@ -569,10 +570,15 @@ module post_screws(n, bottom, top) {
     ez = e == 1 ? n * u : 0;
     dir = e == 1 ? -1 : 1;
     translate([a_x, a_y, e == 1 ? ez + flange - bolt_len : -flange]) cylinder(d = 6, h = bolt_len);  // head on the beam flange
+    translate([a_x, a_y, e == 1 ? ez + flange : -flange - 3.3]) cylinder(d = 10.5, h = 3.3);
     translate([b_x, post_d + gap + flange, ez + dir * b_z]) rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len);
+    translate([b_x, post_d + gap + flange, ez + dir * b_z]) rotate([-90, 0, 0]) cylinder(d = 10.5, h = 3.3);
   }
-  if (!bottom) translate([b_x, post_d, 8]) rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len);
-  if (side == "bolt") for (z = [40, n * u - 40]) translate([0, post_d - side_overlap / 2, z]) rotate([0, 90, 0]) cylinder(d = 6, h = bolt_len);
+  if (!bottom) translate([b_x, post_d, 8]) { rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len); rotate([-90, 0, 0]) cylinder(d = 10.5, h = 3.3); }
+  if (side == "bolt") for (z = [40, n * u - 40]) translate([0, post_d - side_overlap / 2, z]) {
+    rotate([0, 90, 0]) cylinder(d = 6, h = bolt_len);
+    rotate([0, -90, 0]) cylinder(d = 10.5, h = 3.3);
+  }
 }
 
 module frame_screws() for (i = [0 : n_seg - 1], r = [false, true], rear = [false, true]) {
@@ -584,8 +590,14 @@ module frame_screws() for (i = [0 : n_seg - 1], r = [false, true], rear = [false
 
 // Every gear screw as installed in a slot holding an HP Mini.
 module gear_screws() {
-  for (x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, 0, z]) rotate([-90, 0, 0]) cylinder(d = 6, h = bolt_len);
-  for (x = ear_x, z = [hole_z[0], hole_z[1]]) translate([x, rear_y + post_d + gap + flange, z]) rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len);
+  for (x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, 0, z]) {
+    rotate([-90, 0, 0]) cylinder(d = 6, h = bolt_len);
+    rotate([90, 0, 0]) cylinder(d = 10.5, h = 3.3);
+  }
+  for (x = ear_x, z = [hole_z[0], hole_z[1]]) translate([x, rear_y + post_d + gap + flange, z]) {
+    rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len);
+    rotate([-90, 0, 0]) cylinder(d = 10.5, h = 3.3);
+  }
 }
 
 // Bill of materials for the chosen height and options.
@@ -594,7 +606,7 @@ module bom(servers = 5, blanks = 0) {
   splice = 4 * (n_seg - 1);
   panels = side == "none" ? 0 : 2 * n_seg;
   side_bolts = side == "bolt" ? panels * 4 : 0;
-  gear = servers * 8 + blanks * 4;
+  gear = servers * 8 + blanks * 4 + 4;   // blanks: 4 screws per U; + the switch tray
   screws = corner + splice + side_bolts + gear;
   echo(str("BOM ", rack_u, "U: ", screws, " x M6x12 button head + ", screws, " x M6 square nut",
            side == "magnet" ? str(", ", panels * 4 * 2, " x 6x2 mm magnets") : ""));

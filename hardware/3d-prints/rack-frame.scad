@@ -18,6 +18,7 @@ part = "assembly"; // [assembly, post, cross-beam, side-beam, top-plate, base-pl
 piece = 0;         // post / side-panel: which piece, 0 = bottom
 right = false;     // post, hp-ledge: right-hand version (mirrored)
 grip = true;       // side-beam: finger grip (top frame) or plain (base)
+base = false;      // cross-beam: base version (plate rebate on the inner face, pull groove)
 n = 1;             // blank: height in U
 servers = 5;       // assembly / BOM
 show_sides = true; // assembly: show the side panels
@@ -28,11 +29,11 @@ dark = colors == "classic" ? "#3E4247" : colors == "inverse" ? "#F2F0EA" : "#3A3
 
 module m(on) if (on) mirror([1, 0, 0]) children(); else children();
 
-bom(servers, 2);
+bom(servers, 3);   // 1U + 2U blanks = 3 U of blanks
 
 if (part == "post") m(right) post_print(segs[piece], piece == 0, piece == n_seg - 1);
-else if (part == "cross-beam") translate([0, -front_y, 0]) cross_beam(front_y);
-else if (part == "side-beam") translate([0, -front_y, 0]) side_beam(0, grip, !grip);
+else if (part == "cross-beam") translate([0, 0, 0]) cross_beam(front_y, base);
+else if (part == "side-beam") translate([0, 0, beam_h]) mirror([0, 0, 1]) side_beam(0, grip, !grip); // tabs up
 else if (part == "top-plate") top_plate();
 else if (part == "base-plate") base_plate();
 else if (part == "side-panel") side_panel(segs[piece]);

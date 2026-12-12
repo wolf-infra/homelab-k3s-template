@@ -1,0 +1,144 @@
+# End-to-end test in a VM (about 30 minutes): unattended Debian install with the real preseed,
+# then the real Ansible node setup and K3s install, on one UEFI node with a 256 GB disk.
+# Runs on the release PR (so every release is tested) and on demand from the Actions tab.
+# Not covered: NetBird, the router/VLANs, multi-node etcd and Longhorn replication.
+name: e2e
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  vm:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release-please--')
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      DI: https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/debian-installer/amd64
+      SSH: ssh -p 2222 -i e2e/key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 debian@127.0.0.1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install QEMU + OVMF, enable KVM
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf cpio
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Build the installer with the real preseed (CI key and password)
+        run: |
+          mkdir -p e2e && cd e2e
+          ssh-keygen -q -t ed25519 -N '' -f key
+          hash=$(openssl passwd -6 e2e-only)
+          sed -e "s|\$6\$REPLACE_WITH_MKPASSWD_HASH|$hash|" \
+              -e "s|ssh-ed25519 AAAA_REPLACE_WITH_YOUR_PUBLIC_KEY you@laptop|$(cat key.pub)|" \
+              ../bare-metal/preseed.cfg.example > preseed.cfg
+          # Firmware NVRAM is throwaway in CI: also install GRUB to the removable EFI path.
+          echo 'd-i grub-installer/force-efi-extra-removable boolean true' >> preseed.cfg
+          ! grep -q REPLACE preseed.cfg
+          curl -fsSLO "$DI/linux" && curl -fsSLO "$DI/initrd.gz"
+          # Same trick as playbooks/reinstall.yml: preseed.cfg in the initrd root.
+          gunzip -c initrd.gz > initrd && echo preseed.cfg | cpio --quiet -H newc -o -A -F initrd && gzip -f initrd
+          qemu-img create -q -f qcow2 disk.qcow2 256G
+          cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
+
+      - name: Unattended install (the preseed powers the VM off when done)
+        working-directory: e2e
+        run: |
+          timeout 45m qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -smp 2 -m 4096 \
+            -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+            -drive if=pflash,format=raw,file=vars.fd \
+            -drive file=disk.qcow2,if=virtio \
+            -nic user,model=virtio-net-pci \
+            -kernel linux -initrd initrd.gz \
+            -append "priority=critical console=ttyS0,115200n8 --- console=ttyS0,115200n8" \
+            -display none -serial file:install.log -no-reboot
+
+      - name: Boot the installed system
+        working-directory: e2e
+        run: |
+          qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -smp 2 -m 4096 \
+            -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+            -drive if=pflash,format=raw,file=vars.fd \
+            -drive file=disk.qcow2,if=virtio \
+            -nic user,model=virtio-net-pci,hostfwd=tcp::2222-:22,hostfwd=tcp::6443-:6443 \
+            -display none -serial file:boot.log -daemonize
+          for i in $(seq 60); do $SSH true 2>/dev/null && exit 0; sleep 5; done
+          echo "SSH never came up"; exit 1
+
+      - name: Check the disk layout and the user
+        run: |
+          $SSH 'findmnt -no SIZE / ; findmnt -no SIZE /var/lib/longhorn ; swapon --show ; sudo -n true && echo sudo-ok'
+          root=$($SSH "df -BG --output=size / | tail -1 | tr -dc 0-9")
+          lh=$($SSH "df -BG --output=size /var/lib/longhorn | tail -1 | tr -dc 0-9")
+          [ "$root" -ge 55 ] && [ "$root" -le 65 ] || { echo "root is ${root}G, expected ~59G (64 GB)"; exit 1; }
+          [ "$lh" -ge 150 ] || { echo "longhorn volume is ${lh}G"; exit 1; }
+          [ -z "$($SSH 'swapon --show')" ] || { echo "swap is on"; exit 1; }
+
+      - name: Install Ansible
+        working-directory: ansible
+        run: |
+          pip install --quiet ansible-core
+          ansible-galaxy collection install -r requirements.yml
+
+      - name: Example inventory, pointed at the VM
+        working-directory: ansible
+        run: |
+          G=inventory/group_vars/all
+          cp $G/vars.yml.example $G/vars.yml
+          cp $G/secrets.sops.yml.example $G/secrets.yml
+          cat > inventory/hosts.yml <<EOF
+          k3s_cluster:
+            children:
+              server:
+                hosts:
+                  k3s-srv-01: { ansible_host: 127.0.0.1, ansible_port: 2222, mac: "02:00:00:00:20:11" }
+              agent: { hosts: {} }
+            vars:
+              ansible_user: debian
+              ansible_ssh_private_key_file: $PWD/../e2e/key
+              ansible_ssh_common_args: -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+          EOF
+          # No NetBird or S3 in CI.
+          cat > ../e2e/vars.yml <<'EOF'
+          netbird_setup_key: ""
+          netbird_mgmt_peers: []
+          k3s_server_config:
+            disable: [traefik, servicelb, local-storage]
+            embedded-registry: true
+            secrets-encryption: true
+          EOF
+
+      - name: Node setup (prepare.yml)
+        working-directory: ansible
+        run: ansible-playbook playbooks/prepare.yml -e @../e2e/vars.yml
+
+      - name: Node setup is idempotent (second run changes nothing)
+        working-directory: ansible
+        run: |
+          ansible-playbook playbooks/prepare.yml -e @../e2e/vars.yml | tee second-run.log
+          grep -Eq 'changed=0 ' second-run.log
+
+      - name: K3s install (k3s-ansible)
+        working-directory: ansible
+        run: ansible-playbook k3s.orchestration.site -e @../e2e/vars.yml -e kubeconfig=$PWD/../e2e/kubeconfig
+
+      - name: K3s is healthy
+        run: |
+          curl -fsSL "https://dl.k8s.io/release/v$(sed -nE 's/^k3s_version: *v?([0-9.]+).*/\1/p' ansible/inventory/group_vars/all/versions.yml)/bin/linux/amd64/kubectl" -o "$RUNNER_TEMP/kubectl"
+          chmod +x "$RUNNER_TEMP/kubectl"; export PATH="$RUNNER_TEMP:$PATH" KUBECONFIG=e2e/kubeconfig
+          kubectl wait --for=condition=Ready node --all --timeout=5m
+          kubectl get nodes -o wide
+          kubectl get --raw /readyz
+          kubectl -n kube-system wait --for=condition=Available deploy --all --timeout=5m
+          # Disabled components must stay off.
+          ! kubectl get storageclass local-path 2>/dev/null
+          ! kubectl -n kube-system get deploy traefik 2>/dev/null
+
+      - name: Upload VM logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-logs
+          path: e2e/*.log

@@ -7,7 +7,7 @@ spec:
   type: alertmanager
   address: http://vmalertmanager-vm.monitoring.svc:9093/api/v2/alerts/
 ---
-apiVersion: notification.toolkit.fluxcd.io/v1beta3
+apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Alert
 metadata: { name: flux-failures, namespace: flux-system }
 spec:

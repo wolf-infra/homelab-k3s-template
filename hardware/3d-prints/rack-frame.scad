@@ -50,12 +50,12 @@ else if (part == "foot") foot();
 // Preview groups for the web configurator (one STL per colour)
 else if (part == "preview-frame") { posts(); frames(); logo_placed(); feet(); layout_logo(); }
 else if (part == "preview-panels") { plates(); if (show_sides) side_panels(); rear_covers(); }
-else if (part == "preview-gear") { layout_gear(); if (switch_tray) translate([0, 0, (rack_u - 1) * u]) switch_tray(); }
+else if (part == "preview-gear") { layout_gear($no_logo = true); if (switch_tray) translate([0, 0, (rack_u - 1) * u]) switch_tray(); }
 else if (part == "preview-devices") { layout_devices(); if (switch_tray) translate([(W - sw[0]) / 2, rear_y + post_d - sw_recess - sw[1], (rack_u - 1) * u + z0 + 2.4]) cube(sw); }
 else {
   color(cream) { posts(); frames(); logo_placed(); feet(); layout_logo(); }
   color(dark) { plates(); if (show_sides) side_panels(); rear_covers(); }
-  color(dark) layout_gear();
+  color(dark) layout_gear($no_logo = true);
   color("#1C1D1F") layout_devices();
   if (switch_tray) {
     color(dark) translate([0, 0, (rack_u - 1) * u]) switch_tray();

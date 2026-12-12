@@ -576,7 +576,7 @@ module blank(n = 1, logo = false) {
     for (k = [0 : n - 1], x = ear_x, z = [hole_z[0], hole_z[2]])
       translate([x, -1, k * u + z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = plate_t + 2);
   }
-  if (logo) blank_logo(n);
+  if (logo && is_undef($no_logo)) blank_logo(n);   // previews draw it separately, in the frame colour
 }
 
 module blank_logo(n = 1) if (detail) {

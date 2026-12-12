@@ -1,4 +1,6 @@
 # name|camera|options
-base-front|front|
-base-back|back|
-open-front|front|-D 'show_sides=false'
+fade-front|front|-D 'vents="fade"'
+radial-front|front|-D 'vents="radial"'
+band-front|front|-D 'vents="band"'
+full-front|front|-D 'vents="full"'
+fade-back|back|-D 'vents="fade"'

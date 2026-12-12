@@ -45,7 +45,9 @@ magnet_d = 6.2;        // 6 x 3 mm disc magnets
 magnet_h = 3.2;
 
 /* [Style] */
-vents = "partial";     // [partial, full, solid] honeycomb style on plates, panels and blanks
+vents = "fade";        // [fade, radial, band, full, solid] honeycomb: which cells are open
+fade_cut = 0.45;       // fade/radial/band: how much of the area is open (0..1)
+fade_jitter = 0.18;    // how ragged the edge between open and closed cells is
 top_style = "grill-logo"; // [grill-logo, logo, honeycomb] top plate
 logo_text = "HOMELAB"; // printed on the top plate (or set logo_svg)
 logo_svg = "";         // path to an SVG logo; overrides logo_text
@@ -109,8 +111,19 @@ assert(fits_bed([plate_w, panel_h], plate_t + 30), "HP faceplate doesn't fit the
 module rrect(size, r) offset(r) offset(-r) square(size);
 
 // Hexagon cells over `size`, kept if fully inside the rounded area. open=true returns the
-// through-cells, open=false the blind (decorative) ones. "partial" opens cells along a
-// diagonal gradient with some randomness, like a dissolving honeycomb.
+// through-cells, open=false the closed ones (cut 1 mm deep as decoration). Styles:
+//   fade    open cells gather in one corner and dissolve towards the opposite one
+//   radial  open in the middle, dissolving outwards
+//   band    a horizontal band of open cells
+//   full    every cell open        solid  no cells at all
+function cell_open(x, y, size, r) =
+  vents == "full" ? true :
+  vents == "solid" ? false :
+  let(t = vents == "radial" ? norm([x / size[0] - 0.5, y / size[1] - 0.5]) * 1.41
+        : vents == "band" ? abs(y / size[1] - 0.5) * 2
+        : (x / size[0] + y / size[1]) / 2)
+  t + (r - 0.5) * 2 * fade_jitter < fade_cut;
+
 module hex_cells(size, open = true, r = 10) {
   dx = hex_d * sqrt(3) / 2 + hex_web;
   dy = dx * sqrt(3) / 2;
@@ -122,9 +135,7 @@ module hex_cells(size, open = true, r = 10) {
     for (j = [0 : ny], i = [0 : nx]) {
       x = i * dx + (j % 2) * dx / 2;
       y = j * dy;
-      t = (x / size[0] + y / size[1]) / 2;  // 0 at one corner, 1 at the opposite
-      is_open = vents == "full" || (vents == "partial" && rnd[j * nx + i] > t * 1.3 - 0.15);
-      if (is_open == open) translate([x, y]) rotate(30) circle(d = hex_d, $fn = 6);
+      if (cell_open(x, y, size, rnd[j * nx + i]) == open) translate([x, y]) rotate(30) circle(d = hex_d, $fn = 6);
     }
   }
 }

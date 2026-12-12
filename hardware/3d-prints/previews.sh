@@ -10,7 +10,7 @@ while IFS='|' read -r name view opts; do
   [[ -z "$name" || "$name" == \#* ]] && continue
   args=(); eval "args=($opts)"
   echo "== $name ($view): $opts"
-  xvfb-run -a openscad --viewall --autocenter --imgsize 1200,1500 --colorscheme Tomorrow \
+  xvfb-run -a "${OPENSCAD:-openscad}" --render --backend=manifold --viewall --autocenter --imgsize 1200,1500 --colorscheme Tomorrow \
     --camera "${cam[$view]}" "${args[@]}" -o "$out/$name.png" rack-frame.scad 2>&1 | grep -E 'ERROR|WARNING|BOM' || true
   [[ -s "$out/$name.png" ]] || { echo "FAILED: $name"; exit 1; }
 done < "$list"

@@ -11,8 +11,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install OpenSCAD
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq openscad xvfb
+      - name: Install OpenSCAD (current snapshot: much faster full renders than the distro 2021 build)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libfuse2 fonts-liberation
+          curl -fsSL -o "$RUNNER_TEMP/openscad.AppImage" https://files.openscad.org/snapshots/OpenSCAD-2026.12.11-x86_64.AppImage
+          chmod +x "$RUNNER_TEMP/openscad.AppImage"
+          echo "OPENSCAD=$RUNNER_TEMP/openscad.AppImage" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/openscad.AppImage" --version
       - name: Render variants
         run: hardware/3d-prints/previews.sh hardware/3d-prints/variants.txt "$RUNNER_TEMP/previews"
       - uses: actions/upload-artifact@v4

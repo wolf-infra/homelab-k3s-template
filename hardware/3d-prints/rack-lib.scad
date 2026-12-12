@@ -64,6 +64,7 @@ logo_text = "HOMELAB"; // printed on the top plate (or set logo_svg)
 logo_svg = "";         // path to an SVG logo; overrides logo_text
 logo_size = 60;        // logo width in mm
 medallion = "pill";    // [pill, rounded, circle, none] frame around the logo
+front_logo = false;    // also put the logo on the topmost blank faceplate (print it face up)
 hex_d = 9;             // hexagon size across corners
 hex_web = 2.5;         // material between hexagons
 seed = 7;              // changes the partial pattern
@@ -541,13 +542,17 @@ module layout_gear() {
   if (fill_u > 0) for (k = [0 : 2 : fill_u - 1]) translate([0, 0, (layout_u + k) * u]) blank(min(2, fill_u - k));
   layout_items();
 }
+logo_blank = front_logo ? max([-1, for (i = [0 : max(len(layout) - 1, 0)]) if (len(layout) > 0 && layout[i][0] == "blank") i]) : -1;
+
 module layout_items() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {
   it = layout[i];
   translate([0, 0, layout_at(i) * u]) {
-    if (it[0] == "blank") blank(item_u(it));
+    if (it[0] == "blank") blank(item_u(it), i == logo_blank);
     else if (it[0] != "empty") device_set(it[0]);
   }
 }
+
+module layout_logo() if (logo_blank >= 0) translate([0, 0, layout_at(logo_blank) * u]) blank_logo(item_u(layout[logo_blank]));
 
 module layout_devices() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {  // the devices themselves, for pictures
   it = layout[i];
@@ -555,13 +560,31 @@ module layout_devices() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {  
     translate([(W - d[0]) / 2, plate_t + gap, layout_at(i) * u + dev_floor(d)]) cube(d);
 }
 
-module blank(n = 1) {
+// Blank faceplate, n U, with the vent pattern. With logo = true the vents leave room for a
+// medallion and blank_logo() adds the raised logo (print face up, change filament at 3 mm).
+function blank_pill(n) = let(h = n * u - 0.8, ps = [min(logo_size + 22, plate_w - 60), 20])
+  [px + (plate_w - ps[0]) / 2, z0 + (h - ps[1]) / 2, ps[0], ps[1]];
+
+module blank(n = 1, logo = false) {
   h = n * u - 0.8;
+  bp = blank_pill(n);
+  keep = logo ? [[bp[0] - px - 3, bp[1] - z0 - 3, bp[0] - px + bp[2] + 3, bp[1] - z0 + bp[3] + 3]] : [];
   difference() {
-    translate([px, plate_t, z0]) rotate([90, 0, 0]) vent_panel([plate_w, h], plate_t, 15, 2, 5, [], n == 1 ? 5 : 8, $hex_d = n == 1 ? 6.5 : hex_d);
+    translate([px, plate_t, z0]) rotate([90, 0, 0])
+      vent_panel([plate_w, h], plate_t, 15, 2, 5, keep, n == 1 ? 5 : 8, $hex_d = n == 1 ? 6.5 : hex_d);
     for (z = [z0, z0 + h]) translate([px - 1, -0.01, z]) rotate([0, 90, 0]) linear_extrude(plate_w + 2) polygon([[-0.8, 0], [0.8, 0], [0, 0.8]]); // edge chamfers
     for (k = [0 : n - 1], x = ear_x, z = [hole_z[0], hole_z[2]])
       translate([x, -1, k * u + z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = plate_t + 2);
+  }
+  if (logo) blank_logo(n);
+}
+
+module blank_logo(n = 1) if (detail) {
+  bp = blank_pill(n);
+  pr = medallion == "circle" || medallion == "pill" ? bp[3] / 2 - 0.01 : 4;
+  translate([0, 0.01, 0]) rotate([90, 0, 0]) linear_extrude(0.6) {
+    if (medallion != "none") translate([bp[0], bp[1]]) difference() { rrect([bp[2], bp[3]], pr); offset(-1.2) rrect([bp[2], bp[3]], pr); }
+    translate([bp[0] + bp[2] / 2, bp[1] + bp[3] / 2]) resize([min(logo_size, bp[2] - 16), 0], auto = true) logo2d();
   }
 }
 

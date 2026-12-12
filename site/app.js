@@ -34,6 +34,7 @@ const SCHEMA = [
   { key: "top_style", label: "Top plate", type: "select", def: "grill-logo", options: {
     "grill-logo": "Grill with logo", logo: "Solid with logo", honeycomb: "Grill, no logo" } },
   { key: "logo_text", label: "Logo text", type: "text", def: "HOMELAB" },
+  { key: "front_logo", label: "Logo on the top front blank too", type: "toggle", def: false },
   { key: "medallion", label: "Logo frame", type: "select", def: "pill", options: { pill: "Pill", rounded: "Rounded rectangle", circle: "Circle", none: "None" } },
   { key: "front_text", label: "Name on the top frame", type: "text", def: "" },
   { key: "u_numbers", label: "U numbers on the post", type: "toggle", def: true },
@@ -300,6 +301,14 @@ function partsList() {
   const fill = state.fill_blanks ? Math.max(0, state.rack_u - used) : 0;   // 2U blanks + one 1U, as in rack-lib.scad
   if (fill >= 2) list.push({ name: "Blank, 2U (fills the top)", qty: Math.floor(fill / 2), params: { part: "blank", n: 2 } });
   if (fill % 2) list.push({ name: "Blank, 1U (fills the top)", qty: 1, params: { part: "blank", n: 1 } });
+  if (state.front_logo) {   // the topmost blank gets the logo: list it separately
+    const idx = state.layout.map((r) => r[0]).lastIndexOf("blank");
+    if (idx >= 0) {
+      const n = state.layout[idx][1] || 1, row = list.find((p) => p.name === `Blank, ${n}U`);
+      if (row) { row.qty -= 1; if (!row.qty) list.splice(list.indexOf(row), 1); }
+      list.push({ name: `Blank, ${n}U with logo (print face up)`, qty: 1, params: { part: "blank", n, logo: true } });
+    }
+  }
   if (state.switch_tray) list.push({ name: "Switch tray (TL-SG108E)", qty: 1, params: { part: "switch-tray" } });
   if (state.filters) list.push({ name: "Filter frame (top/base)", qty: 2, params: { part: "filter-retainer" } });
   if (state.feet_h > 0) list.push({ name: "Foot", qty: 4, params: { part: "foot" } });

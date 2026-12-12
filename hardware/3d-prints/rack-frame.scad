@@ -20,6 +20,7 @@ piece = 0;         // post / side-panel: which piece, 0 = bottom
 right = false;     // post, hp-ledge: right-hand version (mirrored)
 grip = true;       // side-beam: finger grip (top frame) or plain (base)
 base = false;      // cross-beam: base version (plate rebate on the inner face, pull groove)
+logo = false;      // blank: with the front logo
 n = 1;             // blank: height in U
 show_sides = true; // assembly: show the side panels
 
@@ -41,18 +42,18 @@ else if (part == "device-front") device_front(device);
 else if (part == "device-ledge") m(right) device_ledge(device);
 else if (part == "hp-front") hp_front();
 else if (part == "hp-ledge") m(right) hp_rear_ledge();
-else if (part == "blank") blank(n);
+else if (part == "blank") blank(n, logo);
 else if (part == "switch-tray") switch_tray();
 else if (part == "rear-cover") rear_cover(segs[piece]);
 else if (part == "filter-retainer") filter_retainer([plate_in[0] + 6 - 28, plate_in[1] + 6 - 28]);
 else if (part == "foot") foot();
 // Preview groups for the web configurator (one STL per colour)
-else if (part == "preview-frame") { posts(); frames(); logo_placed(); feet(); }
+else if (part == "preview-frame") { posts(); frames(); logo_placed(); feet(); layout_logo(); }
 else if (part == "preview-panels") { plates(); if (show_sides) side_panels(); rear_covers(); }
 else if (part == "preview-gear") { layout_gear(); if (switch_tray) translate([0, 0, (rack_u - 1) * u]) switch_tray(); }
 else if (part == "preview-devices") { layout_devices(); if (switch_tray) translate([(W - sw[0]) / 2, rear_y + post_d - sw_recess - sw[1], (rack_u - 1) * u + z0 + 2.4]) cube(sw); }
 else {
-  color(cream) { posts(); frames(); logo_placed(); feet(); }
+  color(cream) { posts(); frames(); logo_placed(); feet(); layout_logo(); }
   color(dark) { plates(); if (show_sides) side_panels(); rear_covers(); }
   color(dark) layout_gear();
   color("#1C1D1F") layout_devices();

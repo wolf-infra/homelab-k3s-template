@@ -1,8 +1,19 @@
 # name|camera|options
-h-hero|front|-D 'fan="base"' -D 'feet_h=18' -D 'filters=true'
-h-hero-inverse|front|-D 'fan="base"' -D 'feet_h=18' -D 'filters=true' -D 'colors="inverse"'
-h-face|face|
-h-corner|corner|
-h-blanks|blanks|
-h-top|topview|
-h-enclosed|back|-D 'rear="cover"' -D 'fan="base"' -D 'feet_h=18'
+hero-classic|front|-D 'fan="base"' -D 'feet_h=18' -D 'filters=true'
+hero-inverse|front|-D 'fan="base"' -D 'feet_h=18' -D 'filters=true' -D 'colors="inverse"'
+hero-stealth|front|-D 'fan="base"' -D 'feet_h=18' -D 'filters=true' -D 'colors="stealth"'
+hc-grade|face|
+hc-radial|face|-D 'vents="radial"'
+hc-full|face|-D 'vents="full"'
+top-grill-logo|topview|
+top-logo|topview|-D 'top_style="logo"'
+top-honeycomb|topview|-D 'top_style="honeycomb"'
+side-magnet|front|
+side-allvents|front|-D 'side_vents="all"'
+side-none|front|-D 'side="none"'
+air-open|back|
+air-fan|front|-D 'fan="base"' -D 'feet_h=18' -D 'filters=true' -D 'side="none"'
+air-enclosed|back|-D 'rear="cover"' -D 'fan="base"' -D 'feet_h=18'
+detail-corner|corner|
+detail-blanks|blanks|
+detail-rear|rear|

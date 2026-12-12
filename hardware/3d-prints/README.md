@@ -1,43 +1,83 @@
-# 3D prints
+# 3D-printed rack
+
+A narrow cabinet rack in the style of the PrintableRacks R3, modelled from scratch in OpenSCAD.
+It has rounded corner posts, interlocking top and base frames, honeycomb plates and lift-off side
+panels. Gear bolts to the front of the front posts and to the back of the rear posts.
+
+- **One-piece parts.** Every part prints in one piece on a 210 × 210 × 205 mm bed
+  (Anycubic Mega Pro). Long beams and faceplates print on the diagonal.
+- **One fastener everywhere:** M6 × 12 button head (ISO 7380) plus M6 square nuts (DIN 557)
+  in printed slots. Every joint clamps exactly 6 mm, a 3 mm printed flange on a 3 mm wall, so
+  each screw always gets a full nut. There are no heat-set inserts and no threaded rods.
+- **Parametric.** Height (any number of U), printer bed, opening, depth and options are all
+  set at the top of `rack-lib.scad`. Posts and side panels split into ≤ 4U pieces by themselves.
 
 | File | What |
 |---|---|
-| `mini-pc-tray.scad` | 1U 10-inch tray for 177 × 175 × 34 mm mini PCs (HP G3/G4 Mini) |
-| `nameplate.scad` | Snap-in two-tone hostname plate for the tray's 55 × 14 mm pocket |
+| `rack-lib.scad` | Dimensions, options and every part as a module |
+| `rack-frame.scad` | Part selector (`part=...`) and a coloured preview of the whole rack |
+| `fit-check.scad` | Collision checks that CI runs |
+| `nameplate.scad` | Snap-in hostname plate (two-tone) |
+| `previews.sh`, `variants.txt` | Render design variants (the `rack-preview` workflow) |
 
-STL/3MF exports are gitignored. Generate them yourself from the `.scad` files.
+## Default build: 8U
 
-## Tray
+| U | Front | Rear |
+|---|---|---|
+| 8 | 1U honeycomb blank | TL-SG108E switch tray (ports out the back, set back 25 mm for cable bends) |
+| 3–7 | HP Mini faceplates: a window that shows the whole PC front, plus 2 front ledges | 2 rear ledges per PC, screwed from behind |
+| 1–2 | 2U honeycomb blank (power bay) | open |
 
-- **Front panel:** a window over the PC's ports and power button, a recessed nameplate pocket
-  with a push-out slot behind it, and a 5 mm lens hole with a pocket on the back for one
-  10 mm WS2812B pixel.
-- **Window:** the 55 mm nameplate plus the LED don't fit *beside* a 177 mm PC inside a
-  222 mm rack opening. So by default the panel covers the left ~37 mm of the PC face and the
-  window (`pc_window_w = 140`) exposes the rest. **Measure your PC's front** before printing:
-  move `pc_window_w` or flip `pc_align`. Check the front intake vents aren't blocked.
-- The panel is 254 mm wide and needs a 256 mm bed. Print it front-face down.
-- The floor has a vent cut-out under the PC, and side guides plus a back stop keep the PC in place.
-- **Fit checks:** the render stops with an error if the PC doesn't fit the tray or 1U, if the
-  label and LED don't fit next to the window, if the tray doesn't fit your **printer** (`bed`,
-  default 256 × 256 × 256 mm) or your **rack's depth** (`rack_depth`). Set both at the top of
-  the file. CI renders every part on each push, so a change that breaks a fit fails the build,
-  and the STLs are downloadable from the run (artifact `stl`).
+**Hardware for the default build** (the model prints this list as a `BOM` line):
+68 × M6 × 12 button head, 68 × M6 square nuts, and 32 × 6 × 2 mm magnets if you use
+magnetic side panels.
+
+## Options (`rack-lib.scad`)
+
+| Option | Values |
+|---|---|
+| `rack_u` | Any height. 8 → 4U + 4U pieces, 6 → 3 + 3, 10 → 4 + 3 + 3 |
+| `vents` | `grade` (hexagons shrink smoothly into dimples), `radial`, `fade`, `band`, `full`, `solid` |
+| `top_style` | `grill-logo`, `logo` (dimpled, no vents), `honeycomb`; `logo_text` or `logo_svg` |
+| `side` | `magnet` (lift-off), `bolt` (permanent and stiffest), `none` (open frame, cheapest) |
+| `side_vents` | `lower` (like R3), `all`, `none` |
+| `filters` | Clip-in retainers that hold a sheet of PC fan filter mesh (~0.5–1 mm) behind each vent |
+| `fan` | `base`: one 140 mm fan in the base plate, a filtered intake (positive pressure) |
+| `feet_h` | Feet under the base; 15–18 mm with a base fan |
+| `rear` | `cover`: closes the rear. **Not recommended**: the Minis would re-breathe their own exhaust |
+
+**Recommended for dust:** filters plus one base fan, with the rear left open. The fan pushes
+filtered air in, so every gap leaks air *out* and dust stays outside. Without a fan, filters
+behind the vents still help. Blow the Minis out twice a year.
+
+## Printing
+
+- **PETG.** Frame parts in one colour, panels and faceplates in the other.
+- **Posts** come out of `part="post"` already lying on their inner face, so they need no
+  supports and the layers run along the post. Print `right=true` for the right-hand posts.
+- **Logo:** the raised logo and rim are the last 0.6 mm of the top plate. Add a filament change
+  at that layer for a two-tone logo.
+- **Before printing a whole set,** print one post piece, one cross beam and one HP faceplate,
+  then check the nut slots and the M6 fit with your printer and filament.
 
 ```sh
-openscad -o tray.stl mini-pc-tray.scad
-openscad -D 'pc_window_w=130' -D 'pc_align="left"' -o tray-left.stl mini-pc-tray.scad
+openscad -D 'part="post"' -D 'piece=0' -o post-lower.stl rack-frame.scad
+openscad -D 'part="hp-front"' -o hp-front.stl rack-frame.scad
+openscad rack-frame.scad          # coloured preview of the whole rack
 ```
 
-## Nameplates
+CI renders every part, uploads the STLs as the `stl` artifact, and runs the collision checks.
+The checks cover gear against the frame, every screw against its nut slot, frame parts against
+each other, and stacking. CI also confirms the checks can catch a real collision.
 
-```sh
-for n in k3s-srv-01 k3s-srv-02 k3s-srv-03 k3s-agt-01; do
-  openscad -D "name=\"$n\"" -o "$n.stl" nameplate.scad
-done
-```
+## Assembly order
 
-- **Single nozzle:** add a filament change at layer height 1.6 mm. The base comes out dark
-  and the raised text light, or the other way round.
-- **Multi-material:** export `-D 'part="base"'` and `-D 'part="text"'` as two files and load them as one object.
-- **Fit:** tune `plate_clr` in the tray file. 0.15 mm gives a snug press fit on most printers.
+1. Drop square nuts into the post slots you need. They slide in from the inner face: the rack
+   holes, the corner slots at both post ends, and the splice slot in each lower piece's tongue.
+2. Splice the post pieces: tongue into socket, then one screw through the back wall.
+3. Base frame: screw the cross beams down into the posts' bottom corners (A). Then fit the side
+   beams, with their noses in the cross beams' notches, and screw their tabs to the posts (B).
+   The base plate drops into its rebate first.
+4. Top frame: same as the base, with the top plate dropped in last.
+5. Side panels: magnets, or bolts through the panel into the post nut slots.
+6. Gear: faceplates from the front, ledges and the switch tray from the back.

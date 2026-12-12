@@ -98,17 +98,27 @@ jobs:
         run: |
           openscad --hardwarnings -o tray.stl mini-pc-tray.scad
           openscad --hardwarnings -D 'pc_align="left"' -o tray-left.stl mini-pc-tray.scad
-          openscad --hardwarnings -D 'part="post"' -o post.stl rack-frame.scad
-          openscad --hardwarnings -D 'part="cap"' -o cap.stl rack-frame.scad
+          for p in post cross-beam side-beam plate side-panel; do
+            openscad --hardwarnings -D "part=\"$p\"" -o "$p.stl" rack-frame.scad
+          done
+          openscad --hardwarnings -D 'part="side-beam"' -D 'grip=false' -o side-beam-base.stl rack-frame.scad
+          openscad --hardwarnings -D 'part="post"' -D 'front=false' -D 'right=true' -o post-rear-right.stl rack-frame.scad
           openscad --hardwarnings -D 'name="k3s-srv-01"' -D 'part="base"' -o plate-base.stl nameplate.scad
           openscad --hardwarnings -D 'name="k3s-srv-01"' -D 'part="text"' -o plate-text.stl nameplate.scad
           ls -l *.stl
       - name: Preview images of the assembled rack
         run: |
-          xvfb-run -a openscad --render --viewall --autocenter --imgsize 1600,1200 --colorscheme Tomorrow \
-            --camera 0,0,0,62,0,28,0 -o rack-front.png rack-frame.scad
-          xvfb-run -a openscad --render --viewall --autocenter --imgsize 1600,1200 --colorscheme Tomorrow \
-            --camera 0,0,0,62,0,208,0 -o rack-back.png rack-frame.scad
+          for v in "front:62,0,28:true" "open:62,0,28:false" "back:62,0,208:true"; do
+            IFS=: read -r name rot panels <<<"$v"
+            xvfb-run -a openscad --viewall --autocenter --imgsize 1600,1200 --colorscheme Tomorrow \
+              --camera "0,0,0,$rot,0" -D "panels=$panels" -o "rack-$name.png" rack-frame.scad
+          done
+      - name: Other heights pass the fit checks too (4, 5, 6, 10U)
+        run: |
+          for h in 4 5 6 10; do
+            openscad --hardwarnings -D "rack_u=$h" -D 'part="side-panel"' -o "/tmp/side-${h}u.stl" rack-frame.scad
+            echo "${h}U: ok"
+          done
       - name: Assembly checks (trays vs frame, screw holes line up, trays stack)
         run: |
           for check in frame screws stack; do

@@ -1,7 +1,3 @@
 # name|camera|options
-f-devices|front|-D 'rack_u=10' -D 'layout=[["blank",1],["nuc"],["pi"],["lenovo-tiny"],["hp-mini"],["custom"]]'
-f-devices-face|face|-D 'rack_u=10' -D 'layout=[["blank",1],["nuc"],["pi"],["lenovo-tiny"],["hp-mini"],["custom"]]'
-f-nameplates|face|-D 'nameplates=true'
-f-slot|face|-D 'pattern="slot"'
-f-diamond|face|-D 'pattern="diamond"'
-f-corner|corner|-D 'front_text="k3s-homelab"'
+front-logo|front|-D 'front_logo=true'
+front-logo-face|blanks|-D 'front_logo=true'

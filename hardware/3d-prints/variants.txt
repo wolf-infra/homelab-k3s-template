@@ -1,0 +1,4 @@
+# name|camera|options
+base-front|front|
+base-back|back|
+open-front|front|-D 'show_sides=false'

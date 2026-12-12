@@ -61,6 +61,7 @@ pc_d = 175;
 pc_h = 34;
 pc_lift = 5;           // PC bottom above the bottom of its U
 plate_t = 3;           // faceplate thickness (the flange at the ears)
+plate_w = 204;         // faceplate width: 2U blanks must lie flat on the bed
 ledge_arm = 75;        // rear ledge reach under the PC
 
 $fn = 40;
@@ -75,7 +76,9 @@ seg_start = [for (i = [0 : n_seg - 1]) sum_to(segs, i)];
 gap = 0.2;                            // modelled gap where parts press together
 front_y = plate_t + gap;              // faceplates sit in front of the front posts
 rear_y = front_y + rack_d - post_d;   // rear posts
-hole_x = post_w / 2;
+px = (W - plate_w) / 2;               // faceplate left edge
+hole_x = px + 6;                      // rack holes sit 6 mm in from the faceplate edge
+corner_x = post_w / 2;
 ear_x = [hole_x, W - hole_x];
 corner_by = 17;                       // corner screw, from a post's wall face
 side_y0 = front_y + post_d - side_overlap;
@@ -98,8 +101,9 @@ assert(fits_bed([W, post_d], beam_h), str("cross beam (", W, " mm) doesn't fit t
 assert(fits_bed([rack_d, post_w], beam_h), str("side beam (", rack_d, " mm) doesn't fit the printer"));
 assert(fits_bed(plate_in, 3), "top/base plate doesn't fit the printer");
 assert(fits_bed([side_len, seg_max * u], side_t), str("side panel (", side_len, " mm) doesn't fit: lower rack_d or seg_max"));
-assert(fits_bed([W, 2 * u], plate_t), "2U blank doesn't fit the printer");
-assert(fits_bed([W, panel_h], plate_t + 30), "HP faceplate doesn't fit the printer");
+assert(fits_bed([plate_w, 2 * u], plate_t), "2U blank doesn't fit the printer: lower plate_w");
+assert(hole_x + nut_w / 2 < post_w + 1 && hole_x > px + 5, "rack holes must land on the posts");
+assert(fits_bed([plate_w, panel_h], plate_t + 30), "HP faceplate doesn't fit the printer");
 
 // --- 2D helpers --------------------------------------------------------------
 module rrect(size, r) offset(r) offset(-r) square(size);
@@ -168,8 +172,8 @@ module post_piece(n = seg_max, bottom = true, top = true) {
     }
     // frame corners: nut pocket open at the post end, under the 6 mm of beam laps
     for (e = [if (top) n * u - nut_t, if (bottom) -1]) {
-      translate([hole_x - nut_w / 2, corner_by - nut_w / 2, e]) cube([nut_w, nut_w, nut_t + 1]);
-      translate([hole_x, corner_by, e == -1 ? nut_t - 1 : e - 3]) cylinder(d = bolt_hole, h = 4);
+      translate([corner_x - nut_w / 2, corner_by - nut_w / 2, e]) cube([nut_w, nut_w, nut_t + 1]);
+      translate([corner_x, corner_by, e == -1 ? nut_t - 1 : e - 3]) cylinder(d = bolt_hole, h = 4);
     }
     // splice, upper piece: socket at the bottom, screw from the back face through a 3 mm wall
     if (!bottom) {
@@ -195,7 +199,7 @@ module post_piece(n = seg_max, bottom = true, top = true) {
 // Top frame in local coordinates (z = 0 sits on the posts). At each corner the side beam is a
 // 3 mm lap on the post and the cross beam sits on it with a 3 mm flange at the bottom of a
 // counterbore: one M6 x 12 clamps both into the post's corner nut.
-corner_pts = [for (x = [hole_x, W - hole_x], y = [front_y + corner_by, rear_y + post_d - corner_by]) [x, y]];
+corner_pts = [for (x = [corner_x, W - corner_x], y = [front_y + corner_by, rear_y + post_d - corner_by]) [x, y]];
 
 module cross_beam(y) {  // front or back beam, full width
   difference() {
@@ -274,7 +278,7 @@ module hp_front() {
   lz = pc_lift;
   difference() {
     union() {
-      translate([0, 0, z0]) cube([W, plate_t, panel_h]);
+      translate([px, 0, z0]) cube([plate_w, plate_t, panel_h]);
       for (z = [z0, z0 + panel_h - 2]) translate([post_w + 0.5, plate_t, z]) cube([inner_w - 1, 8, 2]); // ribs
       for (x = [(W - pc_w) / 2 - 0.5, (W + pc_w) / 2 - 13.5]) {  // front ledges
         translate([x, plate_t, lz - 2.5]) cube([14, 30, 2.5]);
@@ -309,7 +313,7 @@ module hp_rear_ledge() {
 module blank(n = 1) {
   h = n * u - 0.8;
   difference() {
-    translate([0, plate_t, z0]) rotate([90, 0, 0]) vent_panel([W, h], plate_t, 8, 2, 6);
+    translate([px, plate_t, z0]) rotate([90, 0, 0]) vent_panel([plate_w, h], plate_t, 13, 2, 6);
     for (k = [0 : n - 1], x = ear_x, z = [hole_z[0], hole_z[2]])
       translate([x, -1, k * u + z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = plate_t + 2);
   }

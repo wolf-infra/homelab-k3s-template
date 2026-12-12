@@ -1,0 +1,21 @@
+# Renders the design variants in hardware/3d-prints/variants.txt (images as an artifact).
+# Fast feedback while designing; the full fit checks live in ci.yml.
+name: rack-preview
+on:
+  push:
+    paths: [hardware/3d-prints/**]
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenSCAD
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq openscad xvfb
+      - name: Render variants
+        run: hardware/3d-prints/previews.sh hardware/3d-prints/variants.txt "$RUNNER_TEMP/previews"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: previews
+          path: ${{ runner.temp }}/previews/*.png

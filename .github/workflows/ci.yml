@@ -1,7 +1,9 @@
 name: ci
 on:
   push:
+    branches-ignore: [narrow-rack]  # design iterations use rack-preview.yml; run CI there on demand
   pull_request:
+  workflow_dispatch:
 
 jobs:
   # Release notes and version bumps come from commit messages (feat:, fix:, ...).

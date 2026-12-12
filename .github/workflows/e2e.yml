@@ -1,4 +1,4 @@
-# End-to-end test in a VM (about 30 minutes): unattended Debian install with the real preseed,
+# End-to-end test in a VM (about 8 minutes): unattended Debian install with the real preseed,
 # then the real Ansible node setup and K3s install, on one UEFI node with a 256 GB disk.
 # Runs on the release PR (so every release is tested) and on demand from the Actions tab.
 # Not covered: NetBird, the router/VLANs, multi-node etcd and Longhorn replication.

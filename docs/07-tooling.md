@@ -9,7 +9,7 @@
 | **pre-commit** | gitleaks, a check that `*.sops.yml` files are encrypted, and a block on committing rendered router config |
 | **Renovate** (`renovate.json`) | Opens PRs to bump charts, images, K3s and Flux Operator. Install the Renovate GitHub app on your private repo. |
 | **CI** (`.github/workflows/ci.yml`, every push) | Secret scan; manifests **and rendered Helm charts** against Kubernetes + CRD schemas; ansible-lint; OpenWrt and bootstrap renders + `amtool`; controller tests; firmware builds (Pico, ESP32); 3D renders with fit checks (printer bed, rack, PC) and STL artifacts |
-| **e2e** (`.github/workflows/e2e.yml`, release PR or on demand) | ~30 min VM test: unattended Debian install with the real preseed (UEFI, 256 GB disk, checks the two volumes), `prepare.yml` twice (must be idempotent), K3s install, cluster healthy |
+| **e2e** (`.github/workflows/e2e.yml`, release PR or on demand) | ~8 min VM test: unattended Debian install with the real preseed (UEFI, 256 GB disk, checks the two volumes), `prepare.yml` twice (must be idempotent), K3s install, cluster healthy |
 | **Releases** (`release-please.yml`) | Keeps a release PR open with the next version and CHANGELOG, built from conventional commits (`feat:` → minor, `fix:` → patch). Merging it tags `vX.Y.Z`, publishes the release and a `rack-led-controller:vX.Y.Z` image |
 | `scripts/validate-manifests.sh` | Runs the CI manifest + chart check locally (`make validate`) |
 

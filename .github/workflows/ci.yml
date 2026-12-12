@@ -93,7 +93,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install OpenSCAD
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq openscad
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq openscad xvfb
       - name: Render every part (fails on any fit assert, including the printer bed)
         run: |
           openscad --hardwarnings -o tray.stl mini-pc-tray.scad
@@ -103,6 +103,12 @@ jobs:
           openscad --hardwarnings -D 'name="k3s-srv-01"' -D 'part="base"' -o plate-base.stl nameplate.scad
           openscad --hardwarnings -D 'name="k3s-srv-01"' -D 'part="text"' -o plate-text.stl nameplate.scad
           ls -l *.stl
+      - name: Preview images of the assembled rack
+        run: |
+          xvfb-run -a openscad --render --viewall --autocenter --imgsize 1600,1200 --colorscheme Tomorrow \
+            --camera 0,0,0,62,0,28,0 -o rack-front.png rack-frame.scad
+          xvfb-run -a openscad --render --viewall --autocenter --imgsize 1600,1200 --colorscheme Tomorrow \
+            --camera 0,0,0,62,0,208,0 -o rack-back.png rack-frame.scad
       - name: Assembly checks (trays vs frame, screw holes line up, trays stack)
         run: |
           for check in frame screws stack; do
@@ -120,4 +126,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: stl
-          path: hardware/3d-prints/*.stl
+          path: |
+            hardware/3d-prints/*.stl
+            hardware/3d-prints/*.png

@@ -14,7 +14,7 @@
 //   openscad rack-frame.scad      # coloured preview of the whole rack
 include <rack-lib.scad>
 
-part = "assembly"; // [assembly, preview-frame, preview-panels, preview-gear, preview-devices, post, cross-beam, side-beam, top-plate, base-plate, side-panel, device-front, device-ledge, hp-front, hp-ledge, blank, switch-tray, rear-cover, filter-retainer, foot]
+part = "assembly"; // [assembly, preview-frame, preview-panels, preview-gear, preview-devices, post, cross-beam, side-beam, top-plate, base-plate, side-panel, device-front, device-ledge, device-ledges, hp-front, hp-ledge, blank, switch-tray, rear-cover, filter-retainer, foot]
 device = "hp-mini"; // device-front / device-ledge: which device
 piece = 0;         // post / side-panel: which piece, 0 = bottom
 right = false;     // post, hp-ledge: right-hand version (mirrored)
@@ -40,6 +40,7 @@ else if (part == "base-plate") { if (fan == "base") base_plate_fan(); else base_
 else if (part == "side-panel") side_panel(segs[piece], piece);
 else if (part == "device-front") device_front(device);
 else if (part == "device-ledge") m(right) device_ledge(device);
+else if (part == "device-ledges") device_ledges(device);   // the pair joined by its bracing bar
 else if (part == "hp-front") hp_front();
 else if (part == "hp-ledge") m(right) hp_rear_ledge();
 else if (part == "blank") blank(n, logo);

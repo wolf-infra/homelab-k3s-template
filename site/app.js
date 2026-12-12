@@ -307,8 +307,7 @@ function partsList() {
     if (k === "empty") continue;
     if (k.startsWith("blank-")) { const n = Number(k.split("-")[1]); list.push({ name: `Blank, ${n}U`, qty: q, params: { part: "blank", n } }); continue; }
     list.push({ name: `${DEVICES[k]}: faceplate`, qty: q, params: { part: "device-front", device: k } });
-    list.push({ name: `${DEVICES[k]}: rear ledge, left`, qty: q, params: { part: "device-ledge", device: k, right: false } });
-    list.push({ name: `${DEVICES[k]}: rear ledge, right`, qty: q, params: { part: "device-ledge", device: k, right: true } });
+    if (k !== "pi") list.push({ name: `${DEVICES[k]}: rear ledges (one part, with bracing bar)`, qty: q, params: { part: "device-ledges", device: k } });
   }
   const used = state.layout.reduce((a, r) => a + rowU(r), 0);
   const fill = state.fill_blanks ? Math.max(0, state.rack_u - used) : 0;   // 2U blanks + one 1U, as in rack-lib.scad

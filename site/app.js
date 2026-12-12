@@ -1,0 +1,362 @@
+// Rack configurator: options -> OpenSCAD (in a worker) -> three.js preview + STL downloads.
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { STLLoader } from "three/addons/loaders/STLLoader.js";
+
+// ---- options (keys and defaults mirror rack-lib.scad) -----------------------------
+const DEVICES = {
+  "hp-mini": "HP EliteDesk / ProDesk Mini", "lenovo-tiny": "Lenovo ThinkCentre Tiny",
+  "dell-micro": "Dell OptiPlex Micro", nuc: "Intel / ASUS NUC", pi: "Raspberry Pi 4 / 5 (case)",
+  custom: "Custom size", blank: "Honeycomb blank", empty: "Leave free",
+};
+const DEVICE_U = { "hp-mini": 1, "lenovo-tiny": 1, "dell-micro": 1, nuc: 2, pi: 1 };
+
+const SCHEMA = [
+  { group: "Printer and size" },
+  { key: "printer", label: "Printer", type: "select", def: "mega-pro", options: {
+    "mega-pro": "Anycubic Mega Pro (210 mm)", ender3: "Creality Ender 3 (220 mm)",
+    "prusa-mk4": "Prusa MK4 (250 × 210 mm)", bambu: "Bambu Lab A1 / P1S / X1 (256 mm)", custom: "Custom bed" } },
+  { key: "custom_bed", label: "Custom bed x, y, z (mm)", type: "vec3", def: [210, 210, 205], when: (s) => s.printer === "custom" },
+  { key: "standard", label: "Rack width", type: "select", def: "narrow", options: {
+    narrow: "Narrow (fits any bed from 210 mm)", "10inch": "EIA 10-inch (needs a 256 mm bed)" } },
+  { key: "rack_u", label: "Height (U)", type: "number", def: 8, min: 2, max: 16, step: 1 },
+  { key: "rack_d", label: "Depth (mm)", type: "number", def: 230, min: 160, max: 240, step: 5,
+    help: "Front of the front posts to the back of the rear posts." },
+  { group: "Look" },
+  { key: "colors", label: "Filament colours", type: "colors", def: { frame: "#ECE6D8", panel: "#3E4247" } },
+  { key: "vents", label: "Vent style", type: "select", def: "grade", options: {
+    grade: "Grade: openings shrink into dimples", radial: "Radial", fade: "Fade from a corner", band: "Band",
+    full: "Full grill", solid: "Solid" } },
+  { key: "pattern", label: "Vent shape", type: "select", def: "hex", options: {
+    hex: "Hexagon", circle: "Circle", slot: "Slot", triangle: "Triangle", diamond: "Diamond" } },
+  { key: "hex_d", label: "Cell size (mm)", type: "range", def: 9, min: 6, max: 14, step: 0.5 },
+  { key: "fade_cut", label: "Open area", type: "range", def: 0.62, min: 0.3, max: 0.9, step: 0.02 },
+  { key: "top_style", label: "Top plate", type: "select", def: "grill-logo", options: {
+    "grill-logo": "Grill with logo", logo: "Solid with logo", honeycomb: "Grill, no logo" } },
+  { key: "logo_text", label: "Logo text", type: "text", def: "HOMELAB" },
+  { key: "front_text", label: "Name on the top frame", type: "text", def: "" },
+  { key: "u_numbers", label: "U numbers on the post", type: "toggle", def: true },
+  { group: "Faceplates" },
+  { key: "window_style", label: "Device window", type: "select", def: "open", options: { open: "Open", grill: "Honeycomb grill" } },
+  { key: "nameplates", label: "Nameplate + status LED", type: "toggle", def: false },
+  { key: "window_align", label: "Window side", type: "select", def: "right", options: { right: "Right", left: "Left" }, when: (s) => s.nameplates },
+  { key: "custom_device", label: "Custom device w, d, h (mm)", type: "vec3", def: [150, 150, 40],
+    when: (s) => s.layout.some((r) => r[0] === "custom") },
+  { key: "switch_tray", label: "Switch tray at the back of the top U", type: "toggle", def: true },
+  { group: "Sides and airflow" },
+  { key: "side", label: "Side panels", type: "select", def: "magnet", options: {
+    magnet: "Lift-off (magnets)", bolt: "Bolted (stiffest)", none: "None (open frame)" } },
+  { key: "side_vents", label: "Side vents", type: "select", def: "lower", options: { lower: "Lower panel only", all: "Every panel", none: "None" },
+    when: (s) => s.side !== "none" },
+  { key: "fan", label: "Fan", type: "select", def: "none", options: { none: "No fan", base: "140 mm intake in the base" } },
+  { key: "filters", label: "Dust filter frames", type: "toggle", def: false },
+  { key: "feet_h", label: "Feet (mm)", type: "range", def: 0, min: 0, max: 30, step: 1, help: "Use 15–18 mm with a base fan." },
+  { key: "rear", label: "Rear", type: "select", def: "open", options: { open: "Open (recommended)", cover: "Covered (fully enclosed)" } },
+];
+const DEFAULT_LAYOUT = [["blank", 2], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["blank", 1]];
+
+// ---- state -----------------------------------------------------------------------
+const state = { layout: structuredClone(DEFAULT_LAYOUT) };
+for (const o of SCHEMA) if (o.key) state[o.key] = structuredClone(o.def);
+let logoSvg = null;
+try {
+  const c = new URLSearchParams(location.search).get("c");
+  if (c) Object.assign(state, JSON.parse(decodeURIComponent(escape(atob(c)))));
+} catch { /* ignore a broken link */ }
+
+function scadParams(extra = {}) {
+  const p = {};
+  for (const o of SCHEMA) if (o.key && o.key !== "colors") p[o.key] = state[o.key];
+  p.layout = state.layout.map((r) => (r[0] === "blank" || r[0] === "empty") ? [r[0], r[1] || 1] : [r[0]]);
+  p.show_sides = true;
+  return { ...p, ...extra };
+}
+
+// ---- controls ------------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+function renderControls() {
+  const root = $("controls");
+  root.innerHTML = "";
+  let group;
+  for (const o of SCHEMA) {
+    if (o.group) { group = el("section", { className: "group" }, el("h2", {}, o.group)); root.append(group); continue; }
+    if (o.when && !o.when(state)) continue;
+    group.append(control(o));
+  }
+}
+function control(o) {
+  const id = `opt-${o.key}`;
+  const v = state[o.key];
+  // Rebuild the controls when this option shows/hides others or changes its own label.
+  const on = (fn) => (e) => { fn(e); changed(["printer", "nameplates", "side"].includes(o.key) || o.type === "range"); };
+  if (o.type === "toggle") {
+    const i = el("input", { type: "checkbox", id, checked: v });
+    i.addEventListener("change", on(() => { state[o.key] = i.checked; }));
+    return el("label", { className: "toggle", htmlFor: id }, i, o.label);
+  }
+  if (o.type === "colors") {
+    const f = el("input", { type: "color", id: `${id}-frame`, value: v.frame });
+    const p = el("input", { type: "color", id: `${id}-panel`, value: v.panel });
+    f.addEventListener("input", () => { state.colors.frame = f.value; recolor(); saveLink(); });
+    p.addEventListener("input", () => { state.colors.panel = p.value; recolor(); saveLink(); });
+    return el("div", { className: "field" }, el("span", {}, o.label),
+      el("div", { className: "colors" }, el("label", {}, f, "Frame"), el("label", {}, p, "Panels")));
+  }
+  let input;
+  if (o.type === "select") {
+    input = el("select", { id }, ...Object.entries(o.options).map(([k, t]) => el("option", { value: k, selected: k === v }, t)));
+    input.addEventListener("change", on(() => { state[o.key] = input.value; }));
+  } else if (o.type === "vec3") {
+    const box = el("div", { className: "colors" });
+    v.forEach((n, i) => {
+      const x = el("input", { type: "number", id: `${id}-${i}`, value: n, min: 10, max: 400, step: 1 });
+      x.addEventListener("change", on(() => { state[o.key][i] = Number(x.value); }));
+      box.append(x);
+    });
+    input = box;
+  } else {
+    input = el("input", { id, type: o.type === "range" ? "range" : o.type, value: v, min: o.min, max: o.max, step: o.step });
+    input.addEventListener("change", on(() => { state[o.key] = o.type === "text" ? input.value : Number(input.value); }));
+  }
+  const label = el("span", {}, o.label + (o.type === "range" ? ` (${v})` : ""));
+  const f = el("label", { className: "field", htmlFor: id }, label, input);
+  if (o.help) f.append(el("small", {}, o.help));
+  return f;
+}
+
+// ---- layout editor -------------------------------------------------------------
+function rowU(r) { return (r[0] === "blank" || r[0] === "empty") ? (r[1] || 1) : (DEVICE_U[r[0]] || 1); }
+function renderLayout() {
+  const ol = $("layout");
+  ol.innerHTML = "";
+  let u = 1;
+  state.layout.forEach((r, i) => {
+    const sel = el("select", { id: `slot-${i}`, "aria-label": `Slot ${i + 1}` },
+      ...Object.entries(DEVICES).map(([k, t]) => el("option", { value: k, selected: k === r[0] }, t)));
+    sel.addEventListener("change", () => { state.layout[i] = [sel.value, rowU([sel.value, 1])]; changed(true); });
+    const n = el("input", { type: "number", id: `slot-u-${i}`, min: 1, max: 4, value: rowU(r), "aria-label": "Height in U",
+      disabled: !(r[0] === "blank" || r[0] === "empty") });
+    n.addEventListener("change", () => { state.layout[i][1] = Number(n.value); changed(true); });
+    const del = el("button", { type: "button", className: "ghost", "aria-label": `Remove slot ${i + 1}` }, "✕");
+    del.addEventListener("click", () => { state.layout.splice(i, 1); changed(true); });
+    const span = rowU(r);
+    ol.append(el("li", {}, el("span", { className: "u" }, span > 1 ? `U${u}–${u + span - 1}` : `U${u}`), sel, n, del));
+    u += span;
+  });
+  const used = state.layout.reduce((a, r) => a + rowU(r), 0);
+  $("layout-u").textContent = `${used} of ${state.rack_u} U used`;
+  $("layout-u").style.color = used > state.rack_u ? "var(--error)" : "";
+}
+$("add-row").addEventListener("click", () => { state.layout.push(["hp-mini"]); changed(true); });
+
+$("logo-file").addEventListener("change", async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  logoSvg = await f.text();
+  $("logo-clear").hidden = false;
+  changed();
+});
+$("logo-clear").addEventListener("click", () => { logoSvg = null; $("logo-file").value = ""; $("logo-clear").hidden = true; changed(); });
+
+// ---- OpenSCAD worker queue ---------------------------------------------------------
+let worker = null, jobId = 0;
+const pending = new Map();
+function scad(params) {
+  if (!worker) {
+    worker = new Worker("worker.js", { type: "module" });
+    worker.onmessage = ({ data }) => { pending.get(data.id)?.(data); pending.delete(data.id); };
+  }
+  return new Promise((resolve) => {
+    const id = ++jobId;
+    pending.set(id, resolve);
+    worker.postMessage({ id, params, logoSvg });
+  });
+}
+
+// ---- 3D viewer ----------------------------------------------------------------------
+const canvas = $("viewer");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 5000);
+camera.up.set(0, 0, 1);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x404044, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+sun.position.set(-300, -500, 700);
+scene.add(sun);
+const meshes = {};
+const loader = new STLLoader();
+let framed = false;
+
+function material(group) {
+  const c = group === "frame" ? state.colors.frame : group === "devices" ? "#1A1B1D" : state.colors.panel;
+  return new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, metalness: 0.05 });
+}
+function recolor() { for (const [g, m] of Object.entries(meshes)) m.material.color.set(g === "frame" ? state.colors.frame : g === "devices" ? "#1A1B1D" : state.colors.panel); }
+function setMesh(group, stl) {
+  if (meshes[group]) { scene.remove(meshes[group]); meshes[group].geometry.dispose(); delete meshes[group]; }
+  if (!stl) return;
+  const geom = loader.parse(stl.buffer.slice(stl.byteOffset, stl.byteOffset + stl.byteLength));
+  geom.computeVertexNormals();
+  meshes[group] = new THREE.Mesh(geom, material(group));
+  scene.add(meshes[group]);
+}
+function frameCamera() {
+  const box = new THREE.Box3();
+  Object.values(meshes).forEach((m) => box.expandByObject(m));
+  if (box.isEmpty()) return;
+  const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length();
+  controls.target.copy(c);
+  camera.position.set(c.x - size * 0.75, c.y - size * 1.25, c.z + size * 0.6);
+  framed = true;
+}
+function resize() {
+  const r = canvas.parentElement.getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false);
+  camera.aspect = r.width / Math.max(r.height, 1);
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(canvas.parentElement);
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+
+// ---- render pipeline ---------------------------------------------------------------
+let generation = 0;
+async function renderPreview() {
+  const gen = ++generation;
+  const fast = $("fast").checked;
+  const groups = ["frame", "panels", "gear", ...($("show-devices").checked ? ["devices"] : [])];
+  const errors = new Set();
+  let bom = "";
+  setStatus("Rendering…");
+  $("rerender").disabled = true;
+  for (const [i, g] of groups.entries()) {
+    setStatus(`Rendering ${g} (${i + 1}/${groups.length})…`);
+    const r = await scad(scadParams({ part: `preview-${g}`, detail: !fast }));
+    if (gen !== generation) return;          // a newer change superseded this render
+    (r.errors || []).forEach((e) => errors.add(e));
+    if (r.bom) bom = r.bom;
+    setMesh(g, r.ok ? r.stl : null);
+    if (!framed && r.ok) frameCamera();
+  }
+  if (!$("show-devices").checked) setMesh("devices", null);
+  $("rerender").disabled = false;
+  showErrors([...errors]);
+  $("bom").textContent = bom ? bom.replace(/^BOM /, "") : "–";
+  setStatus(errors.size ? "Some parts don’t fit: see the list below" : (fast ? "Fast preview (vents hidden). Untick for full detail." : "Full detail"));
+}
+function setStatus(t) { $("status").textContent = t; }
+function showErrors(list) {
+  const box = $("errors");
+  box.hidden = !list.length;
+  box.innerHTML = "";
+  if (list.length) box.append(el("strong", {}, "This configuration won’t print as set:"), el("ul", {}, ...list.map((e) => el("li", {}, e))));
+}
+
+// ---- parts list --------------------------------------------------------------------
+function segs() {
+  const n = Math.ceil(state.rack_u / 4);
+  return Array.from({ length: n }, (_, i) => Math.floor(state.rack_u / n) + (i < state.rack_u % n ? 1 : 0));
+}
+function partsList() {
+  const s = segs(), list = [];
+  s.forEach((n, i) => {
+    list.push({ name: `Post, ${n}U piece ${i + 1}, left`, qty: 2, params: { part: "post", piece: i, right: false } });
+    list.push({ name: `Post, ${n}U piece ${i + 1}, right`, qty: 2, params: { part: "post", piece: i, right: true } });
+  });
+  list.push({ name: "Cross beam, top", qty: 2, params: { part: "cross-beam" } });
+  list.push({ name: "Cross beam, base", qty: 2, params: { part: "cross-beam", base: true } });
+  list.push({ name: "Side beam, top (grip)", qty: 2, params: { part: "side-beam", grip: true } });
+  list.push({ name: "Side beam, base", qty: 2, params: { part: "side-beam", grip: false } });
+  list.push({ name: "Top plate", qty: 1, params: { part: "top-plate" } });
+  list.push({ name: state.fan === "base" ? "Base plate (fan)" : "Base plate", qty: 1, params: { part: "base-plate" } });
+  if (state.side !== "none") s.forEach((n, i) => list.push({ name: `Side panel, ${n}U piece ${i + 1}`, qty: 2, params: { part: "side-panel", piece: i } }));
+  const counts = {};
+  state.layout.forEach((r) => { const k = r[0] === "blank" ? `blank-${r[1] || 1}` : r[0]; counts[k] = (counts[k] || 0) + 1; });
+  for (const [k, q] of Object.entries(counts)) {
+    if (k === "empty") continue;
+    if (k.startsWith("blank-")) { const n = Number(k.split("-")[1]); list.push({ name: `Blank, ${n}U`, qty: q, params: { part: "blank", n } }); continue; }
+    list.push({ name: `${DEVICES[k]}: faceplate`, qty: q, params: { part: "device-front", device: k } });
+    list.push({ name: `${DEVICES[k]}: rear ledge, left`, qty: q, params: { part: "device-ledge", device: k, right: false } });
+    list.push({ name: `${DEVICES[k]}: rear ledge, right`, qty: q, params: { part: "device-ledge", device: k, right: true } });
+  }
+  if (state.switch_tray) list.push({ name: "Switch tray (TL-SG108E)", qty: 1, params: { part: "switch-tray" } });
+  if (state.filters) list.push({ name: "Filter frame (top/base)", qty: 2, params: { part: "filter-retainer" } });
+  if (state.feet_h > 0) list.push({ name: "Foot", qty: 4, params: { part: "foot" } });
+  if (state.rear === "cover") s.forEach((n, i) => list.push({ name: `Rear cover, piece ${i + 1}`, qty: 1, params: { part: "rear-cover", piece: i } }));
+  return list;
+}
+function slug(t) { return t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""); }
+function renderParts() {
+  const tb = $("parts");
+  tb.innerHTML = "";
+  for (const p of partsList()) {
+    const b = el("button", { type: "button", className: "ghost" }, "STL");
+    b.addEventListener("click", async () => {
+      b.disabled = true; b.textContent = "Rendering…";
+      const r = await scad(scadParams({ ...p.params, detail: true }));
+      b.disabled = false; b.textContent = "STL";
+      if (r.ok) save(new Blob([r.stl], { type: "model/stl" }), `${slug(p.name)}.stl`);
+      else showErrors(r.errors);
+    });
+    tb.append(el("tr", {}, el("td", {}, p.name), el("td", { className: "qty" }, `× ${p.qty}`), el("td", {}, b)));
+  }
+}
+$("zip").addEventListener("click", async () => {
+  const btn = $("zip"), list = partsList(), zip = new JSZip();
+  btn.disabled = true;
+  for (const [i, p] of list.entries()) {
+    btn.textContent = `Rendering ${i + 1}/${list.length}…`;
+    const r = await scad(scadParams({ ...p.params, detail: true }));
+    if (r.ok) zip.file(`${String(i + 1).padStart(2, "0")}-${slug(p.name)}-x${p.qty}.stl`, r.stl);
+  }
+  zip.file("config.json", JSON.stringify(state, null, 2));
+  zip.file("README.txt", `Rack parts. Quantities are in the file names (-xN).\nHardware: ${$("bom").textContent}\nConfiguration: config.json\n`);
+  save(await zip.generateAsync({ type: "blob" }), "rack-parts.zip");
+  btn.disabled = false; btn.textContent = "Download all (zip)";
+});
+function save(blob, name) {
+  const a = el("a", { href: URL.createObjectURL(blob), download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+// ---- share link -----------------------------------------------------------------------
+function saveLink() {
+  const c = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+  history.replaceState(null, "", `?c=${c}`);
+}
+$("share").addEventListener("click", async () => {
+  saveLink();
+  try { await navigator.clipboard.writeText(location.href); $("share").textContent = "Link copied"; }
+  catch { $("share").textContent = "Copy it from the address bar"; }
+  setTimeout(() => ($("share").textContent = "Copy link"), 2500);
+});
+
+// ---- wiring ---------------------------------------------------------------------------
+let timer;
+function changed(rebuildControls = false) {
+  if (rebuildControls) renderControls();
+  renderLayout();
+  renderParts();
+  saveLink();
+  clearTimeout(timer);
+  timer = setTimeout(renderPreview, 500);
+}
+$("fast").addEventListener("change", () => renderPreview());
+$("show-devices").addEventListener("change", () => renderPreview());
+$("rerender").addEventListener("click", () => renderPreview());
+
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === undefined || v === false) continue;
+    if (k in e && !k.includes("-")) e[k] = v; else e.setAttribute(k, v === true ? "" : v);
+  }
+  e.append(...kids.filter((k) => k != null));
+  return e;
+}
+
+renderControls();
+changed();

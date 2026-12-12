@@ -69,7 +69,7 @@ seed = 7;              // changes the partial pattern
 detail = true;         // false skips vents and logos (fast collision checks)
 
 /* [Layout] */
-// Bottom to top. Devices: hp-mini, lenovo-tiny, dell-micro, nuc, pi (shelf of 2), custom.
+// Bottom to top. Devices: hp-mini, lenovo-tiny, dell-micro, nuc, pi, custom.
 // ["blank", n] = honeycomb blank, ["empty", n] = leave n U free.
 layout = [["blank", 2], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["blank", 1]];
 custom_device = [150, 150, 40]; // custom: w, d, h in mm
@@ -88,7 +88,7 @@ function device(name) =
   name == "lenovo-tiny" ? [179, 183, 34.5] :
   name == "dell-micro" ? [182, 178, 36] :
   name == "nuc" ? [117, 112, 54] :
-  name == "pi" ? [2 * 88 + 6, 62, 30] :        // two Raspberry Pi 4/5 in cases, side by side
+  name == "pi" ? [92, 63, 30] :                // one Raspberry Pi 4/5 in a case, on a shelf
   name == "custom" ? custom_device : undef;
 pc_lift = 5;           // device bottom above the bottom of its U
 pc_w = device("hp-mini")[0]; pc_d = device("hp-mini")[1]; pc_h = device("hp-mini")[2]; // HP Mini, used by checks

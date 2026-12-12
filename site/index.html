@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Rack Configurator</title>
+  <meta name="description" content="Configure and download a 3D-printable homelab cabinet rack: one fastener, every part fits your printer.">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <header class="bar">
+    <div class="brand"><span class="led" aria-hidden="true"></span><h1>Rack Configurator</h1></div>
+    <p class="tag">Every part prints in one piece on your printer. One fastener: M6&nbsp;×&nbsp;12 + square nut.</p>
+    <div class="bar-actions">
+      <button id="share" class="ghost" type="button">Copy link</button>
+      <a class="ghost" href="https://github.com/wolf-infra/homelab-k3s-template/tree/main/hardware/3d-prints">Source</a>
+    </div>
+  </header>
+
+  <main class="app">
+    <aside class="panel" aria-label="Options">
+      <div id="controls"></div>
+      <section class="group" aria-labelledby="layout-h">
+        <h2 id="layout-h">Layout <span class="hint">bottom to top</span></h2>
+        <ol id="layout" class="layout"></ol>
+        <div class="row">
+          <button id="add-row" type="button" class="ghost">Add a slot</button>
+          <span id="layout-u" class="mono"></span>
+        </div>
+      </section>
+      <section class="group" aria-labelledby="logo-h">
+        <h2 id="logo-h">Logo</h2>
+        <label class="field"><span>Upload an SVG (replaces the text)</span><input id="logo-file" type="file" accept=".svg,image/svg+xml"></label>
+        <button id="logo-clear" type="button" class="ghost" hidden>Remove the SVG</button>
+      </section>
+    </aside>
+
+    <section class="stage" aria-label="Preview">
+      <div class="viewer-wrap">
+        <canvas id="viewer" aria-label="3D preview of the rack"></canvas>
+        <div id="status" class="status" role="status" aria-live="polite">Loading OpenSCAD…</div>
+        <div class="view-tools">
+          <label class="chip"><input id="fast" type="checkbox" checked> Fast preview</label>
+          <label class="chip"><input id="show-devices" type="checkbox" checked> Show devices</label>
+          <button id="rerender" type="button" class="chip">Render again</button>
+        </div>
+      </div>
+      <div id="errors" class="errors" hidden></div>
+      <div class="cards">
+        <section class="card" aria-labelledby="bom-h">
+          <h2 id="bom-h">Hardware</h2>
+          <p id="bom" class="bom mono">–</p>
+        </section>
+        <section class="card parts" aria-labelledby="parts-h">
+          <div class="row"><h2 id="parts-h">Parts to print</h2><button id="zip" type="button">Download all (zip)</button></div>
+          <table><thead><tr><th>Part</th><th>Qty</th><th></th></tr></thead><tbody id="parts"></tbody></table>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

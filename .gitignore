@@ -25,3 +25,7 @@ age.key
 *.stl
 *.3mf
 hardware/rack-led/controller/rack-led
+
+# Website build inputs (copied in by .github/workflows/pages.yml)
+site/scad/
+site/fonts/

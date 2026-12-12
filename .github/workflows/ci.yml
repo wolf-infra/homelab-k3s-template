@@ -116,6 +116,9 @@ jobs:
           r -D 'part="blank"' -D 'n=2' -o blank-2u.stl rack-frame.scad
           openscad -D 'part="post"' -o /tmp/bom.stl rack-frame.scad 2>&1 | grep BOM
           ls -l *.stl
+      - name: The website only uses options that exist in the model
+        working-directory: .
+        run: python3 site/check-params.py
       - name: Preview images of the assembled rack
         run: |
           for v in "front:62,0,28:true" "open:62,0,28:false" "back:62,0,208:true"; do

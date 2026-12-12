@@ -14,7 +14,7 @@
 //   openscad rack-frame.scad      # coloured preview of the whole rack
 include <rack-lib.scad>
 
-part = "assembly"; // [assembly, post, cross-beam, side-beam, top-plate, base-plate, side-panel, device-front, device-ledge, hp-front, hp-ledge, blank, switch-tray, rear-cover, filter-retainer, foot]
+part = "assembly"; // [assembly, preview-frame, preview-panels, preview-gear, preview-devices, post, cross-beam, side-beam, top-plate, base-plate, side-panel, device-front, device-ledge, hp-front, hp-ledge, blank, switch-tray, rear-cover, filter-retainer, foot]
 device = "hp-mini"; // device-front / device-ledge: which device
 piece = 0;         // post / side-panel: which piece, 0 = bottom
 right = false;     // post, hp-ledge: right-hand version (mirrored)
@@ -35,8 +35,8 @@ if (part == "post") m(right) post_print(segs[piece], piece == 0, piece == n_seg 
 else if (part == "cross-beam") translate([0, 0, 0]) cross_beam(front_y, base);
 else if (part == "side-beam") translate([0, 0, beam_h]) mirror([0, 0, 1]) side_beam(0, grip, !grip); // tabs up
 else if (part == "top-plate") top_plate();
-else if (part == "base-plate") base_plate();
-else if (part == "side-panel") side_panel(segs[piece]);
+else if (part == "base-plate") { if (fan == "base") base_plate_fan(); else base_plate(); }
+else if (part == "side-panel") side_panel(segs[piece], piece);
 else if (part == "device-front") device_front(device);
 else if (part == "device-ledge") m(right) device_ledge(device);
 else if (part == "hp-front") hp_front();
@@ -46,6 +46,11 @@ else if (part == "switch-tray") switch_tray();
 else if (part == "rear-cover") rear_cover(segs[piece]);
 else if (part == "filter-retainer") filter_retainer([plate_in[0] + 6 - 28, plate_in[1] + 6 - 28]);
 else if (part == "foot") foot();
+// Preview groups for the web configurator (one STL per colour)
+else if (part == "preview-frame") { posts(); frames(); logo_placed(); feet(); }
+else if (part == "preview-panels") { plates(); if (show_sides) side_panels(); rear_covers(); }
+else if (part == "preview-gear") { layout_gear(); if (switch_tray) translate([0, 0, (rack_u - 1) * u]) switch_tray(); }
+else if (part == "preview-devices") { layout_devices(); if (switch_tray) translate([(W - sw[0]) / 2, rear_y + post_d - sw_recess - sw[1], (rack_u - 1) * u + z0 + 2.4]) cube(sw); }
 else {
   color(cream) { posts(); frames(); logo_placed(); feet(); }
   color(dark) { plates(); if (show_sides) side_panels(); rear_covers(); }

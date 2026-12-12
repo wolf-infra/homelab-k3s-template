@@ -1,12 +1,5 @@
 # name|camera|options
-o-default|front|
 o-devices|front|-D 'rack_u=10' -D 'layout=[["blank",1],["nuc"],["pi"],["lenovo-tiny"],["hp-mini"],["custom"],["blank",1]]'
 o-devices-face|face|-D 'rack_u=10' -D 'layout=[["blank",1],["nuc"],["pi"],["lenovo-tiny"],["hp-mini"],["custom"],["blank",1]]'
-o-10inch|front|-D 'printer="bambu"' -D 'standard="10inch"'
-o-circle|face|-D 'pattern="circle"'
-o-slot|face|-D 'pattern="slot"'
-o-triangle|face|-D 'pattern="triangle"'
-o-diamond|face|-D 'pattern="diamond"'
-o-grill|face|-D 'window_style="grill"'
-o-nameplates|face|-D 'nameplates=true'
 o-corner-text|corner|-D 'front_text="k3s-homelab"'
+o-dell-too-wide|face|-D 'layout=[["dell-micro"]]'

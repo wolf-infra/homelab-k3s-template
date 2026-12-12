@@ -20,6 +20,19 @@ panels. Gear bolts to the front of the front posts and to the back of the rear p
 | `nameplate.scad` | Snap-in hostname plate (two-tone) |
 | `previews.sh`, `variants.txt` | Render design variants (the `rack-preview` workflow) |
 
+## Web configurator (`site/`)
+
+A static page that runs OpenSCAD in the browser. It has every option below, a layout editor
+(device per slot, bottom to top), SVG logo upload and a 3D preview in your filament colours.
+It also offers an STL for each part (or all of them as a zip), the hardware list, and a link
+that carries the whole configuration. The model's own fit checks show up as plain messages,
+e.g. "dell-micro is too wide for the 182 mm opening: use a bigger printer or standard = 10inch".
+
+It deploys to GitHub Pages from `.github/workflows/pages.yml`, which copies these `.scad`
+files in at build time. The workflow skips itself while the repository is private, because
+GitHub Pages on a private repository needs a paid plan. CI checks that every option the site
+sends exists in the model (`site/check-params.py`).
+
 ## Default build: 8U
 
 | U | Front | Rear |
@@ -36,7 +49,14 @@ magnetic side panels.
 
 | Option | Values |
 |---|---|
+| `printer` | `mega-pro` (210), `ender3` (220), `prusa-mk4` (250 × 210), `bambu` (256), `custom` + `custom_bed` |
+| `standard` | `narrow` (fits any bed from 210 mm) or `10inch` (EIA 10-inch, needs a 256 mm bed) |
+| `layout` | Bottom to top: `hp-mini`, `lenovo-tiny`, `dell-micro`, `nuc`, `pi`, `custom` (+ `custom_device`), `["blank", n]`, `["empty", n]` |
 | `rack_u` | Any height. 8 → 4U + 4U pieces, 6 → 3 + 3, 10 → 4 + 3 + 3 |
+| `pattern` | Vent cell shape: `hex`, `circle`, `slot`, `triangle`, `diamond`; size `hex_d`, open area `fade_cut` |
+| `window_style` | `open` window over each device, or a honeycomb `grill` |
+| `nameplates` | Pocket for `nameplate.scad` + a 5 mm status-LED lens beside each window (`window_align`) |
+| `u_numbers`, `front_text` | U numbers engraved on the left post lip; a name engraved on the top frame |
 | `vents` | `grade` (hexagons shrink smoothly into dimples), `radial`, `fade`, `band`, `full`, `solid` |
 | `top_style` | `grill-logo`, `logo` (dimpled, no vents), `honeycomb`; `logo_text` or `logo_svg` |
 | `side` | `magnet` (lift-off), `bolt` (permanent and stiffest), `none` (open frame, cheapest) |

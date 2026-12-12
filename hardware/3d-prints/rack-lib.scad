@@ -64,16 +64,19 @@ magnet_d = 6.2;        // 6 x 2 mm disc magnets
 magnet_h = 2.2;
 
 /* [Style] */
-pattern = pick("hex", "slot", "circle"); // [hex, circle, slot, diamond] vent cell shape
+pattern = pick("hex", "louvre", "circle"); // [hex, circle, slot, louvre, diamond] vent cell shape
 vents = pick("grade", "band", "radial"); // [grade, radial, fade, band, full, solid] which cells open
 fade_cut = 0.62;       // grade/radial/fade/band: how far the open area reaches (0..1)
 grade_span = 0.4;      // grade: width of the zone where open hexagons shrink (to 45 %)
 ring = 0.12;           // width of the single ring of closed dimples around the open area
 top_style = pick("grill-logo", "minimal", "grill-logo"); // [grill-logo, logo, minimal, honeycomb] top plate
+top_vents = pick("grade", "band", "rings"); // vent style on the top plate ([grade, radial, rings, band, full])
+plate_r = pick(2, 1, 4);   // faceplate corner radius
+caps = true;           // printed caps over the corner screws on the top frame
 logo_text = "HOMELAB"; // printed on the top plate (or set logo_svg)
 logo_svg = "";         // path to an SVG logo; overrides logo_text
 logo_size = 60;        // logo width in mm
-medallion = pick("pill", "none", "circle"); // [pill, rounded, circle, none] frame around the logo
+medallion = pick("pill", "none", "rounded"); // [pill, rounded, circle, none] frame around the logo
 front_logo = false;    // also put the logo on the topmost blank faceplate (print it face up)
 hex_d = pick(9, 9, 10); // vent cell size across corners
 hex_web = 2.5;         // material between hexagons
@@ -134,7 +137,7 @@ front_y = plate_t + gap;              // faceplates sit in front of the front po
 lip_t = front_y;                      // post lip / beam overhang that frames the faceplates
 rear_y = front_y + rack_d - post_d;   // rear posts
 px = (W - plate_w) / 2;               // faceplate left edge
-ear_pitch = standard == "10inch" ? 236.525 : plate_w - 12;  // rack hole spacing
+ear_pitch = standard == "10inch" ? 236.525 : plate_w - 14;  // rack hole spacing (holes >= 3.7 mm from the plate edge)
 hole_x = (W - ear_pitch) / 2;
 corner_x = post_w / 2;
 ear_x = [hole_x, W - hole_x];
@@ -180,7 +183,7 @@ function smooth(e0, e1, x) = let(t = max(0, min(1, (x - e0) / (e1 - e0)))) t * t
 function cell_size(u, v) = let(vents = is_undef($vents) ? vents : $vents)
   vents == "full" ? 1 : vents == "solid" ? -1 : vents == "solid_dimples" ? 0 :
   let(t = vents == "fade" ? (u + v) / 2 : vents == "band" ? abs(v - 0.5) * 2 : norm([u - 0.5, v - 0.5]) * 1.41)
-  t < fade_cut ? (vents == "grade" ? 1 - 0.55 * smooth(fade_cut - grade_span, fade_cut, t) : 1)
+  t < fade_cut ? (vents == "grade" ? 1 - 0.4 * smooth(fade_cut - grade_span, fade_cut, t) : 1)
   : t < fade_cut + ring ? 0 : -1;   // one ring of dimples, then plain
 
 function in_keep(x, y, keep) = len([for (k = keep) if (x > k[0] - hex_d / 2 && x < k[2] + hex_d / 2 && y > k[1] - hex_d / 2 && y < k[3] + hex_d / 2) 1]) > 0;
@@ -189,6 +192,7 @@ module cell2d(d, flip = false) {
   if (pattern == "circle") circle(d = d * 0.9, $fn = 28);
   else if (pattern == "slot") hull() for (x = [-d * 0.22, d * 0.22]) translate([x, 0]) circle(d = d * 0.5, $fn = 24);
   else if (pattern == "diamond") scale([0.7, 1]) rotate(45) square(d * 0.8, center = true);
+  else if (pattern == "louvre") hull() for (x = [-d + 1.6, d - 1.6]) translate([x, 0]) circle(d = 3.2, $fn = 20);
   else rotate(30) circle(d = d, $fn = 6);
 }
 
@@ -199,6 +203,45 @@ module hex_prism(d, h, chamfer = 0, flip = false) {
 
 // 3D cutters for a w x h field of thickness t, decorative face at z = t.
 module hex_field(size, t, r = 8, keep = [], margin = 2) {
+  vv = is_undef($vents) ? vents : $vents;
+  if (vv == "rings") ring_field(size, t, keep, margin);
+  else if (pattern == "louvre") louvre_field(size, t, r, keep, margin);
+  else grid_field(size, t, r, keep, margin);
+}
+
+// Louvres: long slots in straight rows, whole slots only, centred.
+module louvre_field(size, t, r, keep, margin) {
+  L = 2 * hd(); dx = L + 3.5; dy = 3.2 + 3;
+  cols = floor((size[0] - 2 * margin - L) / dx) + 1;
+  rows = floor((size[1] - 2 * margin - 3.2) / dy) + 1;
+  x0 = (size[0] - (cols - 1) * dx) / 2; y0 = (size[1] - (rows - 1) * dy) / 2;
+  for (j = [0 : rows - 1], i = [0 : cols - 1]) {
+    x = x0 + i * dx; y = y0 + j * dy;
+    if (!in_keep(x, y, keep)) {
+      k = cell_size(x / size[0], y / size[1]);
+      if (k >= 0) translate([x, y, 0])
+        if (k > 0) translate([0, 0, -1]) linear_extrude(t + 2) cell2d(hd());
+        else translate([0, 0, t - 0.8]) linear_extrude(1) cell2d(hd());
+    }
+  }
+}
+
+// Concentric rings of round holes around the centre (a true radial pattern).
+module ring_field(size, t, keep, margin) {
+  c = size / 2; step = hd(); hole = hd() * 0.6;
+  rmax = min(size[0], size[1]) / 2 - margin - hole / 2;
+  for (n = [1 : floor(rmax / step)]) {
+    rr = n * step;
+    cnt = round(2 * PI * rr / (hole + hex_web + 1.5));
+    open = rr / rmax < fade_cut + 0.25;
+    for (a = [0 : cnt - 1]) let(x = c[0] + rr * cos(360 * a / cnt), y = c[1] + rr * sin(360 * a / cnt))
+      if (!in_keep(x, y, keep)) translate([x, y, 0])
+        if (open) translate([0, 0, -1]) cylinder(d = hole, h = t + 2, $fn = 24);
+        else translate([0, 0, t - 1]) cylinder(d1 = hole - 1, d2 = hole + 1, h = 1.01, $fn = 24);
+  }
+}
+
+module grid_field(size, t, r, keep, margin) {
   hex_d = hd();
   dx = (hd() * sqrt(3) / 2) + hex_web;
   dy = dx * sqrt(3) / 2;
@@ -256,7 +299,10 @@ module post_piece(n = seg_max, bottom = true, top = true) {
     union() {
       rounded_bar([post_w, post_d, n * u]);
       // cream lip beside the faceplates: they sit recessed in the frame, like R3
-      if (lip) translate([0, -lip_t, 0]) rounded_bar([px - 0.4, lip_t + corner_r * 2, n * u]);
+      if (lip) difference() {
+        translate([0, -lip_t, 0]) rounded_bar([px - 0.4, lip_t + corner_r * 2, n * u]);
+        translate([px - 0.4, -lip_t, -1]) rotate([0, 0, 45]) cube([1.2, 1.2, n * u + 2], center = false); // 0.8 mm chamfer
+      }
       // splice tongue, flush with the inner face so the post prints lying on that face
       if (!top) difference() {
         translate([6.7, 11.2, n * u]) cube([post_w - 6.7, 15.6, tongue - 0.4]);
@@ -335,7 +381,7 @@ module cross_beam(y, base = false) {
       translate([W / 2, 0.79, beam_h / 2]) rotate([90, 0, 0]) linear_extrude(0.8)
         text(front_text, size = 6, font = "Liberation Sans:style=Bold", halign = "center", valign = "center");
     // finger groove in the front of the base, to pull the rack out of a shelf or cubby
-    if (base && front) translate([W / 2 - 45, -1, beam_h / 2 + 3]) rotate([-90, 0, 0]) linear_extrude(5) rrect([90, 6], 2.99);
+    if (base && front) translate([W / 2 - 55, -1, beam_h / 2 + 4.5]) rotate([-90, 0, 0]) linear_extrude(6) rrect([110, 9], 4.49);
     // L-shaped interlock: notches at the outer ends take the side beams' noses
     for (x = [-1, W - nose[0]]) translate([x, front ? front_y + cb - nose[1] : rear_y + post_d - cb - 0.01, -1])
       cube([nose[0] + 1 + gap, nose[1] + 0.01, beam_h + 2]);
@@ -409,7 +455,7 @@ module top_plate_body(style = top_style) {
     linear_extrude(t) rrect(top_size, 3);
     if (detail) translate([14, 14, 0]) hex_field(top_size - [28, 28], t, 14, [for (k = keep) k - [14, 14, 14, 14]], $vents = "solid_dimples");
   }
-  else vent_panel(top_size, t, 14, 3, 14, keep);
+  else vent_panel(top_size, t, 14, 3, 14, keep, $vents = top_vents);
 }
 
 module top_logo(style = top_style) if (style != "honeycomb" && style != "minimal" && detail) translate([0, 0, 3]) {
@@ -420,6 +466,10 @@ module top_logo(style = top_style) if (style != "honeycomb" && style != "minimal
 
 module top_plate(style = top_style) { top_plate_body(style); top_logo(style); }
 
+// Cap over a corner screw: press-fits into the counterbore, flush with the top frame.
+module cap() cylinder(d = head_d - 0.3, h = beam_h - flange - 3.6, $fn = 48);
+module caps_placed() if (caps) for (p = corner_pts) translate([p[0], p[1], H + flange + 3.6]) cap();
+
 module base_plate() vent_panel([plate_in[0] + 6, plate_in[1] + 6], 3, 14, 2, 14);
 
 // --- side panels -----------------------------------------------------------
@@ -429,9 +479,11 @@ module side_panel(n = seg_max, idx = 0) {  // flat, outer face at z = 0, magnet 
   vented = side_vents == "all" || (side_vents == "lower" && idx == 0);
   difference() {
     linear_extrude(side_t) rrect(size, 2);
-    if (detail && vented) translate([18, 18, side_t]) mirror([0, 0, 1]) hex_field(band, side_t, band[1] / 2);
-    if (vented) translate([18, 18, 0]) retainer_holes(band, 0, side_t);
-    translate([size[0] / 2 - 15, size[1] - 17, -1]) linear_extrude(side_t + 2) rrect([30, 7], 3.49); // finger slot
+    by = (size[1] - band[1]) / 2;   // vent band centred on the panel
+    if (detail && vented) translate([18, by, side_t]) mirror([0, 0, 1]) hex_field(band, side_t, band[1] / 2);
+    if (vented) translate([18, by, 0]) retainer_holes(band, 0, side_t);
+    // finger slots flank the seam between pieces: near the top of the lowest piece, near the bottom of the others
+    translate([size[0] / 2 - 18, idx == 0 ? size[1] - 17 : 10, -1]) linear_extrude(side_t + 2) rrect([36, 7], 3.49);
     for (y = [side_overlap / 2, size[0] - side_overlap / 2], z = [40, n * u - 40]) {   // match post_piece
       if (side == "magnet") translate([y, z - gap + (z < n * u / 2 ? 12 : -12), side_t - magnet_h + 0.01]) cylinder(d = magnet_d, h = magnet_h);
       if (side == "bolt") translate([y, z - gap, -1]) {
@@ -472,7 +524,7 @@ module device_front(name) {
   assert(plate_t + gap + d[1] + 8 <= rack_d - post_d / 2, str(name, " is too deep for the rack"));
   difference() {
     union() {
-      translate([px, plate_t, z0]) rotate([90, 0, 0]) linear_extrude(plate_t) rrect([plate_w, h], 2);
+      translate([px, plate_t, z0]) rotate([90, 0, 0]) linear_extrude(plate_t) rrect([plate_w, h], plate_r);
       for (z = [z0, z0 + h - 2]) translate([post_w + 0.5, plate_t, z]) cube([inner_w - 1, 8, 2]); // ribs
       if (wide) for (x = [(W - d[0]) / 2 - 0.5, (W + d[0]) / 2 - 13.5])   // front ledges under the device
         translate([x, plate_t, z0]) cube([14, 30, dev_rest(d) - z0]);
@@ -579,7 +631,7 @@ module layout_devices() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {  
 
 // Blank faceplate, n U, with the vent pattern. With logo = true the vents leave room for a
 // medallion and blank_logo() adds the raised logo (print face up, change filament at 3 mm).
-function blank_pill(n) = let(h = n * u - 0.8, ps = [min(logo_size + 22, plate_w - 60), 20])
+function blank_pill(n) = let(h = n * u - 0.8, ps = [min(logo_size * 0.7 + 16, plate_w - 60), 16])
   [px + (plate_w - ps[0]) / 2, z0 + (h - ps[1]) / 2, ps[0], ps[1]];
 
 module blank(n = 1, logo = false) {
@@ -588,7 +640,7 @@ module blank(n = 1, logo = false) {
   keep = logo ? [[bp[0] - px - 3, bp[1] - z0 - 3, bp[0] - px + bp[2] + 3, bp[1] - z0 + bp[3] + 3]] : [];
   difference() {
     translate([px, plate_t, z0]) rotate([90, 0, 0])
-      vent_panel([plate_w, h], plate_t, 15, 2, 5, keep, n == 1 ? 5 : 8, $hex_d = n == 1 ? 6.5 : hex_d);
+      vent_panel([plate_w, h], plate_t, 15, plate_r, 5, keep, n == 1 ? 5 : 8, $hex_d = n == 1 ? 6.5 : hex_d);
     for (z = [z0, z0 + h]) translate([px - 1, -0.01, z]) rotate([0, 90, 0]) linear_extrude(plate_w + 2) polygon([[-0.8, 0], [0.8, 0], [0, 0.8]]); // edge chamfers
     for (k = [0 : n - 1], x = ear_x, z = [hole_z[0], hole_z[2]])
       translate([x, -1, k * u + z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = plate_t + 2);
@@ -601,7 +653,7 @@ module blank_logo(n = 1) if (detail) {
   pr = medallion == "circle" || medallion == "pill" ? bp[3] / 2 - 0.01 : 4;
   translate([0, 0.01, 0]) rotate([90, 0, 0]) linear_extrude(0.6) {
     if (medallion != "none") translate([bp[0], bp[1]]) difference() { rrect([bp[2], bp[3]], pr); offset(-1.2) rrect([bp[2], bp[3]], pr); }
-    translate([bp[0] + bp[2] / 2, bp[1] + bp[3] / 2]) resize([min(logo_size, bp[2] - 16), 0], auto = true) logo2d();
+    translate([bp[0] + bp[2] / 2, bp[1] + bp[3] / 2]) resize([min(logo_size * 0.7, bp[2] - 12), 0], auto = true) logo2d();
   }
 }
 

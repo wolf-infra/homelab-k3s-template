@@ -25,7 +25,7 @@ n = 1;             // blank: height in U
 show_sides = true; // assembly: show the side panels
 
 colors = pick("classic", "graphite", "studio"); // [classic, inverse, stealth, graphite, studio] preview colours
-cream = colors == "classic" ? "#ECE6D8" : colors == "inverse" ? "#2E3135" : colors == "graphite" ? "#3A3D41" : colors == "studio" ? "#F3F1EC" : "#26282B";
+cream = colors == "classic" ? "#ECE6D8" : colors == "inverse" ? "#2E3135" : colors == "graphite" ? "#45484E" : colors == "studio" ? "#F3F1EC" : "#26282B";
 dark = colors == "classic" ? "#3E4247" : colors == "inverse" ? "#F2F0EA" : colors == "graphite" ? "#1E2023" : colors == "studio" ? "#56626E" : "#3A3D41";
 
 module m(on) if (on) mirror([1, 0, 0]) children(); else children();
@@ -47,16 +47,17 @@ else if (part == "switch-tray") switch_tray();
 else if (part == "rear-cover") rear_cover(segs[piece]);
 else if (part == "filter-retainer") filter_retainer([plate_in[0] + 6 - 28, plate_in[1] + 6 - 28]);
 else if (part == "foot") foot();
+else if (part == "cap") cap();
 // Preview groups for the web configurator (one STL per colour)
-else if (part == "preview-frame") { posts(); frames(); logo_placed(); feet(); layout_logo(); }
+else if (part == "preview-frame") { posts(); frames(); logo_placed(); feet(); layout_logo(); caps_placed(); }
 else if (part == "preview-panels") { plates(); if (show_sides) side_panels(); rear_covers(); }
 else if (part == "preview-gear") { layout_gear($no_logo = true); if (switch_tray) translate([0, 0, (rack_u - 1) * u]) switch_tray(); }
 else if (part == "preview-devices") { layout_devices(); if (switch_tray) translate([(W - sw[0]) / 2, rear_y + post_d - sw_recess - sw[1], (rack_u - 1) * u + z0 + 2.4]) cube(sw); }
 else {
-  color(cream) { posts(); frames(); logo_placed(); feet(); layout_logo(); }
+  color(cream) { posts(); frames(); logo_placed(); feet(); layout_logo(); caps_placed(); }
   color(dark) { plates(); if (show_sides) side_panels(); rear_covers(); }
   color(dark) layout_gear($no_logo = true);
-  color("#1C1D1F") layout_devices();
+  color("#0E0E10") layout_devices();
   if (switch_tray) {
     color(dark) translate([0, 0, (rack_u - 1) * u]) switch_tray();
     color("#1C1D1F") translate([(W - sw[0]) / 2, rear_y + post_d - sw_recess - sw[1], (rack_u - 1) * u + z0 + 2.4]) cube(sw);

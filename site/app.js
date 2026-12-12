@@ -32,7 +32,7 @@ const SCHEMA = [
     grade: "Grade: openings shrink into dimples", radial: "Radial", fade: "Fade from a corner", band: "Band",
     full: "Full grill", solid: "Solid" } },
   { key: "pattern", label: "Vent shape", type: "select", def: "hex", options: {
-    hex: "Hexagon", circle: "Circle", slot: "Slot", diamond: "Diamond" } },
+    hex: "Hexagon", circle: "Circle", slot: "Slot", louvre: "Louvre", diamond: "Diamond" } },
   { key: "hex_d", label: "Cell size (mm)", type: "range", def: 9, min: 6, max: 14, step: 0.5 },
   { key: "fade_cut", label: "Open area", type: "range", def: 0.62, min: 0.3, max: 0.9, step: 0.02 },
   { key: "top_style", label: "Top plate", type: "select", def: "grill-logo", options: {
@@ -63,8 +63,8 @@ const SCHEMA = [
 // What each look sets (mirrors pick() in rack-lib.scad). Choosing a look resets these controls.
 const PRESETS = {
   classic: { pattern: "hex", vents: "grade", top_style: "grill-logo", medallion: "pill", hex_d: 9, side_vents: "lower", colors: { frame: "#ECE6D8", panel: "#3E4247" } },
-  monolith: { pattern: "slot", vents: "band", top_style: "minimal", medallion: "none", hex_d: 9, side_vents: "lower", colors: { frame: "#3A3D41", panel: "#1E2023" } },
-  studio: { pattern: "circle", vents: "radial", top_style: "grill-logo", medallion: "circle", hex_d: 10, side_vents: "all", colors: { frame: "#F3F1EC", panel: "#56626E" } },
+  monolith: { pattern: "louvre", vents: "band", top_style: "minimal", medallion: "none", hex_d: 9, side_vents: "lower", colors: { frame: "#45484E", panel: "#1E2023" } },
+  studio: { pattern: "circle", vents: "radial", top_style: "grill-logo", medallion: "rounded", hex_d: 10, side_vents: "all", colors: { frame: "#F3F1EC", panel: "#56626E" } },
 };
 const DEFAULT_LAYOUT = [["blank", 2], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["blank", 1]];
 
@@ -325,6 +325,7 @@ function partsList() {
   if (state.switch_tray) list.push({ name: "Switch tray (TL-SG108E)", qty: 1, params: { part: "switch-tray" } });
   if (state.filters) list.push({ name: "Filter frame (top/base)", qty: 2, params: { part: "filter-retainer" } });
   if (state.feet_h > 0) list.push({ name: "Foot", qty: 4, params: { part: "foot" } });
+  list.push({ name: "Corner screw cap (top frame)", qty: 4, params: { part: "cap" } });
   if (state.rear === "cover") s.forEach((n, i) => list.push({ name: `Rear cover, piece ${i + 1}`, qty: 1, params: { part: "rear-cover", piece: i } }));
   return list;
 }

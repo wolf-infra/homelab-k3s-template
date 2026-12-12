@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 75
     env:
       DI: https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/debian-installer/amd64
-      SSH: ssh -p 2222 -i e2e/key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 debian@127.0.0.1
+      SSH: ssh -p 2222 -i ${{ github.workspace }}/e2e/key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 debian@127.0.0.1
     steps:
       - uses: actions/checkout@v4
 

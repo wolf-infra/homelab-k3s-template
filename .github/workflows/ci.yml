@@ -136,13 +136,15 @@ jobs:
         run: |
           for check in frame screws joints parts stack; do
             openscad -D "check=\"$check\"" -o /tmp/check.stl fit-check.scad 2>&1 | tee /tmp/check.log
-            grep -q 'top level object is empty' /tmp/check.log || { echo "FAIL: $check (parts overlap)"; python3 overlap-report.py /tmp/check.stl; exit 1; }
+            if ! grep -q 'top level object is empty' /tmp/check.log; then
+              python3 overlap-report.py /tmp/check.stl || { echo "FAIL: $check (parts overlap)"; exit 1; }
+            fi
             echo "ok: $check"
           done
       - name: The checks can fail (control overlap, too-small printer)
         run: |
           openscad -D 'check="control"' -o /tmp/control.stl fit-check.scad 2>&1 | tee /tmp/control.log
-          if grep -q 'top level object is empty' /tmp/control.log; then echo "control overlap not detected"; exit 1; fi
+          if grep -q 'top level object is empty' /tmp/control.log || python3 overlap-report.py /tmp/control.stl; then echo "control overlap not detected"; exit 1; fi
           if openscad --hardwarnings -D 'bed=[180,180,180]' -D 'part="hp-front"' -o /tmp/x.stl rack-frame.scad 2>/dev/null; then
             echo "expected a 180 mm bed to be rejected"; exit 1
           fi

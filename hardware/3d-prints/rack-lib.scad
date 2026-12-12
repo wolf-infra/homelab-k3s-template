@@ -59,13 +59,13 @@ clamp = flange + wall;
 side = "magnet";       // [none, magnet, bolt] none = open frame, magnet = lift-off, bolt = permanent
 side_t = 3;            // = flange: a bolted panel clamps like every other joint
 side_overlap = 8;      // how far a panel laps onto each post
-side_vents = pick("lower", "lower", "all"); // [lower, all, none] which side panel pieces get a vent band
+side_vents = pick("all", "all", "all"); // [lower, all, none] which side panel pieces get a vent band
 magnet_d = 6.2;        // 6 x 2 mm disc magnets
 magnet_h = 2.2;
 
 /* [Style] */
 pattern = pick("hex", "louvre", "circle"); // [hex, circle, slot, louvre, diamond] vent cell shape
-vents = pick("grade", "band", "radial"); // [grade, radial, fade, band, full, solid] which cells open
+vents = pick("grade", "band", "full"); // [grade, radial, fade, band, full, solid] which cells open
 fade_cut = 0.62;       // grade/radial/fade/band: how far the open area reaches (0..1)
 grade_span = 0.4;      // grade: width of the zone where open hexagons shrink (to 45 %)
 ring = 0.12;           // width of the single ring of closed dimples around the open area
@@ -219,9 +219,7 @@ module louvre_field(size, t, r, keep, margin) {
     x = x0 + i * dx; y = y0 + j * dy;
     if (!in_keep(x, y, keep)) {
       k = cell_size(x / size[0], y / size[1]);
-      if (k >= 0) translate([x, y, 0])
-        if (k > 0) translate([0, 0, -1]) linear_extrude(t + 2) cell2d(hd());
-        else translate([0, 0, t - 0.8]) linear_extrude(1) cell2d(hd());
+      if (k > 0) translate([x, y, -1]) linear_extrude(t + 2) cell2d(hd());   // open slots only
     }
   }
 }
@@ -258,7 +256,7 @@ module grid_field(size, t, r, keep, margin) {
     if (norm([x - cx, y - cy]) <= max(rc, 0) + 0.01 && !in_keep(x, y, keep)) {
       k = cell_size(x / size[0], y / size[1]);
       if (k >= 0) translate([x, y, 0])
-        if (k > 0) translate([0, 0, -1]) hex_prism(hex_d * k, t + 2, 0, (i + j) % 2 == 1);
+        if (k > 0) { if (hex_d * k >= 2.5) translate([0, 0, -1]) hex_prism(hex_d * k, t + 2, 0, (i + j) % 2 == 1); }
         else translate([0, 0, t - 1]) hex_prism(hex_d - 2, 1.01, 1, (i + j) % 2 == 1);  // 1 mm deep, 45 degree chamfer
     }
   }
@@ -307,7 +305,8 @@ module post_piece(n = seg_max, bottom = true, top = true) {
     union() {
       post_bar([post_w, post_d, n * u]);
       // registration pegs at the post ends: locate the beams (sockets in the cross beams)
-      for (e = [if (top) n * u, if (bottom) -2]) translate([peg[0], peg[1], e]) cylinder(d = 5, h = 2, $fn = 24);
+      for (e = [if (top) n * u, if (bottom) -2]) translate([peg[0], peg[1], e])
+        cylinder(d1 = e < 0 ? 4 : 5, d2 = e < 0 ? 5 : 4, h = 2, $fn = 24);   // 0.5 mm lead-in chamfer
       // cream lip beside the faceplates: they sit recessed in the frame, like R3
       if (lip) translate([0, -lip_t, 0]) post_bar([px - 0.4, lip_t + max(corner_r, 1) * 2, n * u]);
       // splice tongue, flush with the inner face so the post prints lying on that face
@@ -456,9 +455,9 @@ module top_plate_body(style = top_style) {
   keep = style == "honeycomb" ? [] : [[pill_at[0] - 2, pill_at[1] - 2, pill_at[0] + pill[0] + 2, pill_at[1] + pill[1] + 2]];
   if (style == "minimal") difference() {  // solid, a small engraved logo, a louvre band near the back
     linear_extrude(t) rrect(top_size, corner_r);
-    if (detail) {
-      translate([top_size[0] / 2, top_size[1] / 2, t - 0.6]) linear_extrude(1) resize([logo_size * 0.7, 0], auto = true) logo2d();
-      translate([14, top_size[1] - 40, 0]) hex_field([top_size[0] - 28, 26], t, 6, $vents = "full");
+    if (detail) {   // two louvre banks either side of the logo (the logo itself is raised, see top_logo)
+      lw = logo_size * 0.7 + 24;
+      for (x = [14, (top_size[0] + lw) / 2]) translate([x, 24, 0]) hex_field([(top_size[0] - lw) / 2 - 14, top_size[1] - 48], t, 4, $vents = "full");
     }
   }
   else if (style == "logo") difference() {   // dimpled field all over (no ventilation), logo pill in the middle
@@ -468,7 +467,9 @@ module top_plate_body(style = top_style) {
   else vent_panel(top_size, t, 14, 3, 14, keep, $vents = top_vents);
 }
 
-module top_logo(style = top_style) if (style != "honeycomb" && style != "minimal" && detail) translate([0, 0, 3]) {
+module top_logo(style = top_style) if (style == "minimal" && detail) {
+  translate([top_size[0] / 2, top_size[1] / 2, 3]) linear_extrude(0.8) resize([logo_size * 0.7, 0], auto = true) logo2d();
+} else if (style != "honeycomb" && detail) translate([0, 0, 3]) {
   pr = medallion == "circle" ? pill[0] / 2 - 0.01 : medallion == "rounded" ? 4 : 10;
   if (medallion != "none") translate(pill_at) linear_extrude(0.6) difference() { rrect(pill, pr); offset(-1.4) rrect(pill, pr); }
   translate([top_size[0] / 2, top_size[1] / 2]) linear_extrude(0.6) logo2d();
@@ -533,7 +534,7 @@ module device_front(name) {
   wx = W / 2 - (win[0] + np) / 2 + (window_align == "right" ? np : 0);
   wz = dev_floor(d) + 1;
   nx = window_align == "right" ? wx - np + 4 : wx + win[0] + 6;  // nameplate pocket x
-  shelf_d = dev_ledges(d) ? min(rear_y - plate_t - gap - 1, bed[2] - plate_t - 2) : d[1] + 12;
+  shelf_d = d[1] + (dev_ledges(d) ? 15 : 12);
   gx = [(W - d[0]) / 2 - 3.5, (W + d[0]) / 2 + 0.5];       // guides, 0.5 mm clearance each side
   assert(d[0] + 2 < inner_w, str(name, " (", d[0], " mm) is too wide for the ", inner_w, " mm opening"));
   assert(plate_t + gap + d[1] + 8 <= rack_d - post_d / 2, str(name, " is too deep for the rack"));
@@ -553,8 +554,13 @@ module device_front(name) {
           translate([x + (x < W / 2 ? 0 : 3), plate_t, dev_rest(d) + 2.4]) rotate([90, 0, 90])            // gussets to the faceplate
             linear_extrude(3, center = true) polygon([[0, 0], [24, 0], [0, 24]]);
         }
-        translate([gx[0], plate_t + d[1] + 1, dev_rest(d)]) cube([gx[1] - gx[0] + 3, 3, 10.4]);            // back stop
-        if (dev_ledges(d)) translate([post_w + 0.5, plate_t + shelf_d - 3, dev_rest(d)]) cube([inner_w - 1, 3, 8]); // rear rib over the ledges
+        // back stop and rear rib with 45 degree undersides (the faceplate prints on the bed)
+        sy = plate_t + d[1] + 1;
+        translate([gx[0], 0, dev_rest(d)]) rotate([90, 0, 90]) linear_extrude(gx[1] - gx[0] + 3)
+          polygon([[sy, 0], [sy + 9, 0], [sy + 9, 6], [sy + 6, 6]]);
+        ry = plate_t + shelf_d;
+        if (dev_ledges(d)) translate([post_w + 0.5, 0, dev_rest(d)]) rotate([90, 0, 90]) linear_extrude(inner_w - 1)
+          polygon([[ry - 11, 0], [ry, 0], [ry, 8], [ry - 3, 8]]);
         translate([post_w + 0.5, plate_t, z0]) cube([inner_w - 1, 3, dev_rest(d) - z0]);                      // web to the plate
       }
     }
@@ -570,7 +576,10 @@ module device_front(name) {
       translate([nx + 5, -1, wz + win[1] / 2 - 4]) cube([45.3, plate_t + 2, 8]);  // push-out slot
       translate([nx + 63, -1, wz + win[1] / 2]) rotate([-90, 0, 0]) cylinder(d = 5, h = plate_t + 2);
     }
-    for (k = [0 : n - 1], x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, -1, k * u + z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = plate_t + 2);
+    for (k = [0 : n - 1], x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, -1, k * u + z]) rotate([-90, 0, 0]) {
+      cylinder(d = bolt_hole, h = plate_t + 2);
+      translate([0, 0, 0.99]) cylinder(d1 = bolt_hole + 1.2, d2 = bolt_hole, h = 0.6);   // 0.6 mm countersink highlight
+    }
     for (z = [z0, z0 + h]) translate([px - 1, -0.01, z]) rotate([0, 90, 0]) linear_extrude(plate_w + 2) polygon([[-0.8, 0], [0.8, 0], [0, 0.8]]);
   }
 }
@@ -583,14 +592,16 @@ module device_ledge(name) {
   ax = post_w + 0.5;
   wide = dev_wide(d);
   back = plate_t + gap + d[1];          // device back
-  y0 = wide ? back - ledge_arm : rear_y - 40;
+  y0 = wide ? back - ledge_arm : plate_t + d[1] + 15 - 30;   // narrow: meet the shelf's last 30 mm
   difference() {
     union() {
       translate([px, by, z0]) cube([ax + 14 - px, flange, 28]);
       translate([ax, y0, z0]) cube([14, by - y0 + 0.01, dev_rest(d) - z0]);
       if (wide) translate([ax, back + 0.5, z0]) cube([14, 3, dev_rest(d) - z0 + 10]);   // stop behind the device
-      translate([ax, max(back + 0.5, y0), z0]) cube([3, by - max(back + 0.5, y0), max(28, dev_rest(d) + 6)]);
-      translate([ax, by, z0]) rotate([90, 0, 0]) linear_extrude(min(by - back - 3.5, by - y0)) polygon([[3, 0], [14, 0], [3, 22]]);
+      if (wide) {
+        translate([ax, back + 0.5, z0]) cube([3, by - back - 0.5, max(28, dev_rest(d) + 6)]);
+        translate([ax, by, z0]) rotate([90, 0, 0]) linear_extrude(by - back - 3.5) polygon([[3, 0], [14, 0], [3, 22]]);
+      }
     }
     for (z = [hole_z[0], hole_z[1]]) translate([hole_x, by - 1, z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = flange + 2);
   }

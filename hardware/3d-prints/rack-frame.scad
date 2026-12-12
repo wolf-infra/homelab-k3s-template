@@ -25,7 +25,7 @@ n = 1;             // blank: height in U
 show_sides = true; // assembly: show the side panels
 
 colors = pick("classic", "graphite", "studio"); // [classic, inverse, stealth, graphite, studio] preview colours
-cream = colors == "classic" ? "#ECE6D8" : colors == "inverse" ? "#2E3135" : colors == "graphite" ? "#45484E" : colors == "studio" ? "#F3F1EC" : "#26282B";
+cream = colors == "classic" ? "#ECE6D8" : colors == "inverse" ? "#2E3135" : colors == "graphite" ? "#5A5E65" : colors == "studio" ? "#F3F1EC" : "#26282B";
 dark = colors == "classic" ? "#3E4247" : colors == "inverse" ? "#F2F0EA" : colors == "graphite" ? "#1E2023" : colors == "studio" ? "#56626E" : "#3A3D41";
 
 module m(on) if (on) mirror([1, 0, 0]) children(); else children();

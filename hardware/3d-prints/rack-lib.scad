@@ -256,6 +256,7 @@ module post_print(n, bottom, top) translate([0, 0, post_w]) rotate([0, 90, 0]) p
 // 3 mm lap on the post and the cross beam sits on it with a 3 mm flange at the bottom of a
 // counterbore: one M6 x 12 clamps both into the post's corner nut.
 a_x = 10; a_y = 16.5;   // cross beam screw, in post coordinates
+nose = [4, 6];          // side beam nose into the cross beam (x, y): the L-shaped corner seam
 b_x = 15; b_z = 17;     // side beam tab screw: x in the post, depth below the frame
 corner_pts = [for (x = [a_x, W - a_x], y = [front_y + a_y, rear_y + post_d - a_y]) [x, y]];
 
@@ -274,6 +275,9 @@ module cross_beam(y, base = false) {
       translate([p[0], p[1], flange]) cylinder(d = head_d, h = beam_h);
     }
     translate([post_w - 3, front ? front_y + cb - 3 : rear_y + post_d - cb - 0.01, rz - (base ? 1 : 0)]) cube([inner_w + 6, 3.01, 4]);
+    // L-shaped interlock: notches at the outer ends take the side beams' noses
+    for (x = [-1, W - nose[0]]) translate([x, front ? front_y + cb - nose[1] : rear_y + post_d - cb - 0.01, -1])
+      cube([nose[0] + 1 + gap, nose[1] + 0.01, beam_h + 2]);
   }
 }
 
@@ -286,6 +290,8 @@ module side_beam(x, grip = true, base = false) {
   difference() {
     union() {
       translate([x, y0, 0]) rounded_bar([post_w, y1 - y0, beam_h]);
+      for (ny = [front_y + cb - nose[1] + gap, y1 - 0.01])                   // interlock noses
+        translate([x < W / 2 ? x : x + post_w - nose[0], ny, 0]) cube([nose[0], nose[1] - gap + 0.01, beam_h]);
       for (ty = [front_y + post_d + gap, rear_y - gap - flange])           // tabs down the posts
         translate([tx, ty, -b_z - 8]) cube([post_w - 6, flange, b_z + 8 + 0.01]);
     }
@@ -531,6 +537,25 @@ module frame() { posts(); frames(); plates(); side_panels(); feet(); rear_covers
 
 module hp_set() { hp_front(); hp_rear_ledge(); translate([W, 0, 0]) mirror([1, 0, 0]) hp_rear_ledge(); }
 
+// Every frame screw, in post coordinates (front-left post piece), for the fit checks.
+module post_screws(n, bottom, top) {
+  for (e = [if (bottom) 0, if (top) 1]) {
+    ez = e == 1 ? n * u : 0;
+    dir = e == 1 ? -1 : 1;
+    translate([a_x, a_y, e == 1 ? ez + flange - bolt_len : -flange]) cylinder(d = 6, h = bolt_len);  // head on the beam flange
+    translate([b_x, post_d + gap + flange, ez + dir * b_z]) rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len);
+  }
+  if (!bottom) translate([b_x, post_d, 8]) rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len);
+  if (side == "bolt") for (z = [40, n * u - 40]) translate([0, post_d - side_overlap / 2, z]) rotate([0, 90, 0]) cylinder(d = 6, h = bolt_len);
+}
+
+module frame_screws() for (i = [0 : n_seg - 1], r = [false, true], rear = [false, true]) {
+  n = segs[i]; b = i == 0; t = i == n_seg - 1;
+  translate([0, 0, seg_start[i] * u])
+    if (!rear) translate([r ? W : 0, front_y, 0]) mirror([r ? 1 : 0, 0, 0]) post_screws(n, b, t);
+    else translate([r ? W : 0, rear_y + post_d, 0]) mirror([r ? 1 : 0, 0, 0]) mirror([0, 1, 0]) post_screws(n, b, t);
+}
+
 // Every gear screw as installed in a slot holding an HP Mini.
 module gear_screws() {
   for (x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, 0, z]) rotate([-90, 0, 0]) cylinder(d = 6, h = bolt_len);
@@ -546,5 +571,5 @@ module bom(servers = 5, blanks = 0) {
   gear = servers * 8 + blanks * 4;
   screws = corner + splice + side_bolts + gear;
   echo(str("BOM ", rack_u, "U: ", screws, " x M6x12 button head + ", screws, " x M6 square nut",
-           side == "magnet" ? str(", ", panels * 4 * 2, " x 6x3 mm magnets") : ""));
+           side == "magnet" ? str(", ", panels * 4 * 2, " x 6x2 mm magnets") : ""));
 }

@@ -4,10 +4,12 @@
 //   frame   HP Mini gear in every slot vs the frame (posts, beams, plates, side panels)
 //   screws  every gear screw vs frame + gear: the holes and nut slots line up
 //   stack   gear in one slot vs the slot above
+//   joints  every frame screw (corners, splices, bolted side panels) vs the frame
+//   parts   posts vs beams and side panels, beams vs side panels (they must only touch)
 //   control gear vs a copy shifted 5 mm down: must NOT be empty (proves the checks can fail)
 include <rack-lib.scad>
 
-check = "frame"; // [frame, screws, stack, control]
+check = "frame"; // [frame, screws, joints, parts, stack, control]
 side = "bolt";   // check with bolt-on panels: the largest panel cut-outs in the posts
 detail = false;
 
@@ -16,5 +18,10 @@ module screws_all() for (k = [0 : rack_u - 1]) translate([0, 0, k * u]) gear_scr
 
 if (check == "frame") intersection() { gear(); frame(); }
 else if (check == "screws") intersection() { screws_all(); union() { frame(); gear(); } }
+else if (check == "joints") intersection() { frame_screws(); frame(); }
+else if (check == "parts") union() {
+  intersection() { posts(); union() { frames(); side_panels(); } }
+  intersection() { frames(); side_panels(); }
+}
 else if (check == "stack") intersection() { hp_set(); translate([0, 0, u]) hp_set(); }
 else if (check == "control") intersection() { hp_set(); translate([0, 0, u - 5]) hp_set(); }

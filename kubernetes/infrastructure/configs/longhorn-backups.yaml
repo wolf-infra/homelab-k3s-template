@@ -77,7 +77,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: guard
-              image: rclone/rclone:1.76.0
+              image: rclone/rclone:1.76.1
               envFrom:
                 - secretRef: { name: longhorn-backup }   # AWS_ACCESS_KEY_ID / SECRET / ENDPOINTS
                 - secretRef: { name: backup-guard }      # PUSH_URL, BUCKET, BUDGET_GB

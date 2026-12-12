@@ -133,7 +133,7 @@ jobs:
       - name: Other heights pass the fit checks too (4, 5, 6, 10U)
         run: |
           for h in 4 5 6 10; do
-            openscad --hardwarnings -D "rack_u=$h" -D 'part="side-panel"' -D 'detail=false' -o "/tmp/side-${h}u.stl" rack-frame.scad
+            openscad --hardwarnings -D "rack_u=$h" -D 'layout=[["blank",1]]' -D 'part="side-panel"' -D 'detail=false' -o "/tmp/side-${h}u.stl" rack-frame.scad
             echo "${h}U: ok"
           done
       - name: Assembly checks (trays vs frame, screw holes line up, trays stack)

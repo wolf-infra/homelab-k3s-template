@@ -13,8 +13,9 @@ check = "frame"; // [frame, screws, joints, parts, stack, control]
 side = "bolt";   // check with bolt-on panels: the largest panel cut-outs in the posts
 detail = false;
 
-module gear() for (k = [0 : rack_u - 1]) translate([0, 0, k * u]) hp_set();
-module screws_all() for (k = [0 : rack_u - 1]) translate([0, 0, k * u]) gear_screws();
+// Gear: the layout, plus the switch tray. A second run with an all-HP layout covers every slot.
+module gear() { layout_gear(); if (switch_tray) translate([0, 0, (rack_u - 1) * u]) switch_tray(); }
+module screws_all() layout_screws();
 
 if (check == "frame") intersection() { gear(); frame(); }
 else if (check == "screws") intersection() { screws_all(); union() { frame(); gear(); } }
@@ -23,5 +24,5 @@ else if (check == "parts") union() {
   intersection() { posts(); union() { frames(); side_panels(); } }
   intersection() { frames(); side_panels(); }
 }
-else if (check == "stack") intersection() { hp_set(); translate([0, 0, u]) hp_set(); }
-else if (check == "control") intersection() { hp_set(); translate([0, 0, u - 5]) hp_set(); }
+else if (check == "stack") intersection() { device_set("hp-mini"); translate([0, 0, u]) device_set("hp-mini"); }
+else if (check == "control") intersection() { device_set("hp-mini"); translate([0, 0, u - 5]) device_set("hp-mini"); }

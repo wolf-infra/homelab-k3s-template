@@ -12,14 +12,20 @@
 // always gets a full nut. Axes: x = width, y = depth (front at y = 0), z = height.
 
 /* [Printer] */
-bed = [210, 210, 205]; // build volume x, y, z (Anycubic Mega Pro)
-bed_margin = 3;        // keep parts this far from each bed edge
+printer = "mega-pro";  // [mega-pro:Anycubic Mega Pro (210), ender3:Creality Ender 3 (220), prusa-mk4:Prusa MK4 (250 x 210), bambu:Bambu Lab A1 / P1S / X1 (256), custom]
+custom_bed = [210, 210, 205]; // printer = custom: build volume x, y, z
+function printer_bed(p) = p == "ender3" ? [220, 220, 250] : p == "prusa-mk4" ? [250, 210, 220]
+  : p == "bambu" ? [256, 256, 256] : p == "custom" ? custom_bed : [210, 210, 205];
+bed = printer_bed(printer);
+bed_margin = min(bed[0], bed[1]) >= 256 ? 1 : 3; // keep parts this far from each bed edge
 
 /* [Rack] */
 rack_u = 8;            // rack height in U (posts and side panels split by themselves)
 seg_max = 4;           // longest post / side panel piece in U (4U fits a 210 mm bed)
 rack_d = 230;          // outer depth, front of the front posts to back of the rear posts
-inner_w = 182;         // opening between the posts (HP Mini: 177.8 mm)
+standard = "narrow";   // [narrow:Narrow (fits any bed from 210 mm), 10inch:EIA 10-inch (needs a 256 mm bed)]
+narrow_w = 182;        // narrow: opening between the posts (HP Mini: 177.8 mm)
+inner_w = standard == "10inch" ? 222.25 : narrow_w;
 post_w = 24;           // post width (x)
 post_d = 30;           // post depth (y)
 cb = 24;               // how far the cross beams cover the post tops (the side beams take the rest)
@@ -48,6 +54,7 @@ magnet_d = 6.2;        // 6 x 2 mm disc magnets
 magnet_h = 2.2;
 
 /* [Style] */
+pattern = "hex";       // [hex, circle, slot, triangle, diamond] vent cell shape
 vents = "grade";       // [grade, radial, fade, band, full, solid] honeycomb: which cells open
 fade_cut = 0.62;       // grade/radial/fade/band: how far the open area reaches (0..1)
 grade_span = 0.4;      // grade: width of the zone where open hexagons shrink (to 45 %)
@@ -61,13 +68,32 @@ hex_web = 2.5;         // material between hexagons
 seed = 7;              // changes the partial pattern
 detail = true;         // false skips vents and logos (fast collision checks)
 
-/* [Gear: HP EliteDesk/ProDesk Mini] */
-pc_w = 177.8;
-pc_d = 175;
-pc_h = 34;
-pc_lift = 5;           // PC bottom above the bottom of its U
+/* [Layout] */
+// Bottom to top. Devices: hp-mini, lenovo-tiny, dell-micro, nuc, pi (shelf of 2), custom.
+// ["blank", n] = honeycomb blank, ["empty", n] = leave n U free.
+layout = [["blank", 2], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["blank", 1]];
+custom_device = [150, 150, 40]; // custom: w, d, h in mm
+switch_tray = true;    // TL-SG108E tray at the back of the top U
+
+/* [Faceplates] */
+window_style = "open"; // [open, grill] open window over the device, or a honeycomb grill
+nameplates = false;    // nameplate pocket + status LED lens beside each device window
+window_align = "right";// [left, right] where the window sits when nameplates are on
+u_numbers = true;      // engrave U numbers on the left post lip
+front_text = "";       // engraved on the front of the top frame (e.g. a hostname)
+
+// Device presets: [w, d, h]. Wide devices rest on faceplate + rear ledges; narrow ones on a shelf.
+function device(name) =
+  name == "hp-mini" ? [177.8, 175, 34] :
+  name == "lenovo-tiny" ? [179, 183, 34.5] :
+  name == "dell-micro" ? [182, 178, 36] :
+  name == "nuc" ? [117, 112, 54] :
+  name == "pi" ? [2 * 88 + 6, 62, 30] :        // two Raspberry Pi 4/5 in cases, side by side
+  name == "custom" ? custom_device : undef;
+pc_lift = 5;           // device bottom above the bottom of its U
+pc_w = device("hp-mini")[0]; pc_d = device("hp-mini")[1]; pc_h = device("hp-mini")[2]; // HP Mini, used by checks
 plate_t = 3;           // faceplate thickness (the flange at the ears)
-plate_w = 204;         // faceplate width: 2U blanks must lie flat on the bed
+plate_w = standard == "10inch" ? 254 : min(min(bed[0], bed[1]) - 2 * bed_margin, inner_w + 22); // faceplate width
 ledge_arm = 75;        // rear ledge reach under the PC
 
 /* [Enclosure + airflow] */
@@ -95,7 +121,8 @@ front_y = plate_t + gap;              // faceplates sit in front of the front po
 lip_t = front_y;                      // post lip / beam overhang that frames the faceplates
 rear_y = front_y + rack_d - post_d;   // rear posts
 px = (W - plate_w) / 2;               // faceplate left edge
-hole_x = px + 6;                      // rack holes sit 6 mm in from the faceplate edge
+ear_pitch = standard == "10inch" ? 236.525 : plate_w - 12;  // rack hole spacing
+hole_x = (W - ear_pitch) / 2;
 corner_x = post_w / 2;
 ear_x = [hole_x, W - hole_x];
 side_y0 = front_y + post_d - side_overlap;
@@ -110,6 +137,7 @@ function fits_bed(footprint, h) =
   h <= bed[2] && ((a <= max(bed[0], bed[1]) - m && b <= s) || (a + b) / sqrt(2) <= s);
 
 // --- checks ----------------------------------------------------------------
+assert(standard != "10inch" || min(bed[0], bed[1]) >= 256, "the 10-inch standard needs a 256 mm bed: use standard = narrow");
 assert(clamp + nut_t - 0.6 <= bolt_len, "screw too short for a full nut");
 assert(pc_w + 2 < inner_w, "PC too wide for the opening");
 assert(plate_t + gap + pc_d + 8 <= rack_d - post_d / 2, "PC too deep for the rack");
@@ -144,9 +172,17 @@ function cell_size(u, v) = let(vents = is_undef($vents) ? vents : $vents)
 
 function in_keep(x, y, keep) = len([for (k = keep) if (x > k[0] - hex_d / 2 && x < k[2] + hex_d / 2 && y > k[1] - hex_d / 2 && y < k[3] + hex_d / 2) 1]) > 0;
 
-module hex_prism(d, h, chamfer = 0) {
-  if (chamfer > 0) linear_extrude(h, scale = (d + 2 * chamfer) / d) rotate(30) circle(d = d, $fn = 6);
-  else linear_extrude(h) rotate(30) circle(d = d, $fn = 6);
+module cell2d(d, flip = false) {
+  if (pattern == "circle") circle(d = d * 0.9, $fn = 28);
+  else if (pattern == "slot") hull() for (x = [-d * 0.28, d * 0.28]) translate([x, 0]) circle(d = d * 0.42, $fn = 20);
+  else if (pattern == "triangle") rotate(flip ? 180 : 0) translate([0, -d * 0.1]) circle(d = d * 1.05, $fn = 3);
+  else if (pattern == "diamond") scale([0.7, 1]) rotate(45) square(d * 0.62, center = true);
+  else rotate(30) circle(d = d, $fn = 6);
+}
+
+module hex_prism(d, h, chamfer = 0, flip = false) {
+  if (chamfer > 0) linear_extrude(h, scale = (d + 2 * chamfer) / d) cell2d(d, flip);
+  else linear_extrude(h) cell2d(d, flip);
 }
 
 // 3D cutters for a w x h field of thickness t, decorative face at z = t.
@@ -167,8 +203,8 @@ module hex_field(size, t, r = 8, keep = [], margin = 2) {
     if (norm([x - cx, y - cy]) <= max(rc, 0) + 0.01 && !in_keep(x, y, keep)) {
       k = cell_size(x / size[0], y / size[1]);
       if (k >= 0) translate([x, y, 0])
-        if (k > 0) translate([0, 0, -1]) hex_prism(hex_d * k, t + 2);
-        else translate([0, 0, t - 1]) hex_prism(hex_d - 2, 1.01, 1);  // 1 mm deep, 45 degree chamfer
+        if (k > 0) translate([0, 0, -1]) hex_prism(hex_d * k, t + 2, 0, (i + j) % 2 == 1);
+        else translate([0, 0, t - 1]) hex_prism(hex_d - 2, 1.01, 1, (i + j) % 2 == 1);  // 1 mm deep, 45 degree chamfer
     }
   }
 }
@@ -216,6 +252,10 @@ module post_piece(n = seg_max, bottom = true, top = true) {
         translate([post_w - 0.4, 26.4, n * u - 1]) cube([1, 0.41, 18]);
       }
     }
+    // U numbers engraved on the lip (front-left post only: drawn when $u0 is set)
+    if (u_numbers && detail && !is_undef($u0)) for (k = [0 : n - 1])
+      translate([(px - 0.4) / 2, -lip_t + 0.6, k * u + u / 2]) rotate([90, 0, 0]) linear_extrude(1)
+        text(str($u0 + k + 1), size = 4, font = "Liberation Sans:style=Bold", halign = "center", valign = "center");
     // rack holes + square nuts behind a 3 mm wall (nuts slide in from the inner face)
     for (k = [0 : n - 1], z = hole_z) {
       translate([hole_x, -lip_t - 1, k * u + z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = lip_t + deep + 1);
@@ -253,7 +293,7 @@ module post_piece(n = seg_max, bottom = true, top = true) {
 }
 
 // Print orientation: lying on the inner face (no supports, layers along the post).
-module post_print(n, bottom, top) translate([0, 0, post_w]) rotate([0, 90, 0]) post_piece(n, bottom, top);
+module post_print(n, bottom, top) translate([0, 0, post_w]) rotate([0, 90, 0]) post_piece(n, bottom, top);  // $u0 passes through
 
 // --- frame ends ------------------------------------------------------------
 // Top frame in local coordinates (z = 0 sits on the posts). At each corner the side beam is a
@@ -279,6 +319,9 @@ module cross_beam(y, base = false) {
       translate([p[0], p[1], flange]) cylinder(d = head_d, h = beam_h);
     }
     translate([post_w - 3, front ? front_y + cb - 3 : rear_y + post_d - cb - 0.01, rz - (base ? 1 : 0)]) cube([inner_w + 6, 3.01, 4]);
+    if (!base && front && front_text != "" && detail)   // engraved name on the top frame
+      translate([W / 2, 0.79, beam_h / 2]) rotate([90, 0, 0]) linear_extrude(0.8)
+        text(front_text, size = 6, font = "Liberation Sans:style=Bold", halign = "center", valign = "center");
     // finger groove in the front of the base, to pull the rack out of a shelf or cubby
     if (base && front) translate([W / 2 - 45, -1, beam_h / 2 + 3]) rotate([-90, 0, 0]) linear_extrude(5) rrect([90, 6], 2.99);
     // L-shaped interlock: notches at the outer ends take the side beams' noses
@@ -380,49 +423,122 @@ module side_panel(n = seg_max, idx = 0) {  // flat, outer face at z = 0, magnet 
 }
 
 // --- gear ----------------------------------------------------------------------
-// HP Mini faceplate: two ears, top and bottom bars with stiffening ribs, a window that shows
-// the whole PC face (3 mm lip each side stops it), and two short ledges under the PC's front
-// corners. Mostly air: about a third of the plastic of a full faceplate.
-module hp_front() {
-  win = [pc_w - 6, 32];
-  wx = (W - win[0]) / 2;
-  wz = z0 + (panel_h - win[1]) / 2;   // window centred: equal top and bottom bars
-  lz = pc_lift;
+// Each device gets a faceplate sized to it (1U or more) and two rear ledges screwed to the
+// back of the rear posts. Wide devices (laptop-class mini PCs) rest directly on two front
+// ledges and the rear ledges: mostly air, little plastic. Narrow devices sit on a shelf that
+// spans the opening; its back edge rests on the same rear ledges.
+function dev_u(d) = max(1, ceil((d[2] + pc_lift + 4) / u));
+function dev_wide(d) = d[0] >= inner_w - 20;
+function dev_floor(d) = dev_wide(d) ? pc_lift : pc_lift + 2.4;  // device bottom above its U
+
+module device_front(name) {
+  d = device(name);
+  n = dev_u(d);
+  h = n * u - 0.8;
+  wide = dev_wide(d);
+  np = nameplates ? 72 : 0;                                 // room for nameplate + LED
+  win = [min(d[0] - 6, plate_w - 2 * (hole_x - px) - 20) - np, d[2] - 2];
+  wx = W / 2 - (win[0] + np) / 2 + (window_align == "right" ? np : 0);
+  wz = z0 + dev_floor(d) + 1;
+  nx = window_align == "right" ? wx - np + 4 : wx + win[0] + 6;  // nameplate pocket x
+  shelf_d = min(rear_y - plate_t - gap - 1, bed[2] - plate_t - 2);
+  assert(d[0] + 2 < inner_w, str(name, " (", d[0], " mm) is too wide for the ", inner_w, " mm opening"));
+  assert(plate_t + gap + d[1] + 8 <= rack_d - post_d / 2, str(name, " is too deep for the rack"));
   difference() {
     union() {
-      translate([px, plate_t, z0]) rotate([90, 0, 0]) linear_extrude(plate_t) rrect([plate_w, panel_h], 2);
-      for (z = [z0, z0 + panel_h - 2]) translate([post_w + 0.5, plate_t, z]) cube([inner_w - 1, 8, 2]); // ribs
-      for (x = [(W - pc_w) / 2 - 0.5, (W + pc_w) / 2 - 13.5])   // solid front ledges under the PC
-        translate([x, plate_t, z0]) cube([14, 30, lz - z0]);
+      translate([px, plate_t, z0]) rotate([90, 0, 0]) linear_extrude(plate_t) rrect([plate_w, h], 2);
+      for (z = [z0, z0 + h - 2]) translate([post_w + 0.5, plate_t, z]) cube([inner_w - 1, 8, 2]); // ribs
+      if (wide) for (x = [(W - d[0]) / 2 - 0.5, (W + d[0]) / 2 - 13.5])   // front ledges under the device
+        translate([x, plate_t, z0]) cube([14, 30, pc_lift - z0]);
+      else {                                                           // shelf, back edge on the rear ledges
+        translate([post_w + 0.5, plate_t, z0 + pc_lift]) difference() {
+          cube([inner_w - 1, shelf_d, 2.4]);
+          if (detail) translate([10, 12, 0]) hex_field([inner_w - 21, shelf_d - 24], 2.4, 6, $vents = "full", $hex_d = 8);
+        }
+        for (x = [(W - d[0]) / 2 - 3, (W + d[0]) / 2]) translate([x, plate_t, z0 + pc_lift]) cube([3, d[1] + 3, 8]); // device guides
+        translate([(W - d[0]) / 2 - 3, plate_t + d[1] + 0.5, z0 + pc_lift]) cube([d[0] + 6, 3, 8]);          // back stop
+      }
     }
-    translate([wx, plate_t + 1, wz]) rotate([90, 0, 0]) linear_extrude(plate_t + 2) rrect(win, 3);
-    translate([wx, plate_t - 1.6 + 0.01, wz]) rotate([90, 0, 0]) translate(win / 2) linear_extrude(1.61, scale = [(win[0] + 2.4) / win[0], (win[1] + 2.4) / win[1]]) translate(-win / 2) rrect(win, 3); // chamfered bezel
-    for (z = [z0, z0 + panel_h]) translate([px - 1, -0.01, z]) rotate([0, 90, 0]) linear_extrude(plate_w + 2) polygon([[-0.8, 0], [0.8, 0], [0, 0.8]]); // edge chamfers
-    for (x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, -1, z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = plate_t + 2);
+    if (window_style == "grill" && detail) translate([wx, plate_t, wz]) rotate([90, 0, 0])
+      hex_field(win, plate_t, 3, $vents = "full", $hex_d = 7);
+    else {
+      translate([wx, plate_t + 1, wz]) rotate([90, 0, 0]) linear_extrude(plate_t + 2) rrect(win, 3);
+      translate([wx, plate_t - 1.6 + 0.01, wz]) rotate([90, 0, 0]) translate(win / 2)
+        linear_extrude(1.61, scale = [(win[0] + 2.4) / win[0], (win[1] + 2.4) / win[1]]) translate(-win / 2) rrect(win, 3);
+    }
+    if (nameplates) {                                                  // pocket for nameplate.scad + LED lens
+      translate([nx, -1, wz + win[1] / 2 - 7.15]) cube([55.3, 1.6 + 1, 14.3]);
+      translate([nx + 5, -1, wz + win[1] / 2 - 4]) cube([45.3, plate_t + 2, 8]);  // push-out slot
+      translate([nx + 62, -1, wz + win[1] / 2]) rotate([-90, 0, 0]) cylinder(d = 5, h = plate_t + 2);
+    }
+    for (k = [0 : n - 1], x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, -1, k * u + z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = plate_t + 2);
+    for (z = [z0, z0 + h]) translate([px - 1, -0.01, z]) rotate([0, 90, 0]) linear_extrude(plate_w + 2) polygon([[-0.8, 0], [0.8, 0], [0, 0.8]]);
   }
 }
 
 // Rear ledge (left; the right one is mirrored): a 3 mm flange on the BACK of the rear post,
-// screwed from behind, and an arm reaching forward under the PC's rear corner with a stop.
-module hp_rear_ledge() {
-  by = rear_y + post_d + gap;           // flange sits on the back face of the rear post
-  ax = post_w + 0.5;                    // arm runs just inside the post
-  pc_back = plate_t + gap + pc_d;       // PC front rests against the faceplate lip
-  y0 = pc_back - ledge_arm;
+// screwed from behind, and a solid arm reaching forward under the device (or the shelf).
+module device_ledge(name) {
+  d = device(name);
+  by = rear_y + post_d + gap;
+  ax = post_w + 0.5;
+  wide = dev_wide(d);
+  back = plate_t + gap + d[1];          // device back
+  y0 = wide ? back - ledge_arm : rear_y - 40;
   difference() {
     union() {
-      translate([px, by, z0]) cube([ax + 14 - px, flange, 28]);               // flange
-      translate([ax, y0, z0]) cube([14, by - y0 + 0.01, pc_lift - z0]);       // solid shelf
-      translate([ax, pc_back + 0.5, z0]) cube([14, 3, pc_lift - z0 + 10]);    // stop behind the PC
-      translate([ax, pc_back + 0.5, z0]) cube([3, by - pc_back - 0.5, 28]);   // brace to the flange
-      translate([ax, by, z0]) rotate([90, 0, 0]) linear_extrude(by - pc_back - 3.5)  // gusset
-        polygon([[3, 0], [14, 0], [3, 22]]);
+      translate([px, by, z0]) cube([ax + 14 - px, flange, 28]);
+      translate([ax, y0, z0]) cube([14, by - y0 + 0.01, pc_lift - z0]);
+      if (wide) translate([ax, back + 0.5, z0]) cube([14, 3, pc_lift - z0 + 10]);   // stop behind the device
+      translate([ax, max(back + 0.5, y0), z0]) cube([3, by - max(back + 0.5, y0), 28]);
+      translate([ax, by, z0]) rotate([90, 0, 0]) linear_extrude(min(by - back - 3.5, by - y0)) polygon([[3, 0], [14, 0], [3, 22]]);
     }
     for (z = [hole_z[0], hole_z[1]]) translate([hole_x, by - 1, z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = flange + 2);
   }
 }
 
-// Blank faceplate, n U, with the vent pattern.
+module device_set(name) { device_front(name); device_ledge(name); translate([W, 0, 0]) mirror([1, 0, 0]) device_ledge(name); }
+
+// Backwards-compatible names (HP Mini)
+module hp_front() device_front("hp-mini");
+module hp_rear_ledge() device_ledge("hp-mini");
+
+// Layout helpers
+function item_u(it) = it[0] == "blank" || it[0] == "empty" ? (len(it) > 1 ? it[1] : 1) : dev_u(device(it[0]));
+function layout_at(i) = i <= 0 ? 0 : item_u(layout[i - 1]) + layout_at(i - 1);
+layout_u = layout_at(len(layout));
+assert(layout_u <= rack_u, str("the layout needs ", layout_u, " U but the rack has ", rack_u, ": raise rack_u"));
+
+// Every gear screw for the layout: faceplates from the front, ledges from the back.
+module layout_screws() for (i = [0 : len(layout) - 1]) {
+  it = layout[i];
+  n = item_u(it);
+  if (it[0] != "empty") translate([0, 0, layout_at(i) * u]) {
+    for (k = [0 : n - 1], x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, 0, k * u + z]) {
+      rotate([-90, 0, 0]) cylinder(d = 6, h = bolt_len);
+      rotate([90, 0, 0]) cylinder(d = 10.5, h = 3.3);
+    }
+    if (it[0] != "blank") for (x = ear_x, z = [hole_z[0], hole_z[1]]) translate([x, rear_y + post_d + gap + flange, z]) {
+      rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len);
+      rotate([-90, 0, 0]) cylinder(d = 10.5, h = 3.3);
+    }
+  }
+}
+
+module layout_gear() for (i = [0 : len(layout) - 1]) {
+  it = layout[i];
+  translate([0, 0, layout_at(i) * u]) {
+    if (it[0] == "blank") blank(item_u(it));
+    else if (it[0] != "empty") device_set(it[0]);
+  }
+}
+
+module layout_devices() for (i = [0 : len(layout) - 1]) {  // the devices themselves, for pictures
+  it = layout[i];
+  if (it[0] != "blank" && it[0] != "empty") let(d = device(it[0]))
+    translate([(W - d[0]) / 2, plate_t + gap, layout_at(i) * u + dev_floor(d)]) cube(d);
+}
+
 module blank(n = 1) {
   h = n * u - 0.8;
   difference() {
@@ -522,7 +638,7 @@ module place_post(i, x_right, rear) {
   b = i == 0;
   t = i == n_seg - 1;
   translate([0, 0, seg_start[i] * u])
-    if (!rear) translate([x_right ? W : 0, front_y, 0]) mirror([x_right ? 1 : 0, 0, 0]) post_piece(n, b, t);
+    if (!rear) translate([x_right ? W : 0, front_y, 0]) mirror([x_right ? 1 : 0, 0, 0]) post_piece(n, b, t, $u0 = x_right ? undef : seg_start[i]);
     else translate([x_right ? W : 0, rear_y + post_d, 0]) mirror([x_right ? 1 : 0, 0, 0]) mirror([0, 1, 0]) post_piece(n, b, t);
 }
 
@@ -601,13 +717,15 @@ module gear_screws() {
 }
 
 // Bill of materials for the chosen height and options.
-module bom(servers = 5, blanks = 0) {
+module bom() {
   corner = 16;
   splice = 4 * (n_seg - 1);
   panels = side == "none" ? 0 : 2 * n_seg;
   side_bolts = side == "bolt" ? panels * 4 : 0;
-  gear = servers * 8 + blanks * 4 + 4;   // blanks: 4 screws per U; + the switch tray
-  screws = corner + splice + side_bolts + gear;
+  gear = sum_to([for (it = layout) it[0] == "empty" ? 0 : it[0] == "blank" ? 4 * item_u(it) : 4 * dev_u(device(it[0])) + 4], len(layout));
+  screws = corner + splice + side_bolts + gear + (switch_tray ? 4 : 0);
   echo(str("BOM ", rack_u, "U: ", screws, " x M6x12 button head + ", screws, " x M6 square nut",
-           side == "magnet" ? str(", ", panels * 4 * 2, " x 6x2 mm magnets") : ""));
+           side == "magnet" ? str(", ", panels * 4 * 2, " x 6x2 mm magnets") : "",
+           fan == "base" ? ", 1 x 140 mm fan" : ""));
+
 }

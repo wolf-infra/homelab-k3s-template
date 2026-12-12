@@ -1,19 +1,12 @@
 # name|camera|options
-hero-classic|front|-D 'fan="base"' -D 'feet_h=18' -D 'filters=true'
-hero-inverse|front|-D 'fan="base"' -D 'feet_h=18' -D 'filters=true' -D 'colors="inverse"'
-hero-stealth|front|-D 'fan="base"' -D 'feet_h=18' -D 'filters=true' -D 'colors="stealth"'
-hc-grade|face|
-hc-radial|face|-D 'vents="radial"'
-hc-full|face|-D 'vents="full"'
-top-grill-logo|topview|
-top-logo|topview|-D 'top_style="logo"'
-top-honeycomb|topview|-D 'top_style="honeycomb"'
-side-magnet|front|
-side-allvents|front|-D 'side_vents="all"'
-side-none|front|-D 'side="none"'
-air-open|back|
-air-fan|front|-D 'fan="base"' -D 'feet_h=18' -D 'filters=true' -D 'side="none"'
-air-enclosed|back|-D 'rear="cover"' -D 'fan="base"' -D 'feet_h=18'
-detail-corner|corner|
-detail-blanks|blanks|
-detail-rear|rear|
+o-default|front|
+o-devices|front|-D 'rack_u=10' -D 'layout=[["blank",1],["nuc"],["pi"],["lenovo-tiny"],["hp-mini"],["custom"],["blank",1]]'
+o-devices-face|face|-D 'rack_u=10' -D 'layout=[["blank",1],["nuc"],["pi"],["lenovo-tiny"],["hp-mini"],["custom"],["blank",1]]'
+o-10inch|front|-D 'printer="bambu"' -D 'standard="10inch"'
+o-circle|face|-D 'pattern="circle"'
+o-slot|face|-D 'pattern="slot"'
+o-triangle|face|-D 'pattern="triangle"'
+o-diamond|face|-D 'pattern="diamond"'
+o-grill|face|-D 'window_style="grill"'
+o-nameplates|face|-D 'nameplates=true'
+o-corner-text|corner|-D 'front_text="k3s-homelab"'

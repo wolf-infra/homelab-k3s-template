@@ -48,8 +48,9 @@ magnet_h = 2.2;
 
 /* [Style] */
 vents = "grade";       // [grade, radial, fade, band, full, solid] honeycomb: which cells open
-fade_cut = 0.55;       // grade/radial/fade/band: how far the open area reaches (0..1)
-grade_span = 0.35;     // grade: width of the zone where hexagons shrink to closed dimples
+fade_cut = 0.62;       // grade/radial/fade/band: how far the open area reaches (0..1)
+grade_span = 0.4;      // grade: width of the zone where open hexagons shrink (to 45 %)
+ring = 0.12;           // width of the single ring of closed dimples around the open area
 top_style = "grill-logo"; // [grill-logo, logo, honeycomb] top plate
 logo_text = "HOMELAB"; // printed on the top plate (or set logo_svg)
 logo_svg = "";         // path to an SVG logo; overrides logo_text
@@ -130,15 +131,15 @@ module rrect(size, r) offset(r) offset(-r) square(size);
 //   grade   open in the middle, shrinking outwards     radial  open in the middle, then dimples
 //   fade    open towards one corner                    band    a horizontal band
 //   full    every cell open                            solid   no cells
-hex_flat = hex_d * sqrt(3) / 2;
+function hd() = is_undef($hex_d) ? hex_d : $hex_d;  // hexagon size, overridable per call
 function smooth(e0, e1, x) = let(t = max(0, min(1, (x - e0) / (e1 - e0)))) t * t * (3 - 2 * t);
 
 // 0 = closed dimple, else the open hexagon size (fraction of hex_d)
 function cell_size(u, v) = let(vents = is_undef($vents) ? vents : $vents)
   vents == "full" ? 1 : vents == "solid" ? -1 : vents == "solid_dimples" ? 0 :
   let(t = vents == "fade" ? (u + v) / 2 : vents == "band" ? abs(v - 0.5) * 2 : norm([u - 0.5, v - 0.5]) * 1.41)
-  vents == "grade" ? let(k = 1 - smooth(fade_cut - grade_span / 2, fade_cut + grade_span / 2, t)) (k < 0.3 ? 0 : k)
-                   : (t < fade_cut ? 1 : 0);
+  t < fade_cut ? (vents == "grade" ? 1 - 0.55 * smooth(fade_cut - grade_span, fade_cut, t) : 1)
+  : t < fade_cut + ring ? 0 : -1;   // one ring of dimples, then plain
 
 function in_keep(x, y, keep) = len([for (k = keep) if (x > k[0] - hex_d / 2 && x < k[2] + hex_d / 2 && y > k[1] - hex_d / 2 && y < k[3] + hex_d / 2) 1]) > 0;
 
@@ -149,11 +150,12 @@ module hex_prism(d, h, chamfer = 0) {
 
 // 3D cutters for a w x h field of thickness t, decorative face at z = t.
 module hex_field(size, t, r = 8, keep = [], margin = 2) {
-  dx = hex_flat + hex_web;
+  hex_d = hd();
+  dx = (hd() * sqrt(3) / 2) + hex_web;
   dy = dx * sqrt(3) / 2;
-  cols = floor((size[0] - 2 * margin - hex_flat - dx / 2) / dx) + 1;
+  cols = floor((size[0] - 2 * margin - (hd() * sqrt(3) / 2) - dx / 2) / dx) + 1;
   rows = floor((size[1] - 2 * margin - hex_d) / dy) + 1;
-  x0 = (size[0] - ((cols - 1) * dx + dx / 2 + hex_flat)) / 2 + hex_flat / 2;
+  x0 = (size[0] - ((cols - 1) * dx + dx / 2 + (hd() * sqrt(3) / 2))) / 2 + (hd() * sqrt(3) / 2) / 2;
   y0 = (size[1] - ((rows - 1) * dy + hex_d)) / 2 + hex_d / 2;
   rc = r - margin - hex_d / 2;   // rounded corners: centre distance limit
   for (j = [0 : rows - 1], i = [0 : cols - 1]) {
@@ -165,18 +167,19 @@ module hex_field(size, t, r = 8, keep = [], margin = 2) {
       k = cell_size(x / size[0], y / size[1]);
       if (k >= 0) translate([x, y, 0])
         if (k > 0) translate([0, 0, -1]) hex_prism(hex_d * k, t + 2);
-        else translate([0, 0, t - 1]) hex_prism(hex_d - 1.2, 1.01, 0.6);
+        else translate([0, 0, t - 1]) hex_prism(hex_d - 2, 1.01, 1);  // 1 mm deep, 45 degree chamfer
     }
   }
 }
 
 // Flat panel `size` x t with a vent field (inset `border`) on its +z face.
-module vent_panel(size, t, border = 12, r = 2, area_r = 10, keep = []) {
-  area = [size[0] - 2 * border, size[1] - 2 * border];
+module vent_panel(size, t, border = 12, r = 2, area_r = 10, keep = [], border_y) {
+  by = is_undef(border_y) ? border : border_y;
+  area = [size[0] - 2 * border, size[1] - 2 * by];
   difference() {
     linear_extrude(t) rrect(size, r);
-    if (detail) translate([border, border, 0]) hex_field(area, t, area_r, [for (k = keep) k - [border, border, border, border]]);
-    retainer_holes(area, border, t);
+    if (detail) translate([border, by, 0]) hex_field(area, t, area_r, [for (k = keep) k - [border, by, border, by]]);
+    if (filters) translate([border - by, 0, 0]) retainer_holes(area, by, t);
   }
 }
 
@@ -275,6 +278,8 @@ module cross_beam(y, base = false) {
       translate([p[0], p[1], flange]) cylinder(d = head_d, h = beam_h);
     }
     translate([post_w - 3, front ? front_y + cb - 3 : rear_y + post_d - cb - 0.01, rz - (base ? 1 : 0)]) cube([inner_w + 6, 3.01, 4]);
+    // finger groove in the front of the base, to pull the rack out of a shelf or cubby
+    if (base && front) translate([W / 2 - 45, -1, beam_h / 2 + 3]) rotate([-90, 0, 0]) linear_extrude(5) rrect([90, 6], 2.99);
     // L-shaped interlock: notches at the outer ends take the side beams' noses
     for (x = [-1, W - nose[0]]) translate([x, front ? front_y + cb - nose[1] : rear_y + post_d - cb - 0.01, -1])
       cube([nose[0] + 1 + gap, nose[1] + 0.01, beam_h + 2]);
@@ -303,8 +308,27 @@ module side_beam(x, grip = true, base = false) {
 }
 
 module frame_end(grip = true, base = false) {
-  for (y = [front_y, rear_y]) cross_beam(y, base);
-  for (x = [0, W - post_w]) side_beam(x, grip, base);
+  difference() {
+    union() {
+      for (y = [front_y, rear_y]) cross_beam(y, base);
+      for (x = [0, W - post_w]) side_beam(x, grip, base);
+    }
+    if (detail) for (m = [0, 1], f = [0, 1]) seam_marks(m, f);
+  }
+}
+
+// A crisp 0.8 mm groove along each corner seam (so the joint reads as deliberate) and R3's
+// small L-shaped mark on the front face of the cross beams. m = right side, f = rear.
+module seam_marks(m, f) {
+  sy = f == 0 ? front_y + cb : rear_y + post_d - cb;     // seam between cross and side beam
+  ny = f == 0 ? sy - nose[1] : sy + nose[1];
+  translate([m * W, 0, 0]) mirror([m, 0, 0]) translate([0, 0, beam_h - 0.6]) linear_extrude(1) {
+    translate([nose[0] - 0.4, min(sy, ny)]) square([0.8, nose[1]]);
+    translate([nose[0], sy - 0.4]) square([post_w - nose[0], 0.8]);
+    translate([0, ny - 0.4]) square([nose[0], 0.8]);
+  }
+  if (f == 0) translate([m * W, -0.01, 0]) mirror([m, 0, 0]) translate([0, 0, beam_h - 3.4]) rotate([-90, 0, 0])
+    linear_extrude(0.6) { translate([3, 0]) square([9, 0.8]); translate([3, 0]) square([0.8, 6]); }
 }
 
 // Top/base plate: rests in the 3 mm rebates of the four beams. The top can carry a logo
@@ -319,10 +343,10 @@ module top_plate_body(style = top_style) {
   t = 3;
   keep = style == "honeycomb" ? [] : [[pill_at[0] - 2, pill_at[1] - 2, pill_at[0] + pill[0] + 2, pill_at[1] + pill[1] + 2]];
   if (style == "logo") difference() {   // dimpled field all over (no ventilation), logo pill in the middle
-    linear_extrude(t) rrect(top_size, 2);
+    linear_extrude(t) rrect(top_size, 3);
     if (detail) translate([14, 14, 0]) hex_field(top_size - [28, 28], t, 14, [for (k = keep) k - [14, 14, 14, 14]], $vents = "solid_dimples");
   }
-  else vent_panel(top_size, t, 14, 2, 14, keep);
+  else vent_panel(top_size, t, 14, 3, 14, keep);
 }
 
 module top_logo(style = top_style) if (style != "honeycomb" && detail) translate([0, 0, 3]) {
@@ -371,7 +395,8 @@ module hp_front() {
         translate([x, plate_t, z0]) cube([14, 30, lz - z0]);
     }
     translate([wx, plate_t + 1, wz]) rotate([90, 0, 0]) linear_extrude(plate_t + 2) rrect(win, 3);
-    translate([wx - 0.8, 0.8, wz - 0.8]) rotate([90, 0, 0]) linear_extrude(2) rrect(win + [1.6, 1.6], 3.8); // front bevel
+    translate([wx, plate_t - 1.6 + 0.01, wz]) rotate([90, 0, 0]) translate(win / 2) linear_extrude(1.61, scale = [(win[0] + 2.4) / win[0], (win[1] + 2.4) / win[1]]) translate(-win / 2) rrect(win, 3); // chamfered bezel
+    for (z = [z0, z0 + panel_h]) translate([px - 1, -0.01, z]) rotate([0, 90, 0]) linear_extrude(plate_w + 2) polygon([[-0.8, 0], [0.8, 0], [0, 0.8]]); // edge chamfers
     for (x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, -1, z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = plate_t + 2);
   }
 }
@@ -400,7 +425,8 @@ module hp_rear_ledge() {
 module blank(n = 1) {
   h = n * u - 0.8;
   difference() {
-    translate([px, plate_t, z0]) rotate([90, 0, 0]) vent_panel([plate_w, h], plate_t, 13, 2, 6);
+    translate([px, plate_t, z0]) rotate([90, 0, 0]) vent_panel([plate_w, h], plate_t, 15, 2, 5, [], n == 1 ? 5 : 8, $hex_d = n == 1 ? 6.5 : hex_d);
+    for (z = [z0, z0 + h]) translate([px - 1, -0.01, z]) rotate([0, 90, 0]) linear_extrude(plate_w + 2) polygon([[-0.8, 0], [0.8, 0], [0, 0.8]]); // edge chamfers
     for (k = [0 : n - 1], x = ear_x, z = [hole_z[0], hole_z[2]])
       translate([x, -1, k * u + z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = plate_t + 2);
   }
@@ -465,10 +491,9 @@ module rear_cover(n = 4, slot = true) {
       translate([0, 0, -1]) cylinder(d = bolt_hole, h = 10);
       translate([0, 0, -1]) cylinder(d = head_d, h = 1 + 3);  // head sits in the cup
     }
-    if (slot) translate([W / 2 - 60, -1, z0 + 6]) cube([120, 5, 22]);  // cable slot
+    if (slot) for (i = [0 : 2]) translate([W / 2 - 66 + i * 46, 4, z0 + 7]) rotate([90, 0, 0]) linear_extrude(6) rrect([40, 14], 6.99); // cable slots
     if (detail) translate([px + 22, 0, z0 + 34]) rotate([90, 0, 0]) mirror([0, 0, 1]) hex_field([plate_w - 44, h - 48], 3, 8);
   }
-  if (slot) for (i = [0 : 23]) translate([W / 2 - 60 + 1 + i * 5, 0, z0 + 6]) cube([3, 0.8, 13]);  // comb fingers
 }
 
 // TL-SG108E rear tray (top U): a 1U plate on the back of the rear posts with the port
@@ -515,6 +540,7 @@ module plates() {
     cube([140, 140, 25]);  // the fan, for the picture and the fit checks
     translate([70, 70, -1]) cylinder(d = 134, h = 27, $fn = 64);
   }
+  if (fan == "base") color("#202224") translate([W / 2, front_y + rack_d / 2, 10]) cylinder(d = 132, h = 2, $fn = 64); // rotor blur
 }
 
 module logo_placed() translate([post_w - 2.5, front_y + cb - 2.5, H + beam_h - 3]) top_logo();

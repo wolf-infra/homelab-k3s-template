@@ -96,27 +96,38 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq openscad xvfb
       - name: Render every part (fails on any fit assert, including the printer bed)
         run: |
-          openscad --hardwarnings -o tray.stl mini-pc-tray.scad
-          openscad --hardwarnings -D 'pc_align="left"' -o tray-left.stl mini-pc-tray.scad
-          for p in post cross-beam side-beam plate side-panel; do
-            openscad --hardwarnings -D "part=\"$p\"" -o "$p.stl" rack-frame.scad
-          done
-          openscad --hardwarnings -D 'part="side-beam"' -D 'grip=false' -o side-beam-base.stl rack-frame.scad
-          openscad --hardwarnings -D 'part="post"' -D 'front=false' -D 'right=true' -o post-rear-right.stl rack-frame.scad
-          openscad --hardwarnings -D 'name="k3s-srv-01"' -D 'part="base"' -o plate-base.stl nameplate.scad
-          openscad --hardwarnings -D 'name="k3s-srv-01"' -D 'part="text"' -o plate-text.stl nameplate.scad
+          r() { openscad --hardwarnings "$@"; }
+          r -D 'part="post"' -D 'piece=0' -o post-lower.stl rack-frame.scad
+          r -D 'part="post"' -D 'piece=1' -o post-upper.stl rack-frame.scad
+          r -D 'part="cross-beam"' -o cross-beam.stl rack-frame.scad
+          r -D 'part="side-beam"' -o side-beam-top.stl rack-frame.scad
+          r -D 'part="side-beam"' -D 'grip=false' -o side-beam-base.stl rack-frame.scad
+          r -D 'part="top-plate"' -o top-plate-grill-logo.stl rack-frame.scad
+          r -D 'part="top-plate"' -D 'top_style="logo"' -o top-plate-logo.stl rack-frame.scad
+          r -D 'part="base-plate"' -o base-plate.stl rack-frame.scad
+          r -D 'part="side-panel"' -o side-panel-magnet.stl rack-frame.scad
+          r -D 'part="side-panel"' -D 'side="bolt"' -o side-panel-bolt.stl rack-frame.scad
+          r -D 'part="hp-front"' -o hp-front.stl rack-frame.scad
+          r -D 'part="hp-ledge"' -o hp-ledge-left.stl rack-frame.scad
+          r -D 'part="blank"' -D 'n=1' -o blank-1u.stl rack-frame.scad
+          r -D 'part="blank"' -D 'n=2' -o blank-2u.stl rack-frame.scad
+          openscad -D 'part="post"' -o /tmp/bom.stl rack-frame.scad 2>&1 | grep BOM
           ls -l *.stl
       - name: Preview images of the assembled rack
         run: |
           for v in "front:62,0,28:true" "open:62,0,28:false" "back:62,0,208:true"; do
-            IFS=: read -r name rot panels <<<"$v"
+            IFS=: read -r name rot sides <<<"$v"
             xvfb-run -a openscad --viewall --autocenter --imgsize 1600,1200 --colorscheme Tomorrow \
-              --camera "0,0,0,$rot,0" -D "panels=$panels" -o "rack-$name.png" rack-frame.scad
+              --camera "0,0,0,$rot,0" -D "show_sides=$sides" -o "rack-$name.png" rack-frame.scad
           done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: previews
+          path: hardware/3d-prints/*.png
       - name: Other heights pass the fit checks too (4, 5, 6, 10U)
         run: |
           for h in 4 5 6 10; do
-            openscad --hardwarnings -D "rack_u=$h" -D 'part="side-panel"' -o "/tmp/side-${h}u.stl" rack-frame.scad
+            openscad --hardwarnings -D "rack_u=$h" -D 'part="side-panel"' -D 'detail=false' -o "/tmp/side-${h}u.stl" rack-frame.scad
             echo "${h}U: ok"
           done
       - name: Assembly checks (trays vs frame, screw holes line up, trays stack)
@@ -130,12 +141,10 @@ jobs:
         run: |
           openscad -D 'check="control"' -o /tmp/control.stl fit-check.scad 2>&1 | tee /tmp/control.log
           if grep -q 'top level object is empty' /tmp/control.log; then echo "control overlap not detected"; exit 1; fi
-          if openscad --hardwarnings -D 'bed=[180,180,180]' -o /tmp/x.stl mini-pc-tray.scad 2>/dev/null; then
+          if openscad --hardwarnings -D 'bed=[180,180,180]' -D 'part="hp-front"' -o /tmp/x.stl rack-frame.scad 2>/dev/null; then
             echo "expected a 180 mm bed to be rejected"; exit 1
           fi
       - uses: actions/upload-artifact@v4
         with:
           name: stl
-          path: |
-            hardware/3d-prints/*.stl
-            hardware/3d-prints/*.png
+          path: hardware/3d-prints/*.stl

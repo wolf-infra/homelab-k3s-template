@@ -1,19 +1,20 @@
-// Collision checks for the narrow printed rack, run by CI. Each check renders the
-// intersection of parts that must NOT overlap: a pass prints "top level object is empty".
-//   frame   trays in every slot vs the frame (posts, plates)
-//   screws  M3 screws in every hole vs trays and frame: the holes line up
-//   stack   a tray vs the tray in the slot above: they stack without touching
-//   control a tray vs one overlapping it: must NOT be empty (proves the checks can fail)
+// Collision checks for the printed rack, run by CI with detail = false (no vents) so they
+// stay fast. Each check renders the intersection of parts that must NOT overlap; a pass
+// prints "top level object is empty".
+//   frame   HP Mini gear in every slot vs the frame (posts, beams, plates, side panels)
+//   screws  every gear screw vs frame + gear: the holes and nut slots line up
+//   stack   gear in one slot vs the slot above
+//   control gear vs a copy shifted 5 mm down: must NOT be empty (proves the checks can fail)
 include <rack-lib.scad>
 
 check = "frame"; // [frame, screws, stack, control]
+side = "bolt";   // check with bolt-on panels: the largest panel cut-outs in the posts
+detail = false;
 
-module trays() for (k = [0 : rack_u - 1]) translate([0, 0, k * u]) tray();
+module gear() for (k = [0 : rack_u - 1]) translate([0, 0, k * u]) hp_set();
+module screws_all() for (k = [0 : rack_u - 1]) translate([0, 0, k * u]) gear_screws();
 
-if (check == "frame") intersection() { trays(); frame(); }
-else if (check == "screws") union() {
-  intersection() { trays(); screws(); }
-  intersection() { frame(); screws(); }
-}
-else if (check == "stack") intersection() { tray(); translate([0, 0, u]) tray(); }
-else if (check == "control") intersection() { tray(); translate([0, 0, u - 5]) tray(); }
+if (check == "frame") intersection() { gear(); frame(); }
+else if (check == "screws") intersection() { screws_all(); union() { frame(); gear(); } }
+else if (check == "stack") intersection() { hp_set(); translate([0, 0, u]) hp_set(); }
+else if (check == "control") intersection() { hp_set(); translate([0, 0, u - 5]) hp_set(); }

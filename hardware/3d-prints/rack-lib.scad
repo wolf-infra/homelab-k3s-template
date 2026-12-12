@@ -137,7 +137,7 @@ front_y = plate_t + gap;              // faceplates sit in front of the front po
 lip_t = front_y;                      // post lip / beam overhang that frames the faceplates
 rear_y = front_y + rack_d - post_d;   // rear posts
 px = (W - plate_w) / 2;               // faceplate left edge
-ear_pitch = standard == "10inch" ? 236.525 : plate_w - 14;  // rack hole spacing (holes >= 3.7 mm from the plate edge)
+ear_pitch = standard == "10inch" ? 236.525 : plate_w - 13;  // rack hole spacing (holes >= 3 mm from the plate edge)
 hole_x = (W - ear_pitch) / 2;
 corner_x = post_w / 2;
 ear_x = [hole_x, W - hole_x];
@@ -163,7 +163,7 @@ assert(fits_bed([rack_d - 2 * cb + 2 * nose[1], post_w], beam_h + b_z + 8), str(
 assert(fits_bed(plate_in + [6, 6], 3), "top/base plate doesn't fit the printer");
 assert(fits_bed([side_len, seg_max * u], side_t), str("side panel (", side_len, " mm) doesn't fit: lower rack_d or seg_max"));
 assert(fits_bed([plate_w, 2 * u], plate_t), "2U blank doesn't fit the printer: lower plate_w");
-assert(hole_x + nut_w / 2 < post_w + 1 && hole_x > px + 5, "rack holes must land on the posts");
+assert(hole_x + bolt_hole / 2 <= post_w - 1 && hole_x - bolt_hole / 2 - px >= 3, "rack holes must land on the posts, 3 mm from the faceplate edge");
 assert(fits_bed([plate_w, panel_h], plate_t + 30), "HP faceplate doesn't fit the printer");
 
 // --- 2D helpers --------------------------------------------------------------

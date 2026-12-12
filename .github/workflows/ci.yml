@@ -77,7 +77,7 @@ jobs:
         run: |
           for target in pico esp32-coreboard-v2; do
             docker run --rm -v "$PWD/hardware/rack-led/firmware:/src:ro" -w /src tinygo/tinygo:0.45.0 \
-              tinygo build -target="$target" -o "/tmp/firmware-$target.bin" .
+              tinygo build -target="$target" -o "/tmp/firmware-$target.elf" .
             echo "$target: ok"
           done
 

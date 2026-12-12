@@ -29,7 +29,7 @@ pc_w = 177;
 pc_d = 175;
 pc_h = 34;
 pc_align = "right"; // [left, right] which side the device (and its window) sits on
-pc_window_w = 110;  // front opening over the device face; measure where YOUR ports/button are
+pc_window_w = 105;  // front opening over the device face; measure where YOUR ports/button are (max 105 with the nameplate + LED)
 
 /* [Tray] */
 panel_t = 4;

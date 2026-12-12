@@ -87,41 +87,44 @@
       changed_when: power_loss.stdout == 'changed'
       when: hp_bioscfg.rc == 0
 
-    - name: Add NetBird apt repository
-      ansible.builtin.deb822_repository:
-        name: netbird
-        uris: https://pkgs.netbird.io/debian
-        suites: stable
-        components: main
-        signed_by: https://pkgs.netbird.io/debian/public.key
+    - name: NetBird (skipped when netbird_setup_key is empty)
+      when: netbird_setup_key | default('') | length > 0
+      block:
+        - name: Add NetBird apt repository
+          ansible.builtin.deb822_repository:
+            name: netbird
+            uris: https://pkgs.netbird.io/debian
+            suites: stable
+            components: main
+            signed_by: https://pkgs.netbird.io/debian/public.key
 
-    - name: Install NetBird
-      ansible.builtin.apt:
-        name: netbird
-        update_cache: true
+        - name: Install NetBird
+          ansible.builtin.apt:
+            name: netbird
+            update_cache: true
 
-    - name: Install NetBird service
-      ansible.builtin.command: netbird service install
-      args:
-        creates: /etc/systemd/system/netbird.service
+        - name: Install NetBird service
+          ansible.builtin.command: netbird service install
+          args:
+            creates: /etc/systemd/system/netbird.service
 
-    - name: Start NetBird service
-      ansible.builtin.systemd_service:
-        name: netbird
-        enabled: true
-        state: started
+        - name: Start NetBird service
+          ansible.builtin.systemd_service:
+            name: netbird
+            enabled: true
+            state: started
 
-    - name: Check NetBird status
-      ansible.builtin.command: netbird status
-      register: netbird_status
-      changed_when: false
-      failed_when: false
+        - name: Check NetBird status
+          ansible.builtin.command: netbird status
+          register: netbird_status
+          changed_when: false
+          failed_when: false
 
-    - name: Join the NetBird network
-      ansible.builtin.command: netbird up --setup-key {{ netbird_setup_key | quote }}
-      when: "'Management: Connected' not in netbird_status.stdout"
-      changed_when: true
-      no_log: true
+        - name: Join the NetBird network
+          ansible.builtin.command: netbird up --setup-key {{ netbird_setup_key | quote }}
+          when: "'Management: Connected' not in netbird_status.stdout"
+          changed_when: true
+          no_log: true
 
     # Floating IP for the router's return route to NetBird (remote Mgmt admin). Priority follows
     # the order of netbird_mgmt_peers, like the NetBird route metrics; a node whose NetBird is

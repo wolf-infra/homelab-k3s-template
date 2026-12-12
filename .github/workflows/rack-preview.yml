@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: "Install OpenSCAD (current snapshot, much faster full renders than the 2021 distro build)"
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libfuse2 fonts-liberation
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libfuse2t64 fonts-liberation libegl1 libgl1 libopengl0 libglu1-mesa libxkbcommon0 libfontconfig1
           curl -fsSL -o "$RUNNER_TEMP/openscad.AppImage" https://files.openscad.org/snapshots/OpenSCAD-2026.12.11-x86_64.AppImage
           chmod +x "$RUNNER_TEMP/openscad.AppImage"
           echo "OPENSCAD=$RUNNER_TEMP/openscad.AppImage" >> "$GITHUB_ENV"

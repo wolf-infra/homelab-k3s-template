@@ -156,6 +156,18 @@ jobs:
             fi
             echo "ok: mixed $check"
           done
+      - name: Every design preset holds together (joints, parts)
+        run: |
+          for preset in monolith studio; do
+            for check in joints parts; do
+              openscad -D "preset=\"$preset\"" -D "check=\"$check\"" -o /tmp/check.stl fit-check.scad 2>&1 | tee /tmp/check.log
+              if grep -q 'ERROR' /tmp/check.log; then echo "FAIL: $preset $check (model error)"; exit 1; fi
+              if ! grep -q 'top level object is empty' /tmp/check.log; then
+                python3 overlap-report.py /tmp/check.stl || { echo "FAIL: $preset $check (parts overlap)"; exit 1; }
+              fi
+              echo "ok: $preset $check"
+            done
+          done
       - name: The checks can fail (control overlap, too-small printer)
         run: |
           openscad -D 'check="control"' -o /tmp/control.stl fit-check.scad 2>&1 | tee /tmp/control.log

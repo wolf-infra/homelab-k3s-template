@@ -11,6 +11,15 @@
 // Every joint clamps exactly `clamp` = 6 mm (a 3 mm flange on a 3 mm wall), so the screw
 // always gets a full nut. Axes: x = width, y = depth (front at y = 0), z = height.
 
+/* [Design] */
+// Finalists: one modular model, three looks. Each preset only sets the cosmetic defaults
+// below; any of them can still be overridden (-D or the website).
+//   classic   R3-style: cream lips framing the faceplates, graded hexagons, pill medallion
+//   monolith  minimal: no lips, crisp edges, louvre slots, quiet engraved logo
+//   studio    soft: large radii, radial circle vents, round medallion, vents on every panel
+preset = "classic";    // [classic, monolith, studio]
+function pick(classic, monolith, studio) = preset == "monolith" ? monolith : preset == "studio" ? studio : classic;
+
 /* [Printer] */
 printer = "mega-pro";  // [mega-pro:Anycubic Mega Pro (210), ender3:Creality Ender 3 (220), prusa-mk4:Prusa MK4 (250 x 210), bambu:Bambu Lab A1 / P1S / X1 (256), custom]
 custom_bed = [210, 210, 205]; // printer = custom: build volume x, y, z
@@ -30,7 +39,8 @@ post_w = 24;           // post width (x)
 post_d = 30;           // post depth (y)
 cb = 24;               // how far the cross beams cover the post tops (the side beams take the rest)
 tongue = 24;           // splice tongue length
-corner_r = 3;          // rounding on posts and beams
+corner_r = pick(3, 1.2, 4); // rounding on posts and beams
+lip = pick(true, false, true); // cream lips beside the faceplates (frame them, like R3)
 beam_h = 14;           // top and base frame height
 
 /* [Fastener: M6 x 12 + square nut] */
@@ -49,23 +59,23 @@ clamp = flange + wall;
 side = "magnet";       // [none, magnet, bolt] none = open frame, magnet = lift-off, bolt = permanent
 side_t = 3;            // = flange: a bolted panel clamps like every other joint
 side_overlap = 8;      // how far a panel laps onto each post
-side_vents = "lower";  // [lower, all, none] which side panel pieces get a vent band
+side_vents = pick("lower", "lower", "all"); // [lower, all, none] which side panel pieces get a vent band
 magnet_d = 6.2;        // 6 x 2 mm disc magnets
 magnet_h = 2.2;
 
 /* [Style] */
-pattern = "hex";       // [hex, circle, slot, diamond] vent cell shape
-vents = "grade";       // [grade, radial, fade, band, full, solid] honeycomb: which cells open
+pattern = pick("hex", "slot", "circle"); // [hex, circle, slot, diamond] vent cell shape
+vents = pick("grade", "band", "radial"); // [grade, radial, fade, band, full, solid] which cells open
 fade_cut = 0.62;       // grade/radial/fade/band: how far the open area reaches (0..1)
 grade_span = 0.4;      // grade: width of the zone where open hexagons shrink (to 45 %)
 ring = 0.12;           // width of the single ring of closed dimples around the open area
-top_style = "grill-logo"; // [grill-logo, logo, honeycomb] top plate
+top_style = pick("grill-logo", "minimal", "grill-logo"); // [grill-logo, logo, minimal, honeycomb] top plate
 logo_text = "HOMELAB"; // printed on the top plate (or set logo_svg)
 logo_svg = "";         // path to an SVG logo; overrides logo_text
 logo_size = 60;        // logo width in mm
-medallion = "pill";    // [pill, rounded, circle, none] frame around the logo
+medallion = pick("pill", "none", "circle"); // [pill, rounded, circle, none] frame around the logo
 front_logo = false;    // also put the logo on the topmost blank faceplate (print it face up)
-hex_d = 9;             // hexagon size across corners
+hex_d = pick(9, 9, 10); // vent cell size across corners
 hex_web = 2.5;         // material between hexagons
 seed = 7;              // changes the partial pattern
 detail = true;         // false skips vents and logos (fast collision checks)
@@ -246,7 +256,7 @@ module post_piece(n = seg_max, bottom = true, top = true) {
     union() {
       rounded_bar([post_w, post_d, n * u]);
       // cream lip beside the faceplates: they sit recessed in the frame, like R3
-      translate([0, -lip_t, 0]) rounded_bar([px - 0.4, lip_t + corner_r * 2, n * u]);
+      if (lip) translate([0, -lip_t, 0]) rounded_bar([px - 0.4, lip_t + corner_r * 2, n * u]);
       // splice tongue, flush with the inner face so the post prints lying on that face
       if (!top) difference() {
         translate([6.7, 11.2, n * u]) cube([post_w - 6.7, 15.6, tongue - 0.4]);
@@ -256,7 +266,7 @@ module post_piece(n = seg_max, bottom = true, top = true) {
     }
     // U numbers engraved on the lip (front-left post only: drawn when $u0 is set)
     if (u_numbers && detail && !is_undef($u0)) for (k = [0 : n - 1])
-      translate([(px - 0.4) / 2, -lip_t + 0.8, k * u + u / 2]) rotate([90, 0, 0]) linear_extrude(1.2)
+      translate([(px - 0.4) / 2, (lip ? -lip_t : 0) + 0.8, k * u + u / 2]) rotate([90, 0, 0]) linear_extrude(1.2)
         text(str($u0 + k + 1), size = min(5, px - 4), font = "Liberation Sans:style=Bold", halign = "center", valign = "center");
     // rack holes + square nuts behind a 3 mm wall (nuts slide in from the inner face)
     for (k = [0 : n - 1], z = hole_z) {
@@ -388,14 +398,21 @@ pill_at = [(top_size[0] - pill[0]) / 2, (top_size[1] - pill[1]) / 2];
 module top_plate_body(style = top_style) {
   t = 3;
   keep = style == "honeycomb" ? [] : [[pill_at[0] - 2, pill_at[1] - 2, pill_at[0] + pill[0] + 2, pill_at[1] + pill[1] + 2]];
-  if (style == "logo") difference() {   // dimpled field all over (no ventilation), logo pill in the middle
+  if (style == "minimal") difference() {  // solid, a small engraved logo, a louvre band near the back
+    linear_extrude(t) rrect(top_size, corner_r);
+    if (detail) {
+      translate([top_size[0] / 2, top_size[1] / 2, t - 0.6]) linear_extrude(1) resize([logo_size * 0.7, 0], auto = true) logo2d();
+      translate([14, top_size[1] - 40, 0]) hex_field([top_size[0] - 28, 26], t, 6, $vents = "full");
+    }
+  }
+  else if (style == "logo") difference() {   // dimpled field all over (no ventilation), logo pill in the middle
     linear_extrude(t) rrect(top_size, 3);
     if (detail) translate([14, 14, 0]) hex_field(top_size - [28, 28], t, 14, [for (k = keep) k - [14, 14, 14, 14]], $vents = "solid_dimples");
   }
   else vent_panel(top_size, t, 14, 3, 14, keep);
 }
 
-module top_logo(style = top_style) if (style != "honeycomb" && detail) translate([0, 0, 3]) {
+module top_logo(style = top_style) if (style != "honeycomb" && style != "minimal" && detail) translate([0, 0, 3]) {
   pr = medallion == "circle" ? pill[0] / 2 - 0.01 : medallion == "rounded" ? 4 : 10;
   if (medallion != "none") translate(pill_at) linear_extrude(0.6) difference() { rrect(pill, pr); offset(-1.4) rrect(pill, pr); }
   translate([top_size[0] / 2, top_size[1] / 2]) linear_extrude(0.6) logo2d();

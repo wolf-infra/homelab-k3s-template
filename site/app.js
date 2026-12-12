@@ -12,6 +12,10 @@ const DEVICES = {
 const DEVICE_H = { "hp-mini": 34, "lenovo-tiny": 34.5, "dell-micro": 36, nuc: 54, pi: 30 }; // heights, as in rack-lib.scad
 
 const SCHEMA = [
+  { group: "Design" },
+  { key: "preset", label: "Look", type: "select", def: "classic", options: {
+    classic: "Classic: framed faceplates, graded hexagons", monolith: "Monolith: minimal, louvres, quiet logo",
+    studio: "Studio: soft radii, circle vents" } },
   { group: "Printer and size" },
   { key: "printer", label: "Printer", type: "select", def: "mega-pro", options: {
     "mega-pro": "Anycubic Mega Pro (210 mm)", ender3: "Creality Ender 3 (220 mm)",
@@ -32,7 +36,7 @@ const SCHEMA = [
   { key: "hex_d", label: "Cell size (mm)", type: "range", def: 9, min: 6, max: 14, step: 0.5 },
   { key: "fade_cut", label: "Open area", type: "range", def: 0.62, min: 0.3, max: 0.9, step: 0.02 },
   { key: "top_style", label: "Top plate", type: "select", def: "grill-logo", options: {
-    "grill-logo": "Grill with logo", logo: "Solid with logo", honeycomb: "Grill, no logo" } },
+    "grill-logo": "Grill with logo", logo: "Solid with logo", minimal: "Solid, small engraved logo", honeycomb: "Grill, no logo" } },
   { key: "logo_text", label: "Logo text", type: "text", def: "HOMELAB" },
   { key: "front_logo", label: "Logo on the top front blank too", type: "toggle", def: false },
   { key: "medallion", label: "Logo frame", type: "select", def: "pill", options: { pill: "Pill", rounded: "Rounded rectangle", circle: "Circle", none: "None" } },
@@ -56,6 +60,12 @@ const SCHEMA = [
   { key: "feet_h", label: "Feet (mm)", type: "range", def: 0, min: 0, max: 30, step: 1, help: "Use 15–18 mm with a base fan." },
   { key: "rear", label: "Rear", type: "select", def: "open", options: { open: "Open (recommended)", cover: "Covered (fully enclosed)" } },
 ];
+// What each look sets (mirrors pick() in rack-lib.scad). Choosing a look resets these controls.
+const PRESETS = {
+  classic: { pattern: "hex", vents: "grade", top_style: "grill-logo", medallion: "pill", hex_d: 9, side_vents: "lower", colors: { frame: "#ECE6D8", panel: "#3E4247" } },
+  monolith: { pattern: "slot", vents: "band", top_style: "minimal", medallion: "none", hex_d: 9, side_vents: "lower", colors: { frame: "#3A3D41", panel: "#1E2023" } },
+  studio: { pattern: "circle", vents: "radial", top_style: "grill-logo", medallion: "circle", hex_d: 10, side_vents: "all", colors: { frame: "#F3F1EC", panel: "#56626E" } },
+};
 const DEFAULT_LAYOUT = [["blank", 2], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["blank", 1]];
 
 // ---- state -----------------------------------------------------------------------
@@ -108,7 +118,10 @@ function control(o) {
   let input;
   if (o.type === "select") {
     input = el("select", { id }, ...Object.entries(o.options).map(([k, t]) => el("option", { value: k, selected: k === v }, t)));
-    input.addEventListener("change", on(() => { state[o.key] = input.value; }));
+    input.addEventListener("change", on(() => {
+      state[o.key] = input.value;
+      if (o.key === "preset") { Object.assign(state, structuredClone(PRESETS[input.value])); recolor(); renderControls(); }
+    }));
   } else if (o.type === "vec3") {
     const box = el("div", { className: "colors" });
     v.forEach((n, i) => {

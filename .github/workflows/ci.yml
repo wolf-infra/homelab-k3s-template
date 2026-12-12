@@ -158,10 +158,11 @@ jobs:
           done
       - name: Every design preset holds together (joints, parts)
         run: |
-          for check in parts; do   # magnet panels: their pins sit in the posts' side-bolt holes
-            openscad -D 'side="magnet"' -D "check=\"$check\"" -o /tmp/check.stl fit-check.scad 2>&1 | tee /tmp/check.log
+          for u in 8 5; do   # magnet panels: their pins sit in the posts' side-bolt holes (5U has a 2U piece)
+            check=parts
+            openscad -D 'side="magnet"' -D "rack_u=$u" -D 'layout=[["blank",1]]' -D "check=\"$check\"" -o /tmp/check.stl fit-check.scad 2>&1 | tee /tmp/check.log
             if ! grep -q 'top level object is empty' /tmp/check.log; then python3 overlap-report.py /tmp/check.stl || { echo "FAIL: magnet $check"; exit 1; }; fi
-            echo "ok: magnet $check"
+            echo "ok: magnet ${u}U $check"
           done
           for preset in monolith studio; do
             for check in joints parts; do

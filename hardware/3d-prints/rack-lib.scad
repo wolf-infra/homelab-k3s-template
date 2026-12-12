@@ -65,10 +65,10 @@ magnet_h = 2.2;
 
 /* [Style] */
 pattern = pick("hex", "louvre", "circle"); // [hex, circle, slot, louvre, diamond] vent cell shape
-vents = pick("grade", "band", "full"); // [grade, radial, fade, band, full, solid] which cells open
+vents = pick("grade", "full", "full"); // [grade, radial, fade, band, full, solid] which cells open
 fade_cut = 0.62;       // grade/radial/fade/band: how far the open area reaches (0..1)
 grade_span = 0.4;      // grade: width of the zone where open hexagons shrink (to 45 %)
-ring = 0.12;           // width of the single ring of closed dimples around the open area
+ring = pick(0, 0, 0);  // width of a ring of closed dimples around the open area (e.g. 0.12); 0 = none
 top_style = pick("grill-logo", "minimal", "grill-logo"); // [grill-logo, logo, minimal, honeycomb] top plate
 top_vents = pick("grade", "band", "rings"); // vent style on the top plate ([grade, radial, rings, band, full])
 plate_r = pick(2, 1, 4);   // faceplate corner radius
@@ -78,7 +78,7 @@ logo_svg = "";         // path to an SVG logo; overrides logo_text
 logo_size = 60;        // logo width in mm
 medallion = pick("pill", "none", "rounded"); // [pill, rounded, circle, none] frame around the logo
 front_logo = false;    // also put the logo on the topmost blank faceplate (print it face up)
-hex_d = pick(9, 9, 10); // vent cell size across corners
+hex_d = pick(9, 9, 7);  // vent cell size across corners
 hex_web = 2.5;         // material between hexagons
 seed = 7;              // changes the partial pattern
 detail = true;         // false skips vents and logos (fast collision checks)
@@ -226,7 +226,7 @@ module louvre_field(size, t, r, keep, margin) {
 
 // Concentric rings of round holes around the centre (a true radial pattern).
 module ring_field(size, t, keep, margin) {
-  c = size / 2; step = hd(); hole = hd() * 0.6;
+  c = size / 2; step = hd() * 1.3; hole = hd() * 0.9;   // same hole as the circle grid
   rmax = min(size[0], size[1]) / 2 - margin - hole / 2;
   for (n = [1 : floor(rmax / step)]) {
     rr = n * step;
@@ -241,14 +241,15 @@ module ring_field(size, t, keep, margin) {
 
 module grid_field(size, t, r, keep, margin) {
   hex_d = hd();
-  dx = (hd() * sqrt(3) / 2) + hex_web;
+  flat = hd() * sqrt(3) / 2;
+  dx = flat + hex_web;
   dy = dx * sqrt(3) / 2;
-  cols = floor((size[0] - 2 * margin - (hd() * sqrt(3) / 2) - dx / 2) / dx) + 1;
-  rows = floor((size[1] - 2 * margin - hex_d) / dy) + 1;
-  x0 = (size[0] - ((cols - 1) * dx + dx / 2 + (hd() * sqrt(3) / 2))) / 2 + (hd() * sqrt(3) / 2) / 2;
+  cols = floor((size[0] - 2 * margin - flat) / dx) + 1;   // even rows; odd rows have one fewer, offset half a pitch
+  rows = floor((size[1] - 2 * margin - hex_d) / dy) + 1;  // -> every row is centred: the field is mirror-symmetric
+  x0 = (size[0] - (cols - 1) * dx) / 2;
   y0 = (size[1] - ((rows - 1) * dy + hex_d)) / 2 + hex_d / 2;
   rc = r - margin - hex_d / 2;   // rounded corners: centre distance limit
-  for (j = [0 : rows - 1], i = [0 : cols - 1]) {
+  for (j = [0 : rows - 1], i = [0 : cols - 1 - (j % 2)]) {
     x = x0 + i * dx + (j % 2) * dx / 2;
     y = y0 + j * dy;
     cx = min(max(x, r), size[0] - r);
@@ -256,8 +257,8 @@ module grid_field(size, t, r, keep, margin) {
     if (norm([x - cx, y - cy]) <= max(rc, 0) + 0.01 && !in_keep(x, y, keep)) {
       k = cell_size(x / size[0], y / size[1]);
       if (k >= 0) translate([x, y, 0])
-        if (k > 0) { if (hex_d * k >= 2.5) translate([0, 0, -1]) hex_prism(hex_d * k, t + 2, 0, (i + j) % 2 == 1); }
-        else translate([0, 0, t - 1]) hex_prism(hex_d - 2, 1.01, 1, (i + j) % 2 == 1);  // 1 mm deep, 45 degree chamfer
+        if (k > 0) { if (hex_d * k >= 2.5) translate([0, 0, -1]) hex_prism(hex_d * k, t + 2); }
+        else translate([0, 0, t - 1]) hex_prism(hex_d - 2, 1.01, 1);  // 1 mm deep, 45 degree chamfer
     }
   }
 }
@@ -300,7 +301,8 @@ module nut_slot_y(depth_x) translate([-nut_w / 2, 0, -nut_w / 2]) cube([depth_x,
 module post_piece(n = seg_max, bottom = true, top = true) {
   deep = wall + nut_t + 3;  // screw holes run past the nut for the screw tip
   ends = [if (bottom) 0, if (top) 1];
-  sz = [40, n * u - 40];    // side panel bolt heights (magnets 12 mm further in)
+  e_ = min(40, n * u / 4);
+  sz = [e_, n * u - e_];   // side panel bolt heights (magnets 12 mm further in); scale down for short pieces
   difference() {
     union() {
       post_bar([post_w, post_d, n * u]);
@@ -453,7 +455,7 @@ pill_at = [(top_size[0] - pill[0]) / 2, (top_size[1] - pill[1]) / 2];
 module top_plate_body(style = top_style) {
   t = 3;
   keep = style == "honeycomb" ? [] : [[pill_at[0] - 2, pill_at[1] - 2, pill_at[0] + pill[0] + 2, pill_at[1] + pill[1] + 2]];
-  if (style == "minimal") difference() {  // solid, a small engraved logo, a louvre band near the back
+  if (style == "minimal") difference() {  // solid, two louvre banks either side of a raised logo
     linear_extrude(t) rrect(top_size, corner_r);
     if (detail) {   // two louvre banks either side of the logo (the logo itself is raised, see top_logo)
       lw = logo_size * 0.7 + 24;
@@ -486,16 +488,17 @@ module base_plate() vent_panel([plate_in[0] + 6, plate_in[1] + 6], 3, 14, 2, 14)
 // --- side panels -----------------------------------------------------------
 module side_panel(n = seg_max, idx = 0) {  // flat, outer face at z = 0, magnet face at z = side_t
   size = [side_len, n * u - 2 * gap];
-  band = [size[0] - 36, min(56, size[1] * 0.36)];
+  rim = pick(18, 18, 30);                          // solid rim: stiffer stiles, more racking stiffness
+  band = [size[0] - 2 * rim, min(56, size[1] * 0.36)];
   vented = side_vents == "all" || (side_vents == "lower" && idx == 0);
   difference() {
     linear_extrude(side_t) rrect(size, 2);
     by = (size[1] - band[1]) / 2;   // vent band centred on the panel
-    if (detail && vented) translate([18, by, side_t]) mirror([0, 0, 1]) hex_field(band, side_t, band[1] / 2);
-    if (vented) translate([18, by, 0]) retainer_holes(band, 0, side_t);
+    if (detail && vented) translate([rim, by, side_t]) mirror([0, 0, 1]) hex_field(band, side_t, band[1] / 2);
+    if (vented) translate([rim, by, 0]) retainer_holes(band, 0, side_t);
     // finger slots flank the seam between pieces: near the top of the lowest piece, near the bottom of the others
     translate([size[0] / 2 - 18, idx == 0 ? size[1] - 17 : 10, -1]) linear_extrude(side_t + 2) rrect([36, 7], 3.49);
-    for (y = [side_overlap / 2 - 0.2, size[0] - side_overlap / 2 + 0.2], z = [40, n * u - 40]) {   // match post_piece
+    for (y = [side_overlap / 2 - 0.2, size[0] - side_overlap / 2 + 0.2], z = [min(40, n * u / 4), n * u - min(40, n * u / 4)]) {   // match post_piece
       if (side == "magnet") translate([y, z - gap + (z < n * u / 2 ? 12 : -12), side_t - magnet_h + 0.01]) cylinder(d = magnet_d, h = magnet_h);
       if (side == "bolt") translate([y, z - gap, -1]) {
         cylinder(d = bolt_hole, h = side_t + 2);
@@ -504,8 +507,8 @@ module side_panel(n = seg_max, idx = 0) {  // flat, outer face at z = 0, magnet 
     }
   }
   // magnet panels: pins into the posts' side-bolt holes make each panel a shear wall
-  if (side == "magnet") for (y = [side_overlap / 2 - 0.2, size[0] - side_overlap / 2 + 0.2], z = [40, n * u - 40])
-    translate([y, z - gap, side_t - 0.01]) { cylinder(d = 6.2, h = 2.4, $fn = 24); translate([0, 0, 2.39]) cylinder(d1 = 6.2, d2 = 5, h = 0.6, $fn = 24); }
+  if (side == "magnet") for (y = [side_overlap / 2 - 0.2, size[0] - side_overlap / 2 + 0.2], z = [min(40, n * u / 4), n * u - min(40, n * u / 4)])
+    translate([y, z - gap, side_t - 0.01]) { cylinder(d = 6.4, h = 2.4, $fn = 24); translate([0, 0, 2.39]) cylinder(d1 = 6.4, d2 = 5, h = 0.6, $fn = 24); }
 }
 
 // --- gear ----------------------------------------------------------------------
@@ -681,7 +684,10 @@ module blank(n = 1, logo = false) {
       vent_panel([plate_w, h], plate_t, 15, plate_r, 5, keep, n == 1 ? 5 : 8, $hex_d = n == 1 ? 6.5 : hex_d);
     for (z = [z0, z0 + h]) translate([px - 1, -0.01, z]) rotate([0, 90, 0]) linear_extrude(plate_w + 2) polygon([[-0.8, 0], [0.8, 0], [0, 0.8]]); // edge chamfers
     for (k = [0 : n - 1], x = ear_x, z = [hole_z[0], hole_z[2]])
-      translate([x, -1, k * u + z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = plate_t + 2);
+      translate([x, -1, k * u + z]) rotate([-90, 0, 0]) {
+        cylinder(d = bolt_hole, h = plate_t + 2);
+        translate([0, 0, 0.99]) cylinder(d1 = bolt_hole + 1.2, d2 = bolt_hole, h = 0.6);   // countersink, as on device fronts
+      }
   }
   if (logo && is_undef($no_logo)) blank_logo(n);   // previews draw it separately, in the frame colour
 }
@@ -837,7 +843,7 @@ module post_screws(n, bottom, top) {
     translate([b_x, post_d + gap + flange, ez + dir * b_z]) rotate([-90, 0, 0]) cylinder(d = 10.5, h = 3.3);
   }
   if (!bottom) translate([b_x, post_d, 8]) { rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len); rotate([-90, 0, 0]) cylinder(d = 10.5, h = 3.3); }
-  if (side == "bolt") for (z = [40, n * u - 40]) translate([0, post_d - side_overlap / 2, z]) {
+  if (side == "bolt") for (z = [min(40, n * u / 4), n * u - min(40, n * u / 4)]) translate([0, post_d - side_overlap / 2, z]) {
     rotate([0, 90, 0]) cylinder(d = 6, h = bolt_len);
     rotate([0, -90, 0]) cylinder(d = 10.5, h = 3.3);
   }

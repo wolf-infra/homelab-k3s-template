@@ -63,8 +63,8 @@ const SCHEMA = [
 // What each look sets (mirrors pick() in rack-lib.scad). Choosing a look resets these controls.
 const PRESETS = {
   classic: { pattern: "hex", vents: "grade", top_style: "grill-logo", medallion: "pill", hex_d: 9, side_vents: "all", colors: { frame: "#ECE6D8", panel: "#3E4247" } },
-  monolith: { pattern: "louvre", vents: "band", top_style: "minimal", medallion: "none", hex_d: 9, side_vents: "all", colors: { frame: "#5A5E65", panel: "#1E2023" } },
-  studio: { pattern: "circle", vents: "full", top_style: "grill-logo", medallion: "rounded", hex_d: 10, side_vents: "all", colors: { frame: "#F3F1EC", panel: "#56626E" } },
+  monolith: { pattern: "louvre", vents: "full", top_style: "minimal", medallion: "none", hex_d: 9, side_vents: "all", colors: { frame: "#5A5E65", panel: "#1E2023" } },
+  studio: { pattern: "circle", vents: "full", top_style: "grill-logo", medallion: "rounded", hex_d: 7, side_vents: "all", colors: { frame: "#F3F1EC", panel: "#56626E" } },
 };
 const DEFAULT_LAYOUT = [["blank", 2], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["blank", 1]];
 

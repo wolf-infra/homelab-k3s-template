@@ -37,7 +37,7 @@ narrow_w = 182;        // narrow: opening between the posts (HP Mini: 177.8 mm)
 inner_w = standard == "10inch" ? 222.25 : narrow_w;
 post_w = 24;           // post width (x)
 post_d = 30;           // post depth (y)
-cb = 24;               // how far the cross beams cover the post tops (the side beams take the rest)
+cb = 21;               // how far the cross beams cover the post ends (the post extension takes the rest)
 tongue = 26;           // splice tongue length (two screws)
 rail_z = [11, 33.45];   // rail end screws inside each U (dropped where the corner or splice slots are)
 rail_sx = 18;           // rail end screws, x in post coordinates
@@ -161,9 +161,9 @@ assert(standard != "10inch" || min(bed[0], bed[1]) >= 256, "the 10-inch standard
 assert(clamp + nut_t - 0.6 <= bolt_len, "screw too short for a full nut");
 assert(pc_w + 2 < inner_w, "PC too wide for the opening");
 assert(plate_t + gap + pc_d + 8 <= rack_d - post_d / 2, "PC too deep for the rack");
-assert(fits_bed([seg_max * u + tongue + 2, post_d + lip_t], post_w), "post piece doesn't fit lying down: lower seg_max");
+assert(fits_bed([seg_max * u + tongue + beam_h, post_d + lip_t], post_w), "post piece doesn't fit lying down: lower seg_max");
 assert(fits_bed([W, cb + lip_t], beam_h), str("cross beam (", W, " mm) doesn't fit the printer"));
-assert(fits_bed([rack_d - 2 * cb + 2 * nose[1], post_w], beam_h + b_z + 8), str("side beam (", rack_d, " mm deep rack) doesn't fit the printer"));
+assert(fits_bed([rack_d - 2 * post_d, post_w], beam_h), str("side beam (", rack_d, " mm deep rack) doesn't fit the printer"));
 assert(fits_bed(plate_in + [6, 6], 3), "top/base plate doesn't fit the printer");
 assert(fits_bed([side_len, seg_max * u], side_t), str("side panel (", side_len, " mm) doesn't fit: lower rack_d or seg_max"));
 assert(fits_bed([plate_w, 2 * u], plate_t), "2U blank doesn't fit the printer: lower plate_w");
@@ -310,6 +310,9 @@ module post_piece(n = seg_max, bottom = true, top = true) {
   difference() {
     union() {
       post_bar([post_w, post_d, n * u]);
+      // extensions into the frame band at the rack ends: the side beams butt against them and
+      // screw into them (B), so nothing of the corner joint reaches into a U
+      for (e = [if (top) n * u, if (bottom) -beam_h]) translate([0, cb, e]) post_bar([post_w, post_d - cb, beam_h]);
       // registration pegs at the post ends: locate the beams (sockets in the cross beams)
       for (e = [if (top) n * u, if (bottom) -2]) translate([peg[0], peg[1], e])
         cylinder(d1 = e < 0 ? 4 : 5, d2 = e < 0 ? 5 : 4, h = 2, $fn = 24);   // 0.5 mm lead-in chamfer
@@ -337,9 +340,12 @@ module post_piece(n = seg_max, bottom = true, top = true) {
       // A: cross beam screw, vertical, nut under a 3 mm end wall (enters from the inner face)
       translate([a_x, a_y, ez + dir * (wall + nut_t / 2)]) translate([-nut_w / 2, -nut_w / 2, -nut_t / 2]) cube([post_w, nut_w, nut_t]);
       translate([a_x, a_y, e == 1 ? ez - deep : -1]) cylinder(d = bolt_hole, h = deep + 1);
-      // B: side beam tab screw, through the 3 mm back wall into a nut slot
-      translate([b_x, post_d - wall - nut_t, ez + dir * b_z - nut_w / 2]) translate([-nut_w / 2, 0, 0]) cube([post_w, nut_t, nut_w]);
-      translate([b_x, post_d + 1, ez + dir * b_z]) rotate([90, 0, 0]) cylinder(d = bolt_hole, h = deep + 1);
+      // B: side beam screw, through the extension's 3 mm bay-face wall; nut from the inner face
+      bz = ez - dir * b_z;
+      translate([b_x - nut_w / 2, post_d - wall - nut_t, bz - nut_w / 2]) cube([post_w, nut_t, nut_w]);
+      translate([b_x, post_d + 1, bz]) rotate([90, 0, 0]) cylinder(d = bolt_hole, h = deep + 1);
+      // plate rebate continues across the extension's inner top edge
+      translate([post_w - 3, cb - 1, e == 1 ? ez + beam_h - 3 : ez - beam_h - 1]) cube([4, post_d - cb + 2, 4]);
     }
     // splice, upper piece: socket at the bottom, open on the inner face; two screws through the back wall
     if (!bottom) {
@@ -353,12 +359,12 @@ module post_piece(n = seg_max, bottom = true, top = true) {
       translate([b_x, 27, n * u + z]) rotate([90, 0, 0]) cylinder(d = bolt_hole, h = 12);
     }
     // rail ends: screws through the 3 mm bay-face wall (hidden inside the cabinet), nuts from the inner face
-    for (k = [0 : n - 1], z = rail_zs_local(n, k, top)) {
+    for (k = [0 : n - 1], z = rail_zs_local(n, k, top, bottom)) {
       translate([rail_sx, post_d + 1, k * u + z]) rotate([90, 0, 0]) cylinder(d = bolt_hole, h = deep + 1);
       translate([rail_sx - nut_w / 2, post_d - wall - nut_t, k * u + z - nut_w / 2]) cube([post_w, nut_t, nut_w]);
     }
     // side panel recess on the outer face: a magnet pocket and a bolt + nut slot near each end
-    translate([-1, post_d - side_overlap, -1]) cube([side_t + 1, side_overlap + 1, n * u + 2]);
+    translate([-1, post_d - side_overlap, bottom ? 0 : -1]) cube([side_t + 1, side_overlap + 1, n * u + (bottom ? 0 : 1) + (top ? 0 : 1)]);
     for (z = sz) {
       translate([side_t - 0.01, post_d - side_overlap / 2, z + (z < n * u / 2 ? 12 : -12)]) rotate([0, 90, 0]) cylinder(d = magnet_d, h = magnet_h);
       translate([side_t - 1, post_d - side_overlap / 2, z]) rotate([0, 90, 0]) cylinder(d = bolt_hole, h = deep + 1);
@@ -369,7 +375,7 @@ module post_piece(n = seg_max, bottom = true, top = true) {
 
 // Rail screw heights inside U k of an n U post piece: the first U of every piece loses the
 // low screw (corner B slot at the rack bottom, splice socket elsewhere), the rack's top U the high one.
-function rail_zs_local(n, k, top) = [for (z = rail_z) if (!(k == 0 && z == rail_z[0]) && !(top && k == n - 1 && z == rail_z[1])) z];
+function rail_zs_local(n, k, top, bottom = false) = k == 0 && !bottom ? [rail_z[1]] : rail_z;  // splice socket fills the low spot
 splice_z = [6, 19];
 
 // Print orientation: lying on the inner face (no supports, layers along the post).
@@ -379,10 +385,9 @@ module post_print(n, bottom, top) translate([0, 0, post_w]) rotate([0, 90, 0]) p
 // Top frame in local coordinates (z = 0 sits on the posts). At each corner the side beam is a
 // 3 mm lap on the post and the cross beam sits on it with a 3 mm flange at the bottom of a
 // counterbore: one M6 x 12 clamps both into the post's corner nut.
-a_x = 12; a_y = 16;     // cross beam screw, in post coordinates
+a_x = 12; a_y = 15;     // cross beam screw, in post coordinates
 peg = [5, 5];           // beam registration peg, in post coordinates
-nose = [4, 6];          // side beam nose into the cross beam (x, y): the L-shaped corner seam
-b_x = 15; b_z = 17;     // side beam tab screw: x in the post, depth below the frame
+b_x = 15; b_z = 7;      // side beam screw: x in the post, height inside the frame band (in the post extension)
 corner_pts = [for (x = [a_x, W - a_x], y = [front_y + a_y, rear_y + post_d - a_y]) [x, y]];
 
 // Frame corners: the cross beam (front/back) sits on the front cb mm of each post top and is
@@ -407,30 +412,30 @@ module cross_beam(y, base = false) {
         text(front_text, size = 6, font = "Liberation Sans:style=Bold", halign = "center", valign = "center");
     // finger groove in the front of the base, to pull the rack out of a shelf or cubby
     if (base && front) translate([W / 2 - 55, -1, beam_h / 2 + 4.5]) rotate([-90, 0, 0]) linear_extrude(6) rrect([110, 9], 4.49);
-    // L-shaped interlock: notches at the outer ends take the side beams' noses
-    for (x = [-1, W - nose[0]]) translate([x, front ? front_y + cb - nose[1] : rear_y + post_d - cb - 0.01, -1])
-      cube([nose[0] + 1 + gap, nose[1] + 0.01, beam_h + 2]);
+
   }
 }
 
+// Side beam: a plain bar between the post extensions. At each end a window in the inner face
+// (hidden inside the cabinet) leaves a 3 mm floor for screw B into the extension.
 module side_beam(x, grip = true, base = false) {
-  y0 = front_y + cb + gap;
-  y1 = rear_y + post_d - cb - gap;
+  y0 = front_y + post_d + gap;
+  y1 = rear_y - gap;
   rz = base ? 0 : beam_h - 3;
-  inner = x < W / 2 ? post_w - 3 : 0;   // rebate edge, x within the beam
-  tx = x < W / 2 ? x + 6 : x;           // tab span inside the post footprint
+  left = x < W / 2;
+  inner = left ? post_w - 3 : 0;          // plate rebate edge, x within the beam
   difference() {
-    union() {
-      translate([x, y0, 0]) rounded_bar([post_w, y1 - y0, beam_h]);
-      for (ny = [front_y + cb - nose[1] + gap, y1 - 0.01])                   // interlock noses
-        translate([x < W / 2 ? x : x + post_w - nose[0], ny, 0]) cube([nose[0], nose[1] - gap + 0.01, beam_h]);
-      for (ty = [front_y + post_d + gap, rear_y - gap - flange])           // tabs down the posts
-        translate([tx, ty, -b_z - 8]) cube([post_w - 6, flange, b_z + 8 + 0.01]);
-    }
-    for (ty = [front_y + post_d, rear_y - gap - flange - 1])
-      translate([x < W / 2 ? x + b_x : x + post_w - b_x, ty, -b_z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = flange + 2 + gap);
+    translate([x, y0, 0]) rounded_bar([post_w, y1 - y0, beam_h]);
     translate([x + inner, y0 - 1, rz - (base ? 1 : 0)]) cube([3.01, y1 - y0 + 2, 4]);
-    if (grip) translate([x < W / 2 ? x - 1 : x + post_w - 3, (y0 + y1) / 2 - 35, beam_h / 2 - 3.5]) cube([4, 70, 7]);
+    for (end = [0, 1]) {
+      yf = end == 0 ? y0 : y1;            // the end face against the extension
+      dirn = end == 0 ? 1 : -1;
+      // window for the screw head, open on the inner face
+      translate([left ? x + 9 : x - 1, end == 0 ? yf + flange : yf - flange - 22, 2]) cube([post_w - 9 + 1, 22, beam_h - 5]);
+      // B hole through the 3 mm floor
+      translate([left ? x + b_x : x + post_w - b_x, yf - dirn, b_z]) rotate([end == 0 ? -90 : 90, 0, 0]) cylinder(d = bolt_hole, h = flange + 2);
+    }
+    if (grip) translate([left ? x - 1 : x + post_w - 3, (y0 + y1) / 2 - 35, beam_h / 2 - 3.5]) cube([4, 70, 7]);
   }
 }
 
@@ -447,13 +452,10 @@ module frame_end(grip = true, base = false) {
 // A crisp 0.8 mm groove along each corner seam (so the joint reads as deliberate) and R3's
 // small L-shaped mark on the front face of the cross beams. m = right side, f = rear.
 module seam_marks(m, f) {
-  sy = f == 0 ? front_y + cb : rear_y + post_d - cb;     // seam between cross and side beam
-  ny = f == 0 ? sy - nose[1] : sy + nose[1];
-  translate([m * W, 0, 0]) mirror([m, 0, 0]) translate([0, 0, beam_h - 0.6]) linear_extrude(1) {
-    translate([nose[0] - 0.4, min(sy, ny)]) square([0.8, nose[1]]);
-    translate([nose[0], sy - 0.4]) square([post_w - nose[0], 0.8]);
-    translate([0, ny - 0.4]) square([nose[0], 0.8]);
-  }
+  sy = f == 0 ? front_y + cb : rear_y + post_d - cb;          // cross beam | post extension
+  ey = f == 0 ? front_y + post_d + gap / 2 : rear_y - gap / 2; // post extension | side beam
+  translate([m * W, 0, 0]) mirror([m, 0, 0]) translate([0, 0, beam_h - 0.6]) linear_extrude(1)
+    for (y = [sy, ey]) translate([0, y - 0.4]) square([post_w, 0.8]);
   if (f == 0) translate([m * W, -0.01, 0]) mirror([m, 0, 0]) translate([0, 0, beam_h - 3.4]) rotate([-90, 0, 0])
     linear_extrude(0.6) { translate([3, 0]) square([9, 0.8]); translate([3, 0]) square([0.8, 6]); }
 }
@@ -582,7 +584,7 @@ module device_front(name) {
 rail_y0 = front_y + post_d + gap;   // bay face of the front post (+ gap)
 rail_y1 = rear_y - gap;             // bay face of the rear post (- gap)
 function piece_of(i) = max([for (p = [0 : n_seg - 1]) if (seg_start[p] <= i) p]);
-function rail_zs(i) = let(p = piece_of(i)) rail_zs_local(segs[p], i - seg_start[p], p == n_seg - 1);
+function rail_zs(i) = let(p = piece_of(i)) rail_zs_local(segs[p], i - seg_start[p], p == n_seg - 1, p == 0);
 function splice_u(i) = let(p = piece_of(i)) p > 0 && i == seg_start[p];   // first U of an upper post piece
 
 module rail(i, rest = pc_lift, stop_y = undef, shelf = false) {
@@ -649,9 +651,8 @@ assert(layout_u <= rack_u, str("the layout needs ", layout_u, " U but the rack h
 
 // Rails: one pair under every device (its first U) + the frame's own kit pairs in the middle.
 device_us = [for (i = [0 : max(len(layout) - 1, 0)]) if (len(layout) > 0 && layout[i][0] != "blank" && layout[i][0] != "empty") layout_at(i)];
-kit_us = [for (k = [floor(rack_u / 2) - 1, floor(rack_u / 2)]) if (k > 0 && k < rack_u - 1 && len([for (d = device_us) if (d == k) 1]) == 0) k];
+kit_us = [for (k = [floor(rack_u / 2) - 1, floor(rack_u / 2)]) if (k >= 0 && k < rack_u && len([for (d = device_us) if (d == k) 1]) == 0) k];
 rail_us = concat(device_us, kit_us);
-for (k = device_us) assert(k > 0 && k < rack_u - 1, "devices can't sit in the rack's top or bottom U (the frame corners use that space): put a blank there");
 
 // Every gear screw: faceplates from the front, rail ends from the bay faces.
 module layout_screws() {
@@ -862,8 +863,8 @@ module post_screws(n, bottom, top) {
     dir = e == 1 ? -1 : 1;
     translate([a_x, a_y, e == 1 ? ez + flange - bolt_len : -flange]) cylinder(d = 6, h = bolt_len);  // head on the beam flange
     translate([a_x, a_y, e == 1 ? ez + flange : -flange - 3.3]) cylinder(d = 10.5, h = 3.3);
-    translate([b_x, post_d + gap + flange, ez + dir * b_z]) rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len);
-    translate([b_x, post_d + gap + flange, ez + dir * b_z]) rotate([-90, 0, 0]) cylinder(d = 10.5, h = 3.3);
+    translate([b_x, post_d + gap + flange, ez - dir * b_z]) rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len);
+    translate([b_x, post_d + gap + flange, ez - dir * b_z]) rotate([-90, 0, 0]) cylinder(d = 10.5, h = 3.3);
   }
   if (!bottom) for (z = splice_z) translate([b_x, post_d, z]) { rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len); rotate([-90, 0, 0]) cylinder(d = 10.5, h = 3.3); }
   if (side == "bolt") for (z = [min(40, n * u / 4), n * u - min(40, n * u / 4)]) translate([0, post_d - side_overlap / 2, z]) {

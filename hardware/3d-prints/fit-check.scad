@@ -24,5 +24,5 @@ else if (check == "parts") union() {
   intersection() { posts(); union() { frames(); side_panels(); } }
   intersection() { frames(); side_panels(); }
 }
-else if (check == "stack") intersection() { device_set("hp-mini"); translate([0, 0, u]) device_set("hp-mini"); }
-else if (check == "control") intersection() { device_set("hp-mini"); translate([0, 0, u - 5]) device_set("hp-mini"); }
+else if (check == "stack") intersection() { device_set("hp-mini", 3); device_set("hp-mini", 4); }
+else if (check == "control") intersection() { device_set("hp-mini", 3); translate([0, 0, u - 5]) device_set("hp-mini", 3); }

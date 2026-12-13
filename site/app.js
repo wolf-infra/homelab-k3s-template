@@ -307,7 +307,9 @@ function partsList() {
     if (k === "empty") continue;
     if (k.startsWith("blank-")) { const n = Number(k.split("-")[1]); list.push({ name: `Blank, ${n}U`, qty: q, params: { part: "blank", n } }); continue; }
     list.push({ name: `${DEVICES[k]}: faceplate`, qty: q, params: { part: "device-front", device: k } });
-    if (k !== "pi") list.push({ name: `${DEVICES[k]}: rear ledges (one part, with bracing bar)`, qty: q, params: { part: "device-ledges", device: k } });
+    list.push({ name: `${DEVICES[k]}: rail, left`, qty: q, params: { part: "rail", device: k, right: false } });
+    list.push({ name: `${DEVICES[k]}: rail, right`, qty: q, params: { part: "rail", device: k, right: true } });
+    if (!["hp-mini", "lenovo-tiny", "dell-micro"].includes(k)) list.push({ name: `${DEVICES[k]}: drop-in shelf`, qty: q, params: { part: "device-shelf", device: k } });
   }
   const used = state.layout.reduce((a, r) => a + rowU(r), 0);
   const fill = state.fill_blanks ? Math.max(0, state.rack_u - used) : 0;   // 2U blanks + one 1U, as in rack-lib.scad
@@ -325,6 +327,15 @@ function partsList() {
   if (state.filters) list.push({ name: "Filter frame (top/base)", qty: 2, params: { part: "filter-retainer" } });
   if (state.feet_h > 0) list.push({ name: "Foot", qty: 4, params: { part: "foot" } });
   list.push({ name: "Corner screw cap (top frame)", qty: 4, params: { part: "cap" } });
+  // The frame always has rail pairs in its two middle U; devices there bring their own (same rule as kit_us).
+  let at = 0; const deviceU = [];
+  state.layout.forEach((r) => { if (r[0] !== "blank" && r[0] !== "empty") deviceU.push(at); at += rowU(r); });
+  const mid = Math.floor(state.rack_u / 2);
+  const kit = [mid - 1, mid].filter((k) => k > 0 && k < state.rack_u - 1 && !deviceU.includes(k)).length;
+  if (kit) {
+    list.push({ name: "Frame rail, left (keeps the empty frame stiff)", qty: kit, params: { part: "rail", device: "", right: false } });
+    list.push({ name: "Frame rail, right", qty: kit, params: { part: "rail", device: "", right: true } });
+  }
   if (state.rear === "cover") s.forEach((n, i) => list.push({ name: `Rear cover, piece ${i + 1}`, qty: 1, params: { part: "rear-cover", piece: i } }));
   return list;
 }

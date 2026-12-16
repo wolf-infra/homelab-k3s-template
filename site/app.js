@@ -52,7 +52,7 @@ const SCHEMA = [
   { key: "fill_blanks", label: "Fill unused U with blanks", type: "toggle", def: true },
   { group: "Sides and airflow" },
   { key: "side", label: "Side panels", type: "select", def: "magnet", options: {
-    magnet: "Lift-off (magnets)", bolt: "Bolted (stiffest)", none: "None (open frame)" } },
+    magnet: "Lift-off (magnets)", none: "None (open frame)" } },
   { key: "side_vents", label: "Side vents", type: "select", def: "lower", options: { lower: "Lower panel only", all: "Every panel", none: "None" },
     when: (s) => s.side !== "none" },
   { key: "fan", label: "Fan", type: "select", def: "none", options: { none: "No fan", base: "140 mm intake in the base" } },

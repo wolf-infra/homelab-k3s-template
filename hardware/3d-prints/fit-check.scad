@@ -10,7 +10,7 @@
 include <rack-lib.scad>
 
 check = "frame"; // [frame, screws, joints, parts, stack, control]
-side = "bolt";   // check with bolt-on panels: the largest panel cut-outs in the posts
+side = "magnet";
 detail = false;
 
 // Gear: the layout, plus the switch tray. A second run with an all-HP layout covers every slot.

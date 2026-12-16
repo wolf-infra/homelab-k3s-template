@@ -59,7 +59,7 @@ magnetic side panels.
 | `u_numbers`, `front_text` | U numbers engraved on the left post lip; a name engraved on the top frame |
 | `vents` | `grade` (hexagons shrink smoothly into dimples), `radial`, `fade`, `band`, `full`, `solid` |
 | `top_style` | `grill-logo`, `logo` (dimpled, no vents), `honeycomb`; `logo_text` or `logo_svg` |
-| `side` | `magnet` (lift-off), `bolt` (permanent and stiffest), `none` (open frame, cheapest) |
+| `side` | `magnet` (lift-off, pinned to the posts), `none` (open frame, cheapest) |
 | `side_vents` | `lower` (like R3), `all`, `none` |
 | `filters` | Clip-in retainers that hold a sheet of PC fan filter mesh (~0.5–1 mm) behind each vent |
 | `fan` | `base`: one 140 mm fan in the base plate, a filtered intake (positive pressure) |
@@ -106,5 +106,5 @@ each other, and stacking. CI also confirms the checks can catch a real collision
    beams, with their noses in the cross beams' notches, and screw their tabs to the posts (B).
    The base plate drops into its rebate first.
 4. Top frame: same as the base, with the top plate dropped in last.
-5. Side panels: magnets, or bolts through the panel into the post nut slots.
+5. Side panels: press the magnets in, then hang each panel on its pins.
 6. Gear: faceplates from the front, ledges and the switch tray from the back.

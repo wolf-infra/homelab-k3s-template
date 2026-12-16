@@ -290,6 +290,7 @@ function segs() {
 }
 function partsList() {
   const s = segs(), list = [];
+  list.push({ name: "Fit test (print first: nut slots, M6 holes, splice)", qty: 1, params: { part: "fit-test" } });
   const rails = (name, qty, device) => {
     list.push({ name: `${name}, left`, qty, params: { part: "rail", device, right: false } });
     list.push({ name: `${name}, right`, qty, params: { part: "rail", device, right: true } });

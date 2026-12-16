@@ -51,6 +51,18 @@ else if (part == "rear-cover") rear_cover(segs[piece]);
 else if (part == "filter-retainer") filter_retainer([plate_in[0] + 6 - 28, plate_in[1] + 6 - 28]);
 else if (part == "foot") foot();
 else if (part == "cap") cap();
+// Fit test before a full post: the two splice ends cut from the real posts (rack hole + nut slot,
+// rail screw + nut slot, splice counterbores, tongue in socket), lying as the posts print
+else if (part == "fit-test") {
+  translate([15 - segs[0] * u, 0, 0]) intersection() {
+    post_print(segs[0], true, n_seg == 1);
+    translate([segs[0] * u - 15, -50, -1]) cube([15 + tongue + 1, 150, post_w + 2]);
+  }
+  translate([0, 50, 0]) intersection() {
+    post_print(segs[min(1, n_seg - 1)], n_seg == 1, n_seg <= 2);
+    translate([-1, -50, -1]) cube([47, 150, post_w + 2]);
+  }
+}
 // Preview groups for the web configurator (one STL per colour)
 else if (part == "preview-frame") { posts(); frames(); logo_placed(); feet(); layout_logo(); caps_placed(); }
 else if (part == "preview-panels") { plates(); if (show_sides) side_panels(); rear_covers(); }

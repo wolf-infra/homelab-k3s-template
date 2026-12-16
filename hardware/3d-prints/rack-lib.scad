@@ -66,7 +66,6 @@ side_overlap = 8;      // how far a panel laps onto each post
 side_vents = pick("all", "all", "all"); // [lower, all, none] which side panel pieces get a vent band
 magnet_d = 6.2;        // 6 x 2 mm disc magnets
 magnet_h = 2.2;
-pin_d = 6.2;           // side panel locating pins (holes are 6.6): tune after a test print
 
 /* [Style] */
 pattern = pick("hex", "louvre", "circle"); // [hex, circle, slot, louvre, diamond] vent cell shape
@@ -370,11 +369,11 @@ module post_piece(n = seg_max, bottom = true, top = true) {
     translate([hole_x - cas_w / 2 - 0.2, back_y, bottom ? -beam_h - 1 : -1])
       cube([cas_w + 0.4, cas_t + 0.4, (top ? n * u + b_z + cas_pocket / 2 + 0.6 : n * u + 1) - (bottom ? -beam_h - 1 : -1)]);
     for (k = [0 : n - 1], z = rail_z) translate([hole_x, post_d + 1, k * u + z]) rotate([90, 0, 0]) cylinder(d = bolt_hole, h = 1 + wall + cas_t + 1.4);
-    // side panel recess on the outer face: a magnet pocket and a pin hole near each end
+    // side panel recess on the outer face: a magnet pocket near each end (the recess edge and the
+    // frames locate the panel; the magnets only hold it on)
     translate([-1, post_d - side_overlap, bottom ? 0 : -1]) cube([side_t + 1, side_overlap + 1, n * u + (bottom ? 0 : 1) + (top ? 0 : 1)]);
     for (z = sz) {
-      translate([side_t - 0.01, post_d - side_overlap / 2, z + (z < n * u / 2 ? 12 : -12)]) rotate([0, 90, 0]) cylinder(d = magnet_d, h = magnet_h);
-      translate([side_t - 1, post_d - side_overlap / 2, z]) rotate([0, 90, 0]) cylinder(d = bolt_hole, h = 1 + 4);   // panel pin (3 mm) + 1 mm
+      translate([side_t - 0.01, post_d - side_overlap / 2, z]) rotate([0, 90, 0]) cylinder(d = magnet_d, h = magnet_h);
     }
   }
 }
@@ -524,12 +523,9 @@ module side_panel(n = seg_max, idx = 0) {  // flat, outer face at z = 0, magnet 
     // finger slots flank the seam between pieces: near the top of the lowest piece, near the bottom of the others
     translate([size[0] / 2 - 18, idx == 0 ? size[1] - 17 : 10, -1]) linear_extrude(side_t + 2) rrect([36, 7], 3.49);
     for (y = [side_overlap / 2 - 0.2, size[0] - side_overlap / 2 + 0.2], z = [min(40, n * u / 4), n * u - min(40, n * u / 4)]) {   // match post_piece
-      translate([y, z - gap + (z < n * u / 2 ? 12 : -12), side_t - magnet_h + 0.01]) cylinder(d = magnet_d, h = magnet_h);
+      translate([y, z - gap, side_t - magnet_h + 0.01]) cylinder(d = magnet_d, h = magnet_h);
     }
   }
-  // pins into the posts' pin holes make each panel a shear wall
-  for (y = [side_overlap / 2 - 0.2, size[0] - side_overlap / 2 + 0.2], z = [min(40, n * u / 4), n * u - min(40, n * u / 4)])
-    translate([y, z - gap, side_t - 0.01]) { cylinder(d = pin_d, h = 2.4, $fn = 24); translate([0, 0, 2.39]) cylinder(d1 = pin_d, d2 = 5, h = 0.6, $fn = 24); }
 }
 
 // --- gear ----------------------------------------------------------------------
@@ -926,7 +922,7 @@ module bom() {
   gear = plates + rails;
   screws = corner + gear + (switch_tray ? 4 : 0) + 4 * max(fill_u, 0);
   echo(str("BOM ", rack_u, "U: ", screws, " x M6x12 button head + ", screws, " x M6 square nut",
-           panels > 0 ? str(", ", panels * 4 * 2, " x 6x2 mm magnets") : "",
+           panels > 0 ? str(", ", panels * 4 * 2, " x 6x2 mm magnets (4 per panel + 4 facing them in the posts)") : "",
            fan == "base" ? ", 1 x 140 mm fan" : ""));
 
 }

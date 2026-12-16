@@ -46,7 +46,8 @@ shelf-nuc|-D 'part="device-shelf"' -D 'device="nuc"'
 blank-1u|-D 'part="blank"'
 nuc-front-2|-D 'part="device-front"' -D 'device="nuc"' -D 'piece=1'
 rear-cover|-D 'part="rear-cover"' -D 'slot=false'
-cassette-4u|-D 'part="cassette"'
+cassette-front|-D 'part="cassette"'
+cassette-back|-D 'part="cassette"' -D 'back=true' -D 'piece=1'
 fit-test|-D 'part="fit-test"'
 EOF
   scad -D 'part="post"' -o "$OUT/bom.stl" rack-frame.scad 2>&1 | grep BOM || true

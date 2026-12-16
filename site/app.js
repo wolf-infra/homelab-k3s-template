@@ -317,7 +317,8 @@ function partsList() {
   const starts = s.map((_, i) => s.slice(0, i).reduce((a, b) => a + b, 0));
   s.forEach((_, i) => {
     const n = (i === s.length - 1 ? state.rack_u : starts[i + 1] + 1) - (i === 0 ? 0 : starts[i] + 1);
-    list.push({ name: `Nut cassette ${i + 1}, ${n}U (one per post)`, qty: 4, params: { part: "cassette", piece: i } });
+    list.push({ name: `Nut cassette ${i + 1}, front (rack nuts, ${n}U)`, qty: 4, params: { part: "cassette", piece: i, back: false } });
+    list.push({ name: `Nut cassette ${i + 1}, back (rail + side beam nuts)`, qty: 4, params: { part: "cassette", piece: i, back: true } });
   });
   // Every plate is 1U (printed on the diagonal): n U of blanks = n plates, 2U devices get one plate per U
   const counts = {}, devU = {};

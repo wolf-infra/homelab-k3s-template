@@ -1,9 +1,7 @@
 # name|camera|options
 corner-classic|corner|-D 'preset="classic"'
-corner-monolith|corner|-D 'preset="monolith"'
 rail-kit|front|-D 'part="rail"' -D 'device=""'
-rail-hp|side|-D 'part="rail"'
+rail-hp|top|-D 'part="rail"'
+rail-ends|rear|-D 'preset="classic"' -D 'side="none"'
 classic-open|back|-D 'preset="classic"' -D 'side="none"'
-classic-front|front|-D 'preset="classic"' -D 'front_logo=true'
-monolith-front|front|-D 'preset="monolith"' -D 'front_logo=true'
 full-rack|front|-D 'preset="classic"' -D 'layout=[["blank",2],["hp-mini"],["hp-mini"],["hp-mini"],["hp-mini"],["hp-mini"],["blank",1]]'

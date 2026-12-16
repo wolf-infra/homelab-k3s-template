@@ -41,8 +41,8 @@ else if (part == "top-plate") top_plate();
 else if (part == "base-plate") { if (fan == "base") base_plate_fan(); else base_plate(); }
 else if (part == "side-panel") side_panel(segs[piece], piece);
 else if (part == "device-front") device_front(device);
-else if (part == "rail") let(d = device == "" ? undef : device(device))   // printed lying on its flange
-  m(right) translate([0, -rail_y0, -z0]) rail(0, is_undef(d) ? pc_lift : dev_rest(d), is_undef(d) || !dev_wide(d) ? undef : plate_t + gap + d[1] + 0.5, !is_undef(d) && !dev_wide(d));
+else if (part == "rail") let(d = device == "" ? undef : device(device))   // printed lying on the web's flat outer face
+  m(right) translate([0, 0, -10]) rotate([0, -90, 0]) translate([0, -rail_y0, -z0]) rail(0, is_undef(d) ? pc_lift : dev_rest(d), is_undef(d) || !dev_wide(d) ? undef : plate_t + gap + d[1] + 0.5, !is_undef(d) && !dev_wide(d));
 else if (part == "device-shelf") translate([0, -rail_y0, 0]) device_shelf(device);
 else if (part == "hp-front") hp_front();
 else if (part == "blank") blank(n, logo);

@@ -40,7 +40,7 @@ post_d = 30;           // post depth (y)
 cb = 21;               // how far the cross beams cover the post ends (the post extension takes the rest)
 tongue = 26;           // splice tongue length (two screws)
 rail_z = [11, 33.45];   // rail end screws inside each U (dropped where the corner or splice slots are)
-rail_sx = 18;           // rail end screws, x in post coordinates
+rail_sx = 17;           // rail end screws, x in post coordinates (2 mm walls round the heads)
 corner_r = pick(3, 3, 4); // outer rounding on posts and beams (inner edges stay 1 mm)
 lip = true;            // lips beside the faceplates: part of the shared frame (stiffer, guards the plate edges)
 beam_h = 14;           // top and base frame height
@@ -147,7 +147,7 @@ ear_x = [hole_x, W - hole_x];
 side_y0 = front_y + post_d - side_overlap;
 side_y1 = rear_y + side_overlap;
 side_len = side_y1 - side_y0 - 0.4;     // 0.2 mm clearance at each end
-plate_in = [inner_w - 1, rack_d - 2 * cb - 1]; // inset top/base plate
+plate_in = [inner_w - 0.4, rack_d - 2 * cb - 0.4]; // inset top/base plate: a snug fit, so the plates brace the frame square
 panel_h = u - 0.8;                    // EIA: a 1U panel is 0.79 mm short
 z0 = (u - panel_h) / 2;
 
@@ -394,7 +394,7 @@ module post_print(n, bottom, top) translate([0, 0, post_w]) rotate([0, 90, 0]) p
 // Top frame in local coordinates (z = 0 sits on the posts). At each corner the side beam is a
 // 3 mm lap on the post and the cross beam sits on it with a 3 mm flange at the bottom of a
 // counterbore: one M6 x 12 clamps both into the post's corner nut.
-a_x = 12; a_y = 15;     // cross beam screw, in post coordinates
+a_x = 12; a_y = 14;     // cross beam screw, in post coordinates
 peg = [5, 5];           // beam registration peg, in post coordinates
 b_x = 15; b_z = 7;      // side beam screw: x in the post, height inside the frame band (in the post extension)
 corner_pts = [for (x = [a_x, W - a_x], y = [front_y + a_y, rear_y + post_d - a_y]) [x, y]];
@@ -412,6 +412,7 @@ module cross_beam(y, base = false) {
     for (p = corner_pts) if (abs(p[1] - (front ? front_y : rear_y + post_d) ) < cb) {
       translate([p[0], p[1], -1]) cylinder(d = bolt_hole, h = beam_h + 2);
       translate([p[0], p[1], flange]) cylinder(d = head_d, h = beam_h);
+      translate([p[0], p[1], beam_h - 0.6]) cylinder(d1 = head_d, d2 = head_d + 1.2, h = 0.61, $fn = 48);  // chamfered mouth
     }
     translate([post_w - 3, front ? front_y + cb - 3 : rear_y + post_d - cb - 0.01, rz - (base ? 1 : 0)]) cube([inner_w + 6, 3.01, 4]);
     for (x = [peg[0], W - peg[0]]) translate([x, front ? front_y + peg[1] : rear_y + post_d - peg[1], -1])
@@ -440,29 +441,19 @@ module side_beam(x, grip = true, base = false) {
       yf = end == 0 ? y0 : y1;            // the end face against the extension
       dirn = end == 0 ? 1 : -1;
       // window for the screw head, open on the inner face
-      translate([left ? x + 9 : x - 1, end == 0 ? yf + flange : yf - flange - 22, 1.2]) cube([post_w - 9 + 1, 22, beam_h - 2.4]);
+      // (30 long: the short leg of a 4 mm hex key is 25 mm)
+      translate([left ? x + 9 : x - 1, end == 0 ? yf + flange : yf - flange - 30, 1.2]) cube([post_w - 9 + 1, 30, beam_h - 2.4]);
       // B hole through the 3 mm floor
       translate([left ? x + b_x : x + post_w - b_x, yf - dirn, b_z]) rotate([end == 0 ? -90 : 90, 0, 0]) cylinder(d = bolt_hole, h = flange + 2);
     }
-    if (grip) translate([left ? x - 1 : x + post_w - 3, (y0 + y1) / 2 - 35, beam_h / 2 - 3.5]) cube([4, 70, 7]);
+    if (grip) translate([left ? x - 1 : x + post_w - 3, (y0 + y1) / 2, beam_h / 2]) hull()   // rounded finger grip
+      for (dy = [-31.5, 31.5]) translate([0, dy, 0]) rotate([0, 90, 0]) cylinder(d = 7, h = 4, $fn = 32);
   }
 }
 
 module frame_end(grip = true, base = false) {
-  difference() {
-    union() {
-      for (y = [front_y, rear_y]) cross_beam(y, base);
-      for (x = [0, W - post_w]) side_beam(x, grip, base);
-    }
-    if (detail) for (m = [0, 1], f = [0, 1]) seam_marks(m, f);
-  }
-}
-
-// A crisp 0.8 mm groove along each corner seam (so the joint reads as deliberate) and R3's
-// small L-shaped mark on the front face of the cross beams. m = right side, f = rear.
-module seam_marks(m, f) {
-  if (f == 0) translate([m * W, -0.01, 0]) mirror([m, 0, 0]) translate([0, 0, beam_h - 3.4]) rotate([-90, 0, 0])
-    linear_extrude(0.6) { translate([3, 0]) square([9, 0.8]); translate([3, 0]) square([0.8, 6]); }
+  for (y = [front_y, rear_y]) cross_beam(y, base);
+  for (x = [0, W - post_w]) side_beam(x, grip, base);
 }
 
 // Top/base plate: rests in the 3 mm rebates of the four beams. The top can carry a logo
@@ -500,8 +491,8 @@ module top_logo(style = top_style) if (style == "minimal" && detail) {
 
 module top_plate(style = top_style) { top_plate_body(style); top_logo(style); }
 
-// Cap over a corner screw: press-fits into the counterbore, flush with the top frame.
-module cap() cylinder(d = head_d - 0.3, h = beam_h - flange - 3.6, $fn = 48);
+// Cap over a corner screw: press-fits into the counterbore, 0.6 mm below the chamfered mouth.
+module cap() cylinder(d = head_d - 0.3, h = beam_h - flange - 3.6 - 0.6, $fn = 48);
 module caps_placed() if (caps) for (p = corner_pts) translate([p[0], p[1], H + flange + 3.6]) cap();
 
 module base_plate() vent_panel([plate_in[0] + 6, plate_in[1] + 6], 3, 14, 2, 14);
@@ -597,30 +588,40 @@ module rail(i, rest = pc_lift, stop_y = undef, shelf = false) {
   L = rail_y1 - rail_y0;
   difference() {
     union() {
-      translate([12, rail_y0, zb + z0]) cube([3, L, 36]);                              // web (outside the opening)
-      translate([12, rail_y0, zb + rest - 3]) cube([24, L, 3]);                        // flange the device rests on
-      translate([12, rail_y0, zb + z0 + 33]) cube([8, L, 3]);                          // top lip: a C section
-      for (y = [rail_y0, rail_y1 - 12]) translate([12, y, zb + z0]) cube([12, 12, u - 0.8]); // end blocks
+      translate([10, rail_y0, zb + z0]) cube([3, L, 36]);                              // web (outside the opening)
+      translate([10, rail_y0, zb + rest - 3]) cube([26, L, 3]);                        // flange the device rests on
+      translate([10, rail_y0, zb + z0 + 33]) cube([8, L, 3]);                          // top lip: a C section
+      for (y = [rail_y0, rail_y1 - 12]) translate([10, y, zb + z0]) chamfer_block([14, 12, u - 0.8], 0.8); // end blocks
       if (!is_undef(stop_y)) translate([26, stop_y, zb + rest]) cube([10, 3, 10]);     // stop behind the device
     }
-    // end screws: 3 mm floor against the post, head in a counterbore inside the block
-    for (z = rail_z) {   // both holes on every rail: one print fits any U (a hole with no nut behind it is harmless)
-      translate([rail_sx, rail_y0 - 1, zb + z]) rotate([-90, 0, 0]) { cylinder(d = bolt_hole, h = 14); translate([0, 0, 1 + flange]) cylinder(d = head_d, h = 14); }
-      translate([rail_sx, rail_y1 + 1, zb + z]) rotate([90, 0, 0]) { cylinder(d = bolt_hole, h = 14); translate([0, 0, 1 + flange]) cylinder(d = head_d, h = 14); }
+    // end screws: 3 mm floor against the post; both heads sit in one rounded slot open to the
+    // inside, so there are no thin slivers (both holes on every rail: one print fits any U)
+    for (end = [0, 1]) {
+      yf = end == 0 ? rail_y0 : rail_y1;
+      dir = end == 0 ? 1 : -1;
+      for (z = rail_z) translate([rail_sx, yf - dir, zb + z]) rotate([dir * -90, 0, 0]) cylinder(d = bolt_hole, h = flange + 2);
+      translate([0, end == 0 ? yf + flange : yf - flange - 12, 0]) hull() for (z = rail_z)
+        translate([rail_sx, 0, zb + z]) rotate([-90, 0, 0]) cylinder(d = head_d + 0.4, h = 12, $fn = 40);
     }
     // clearance for the splice screw heads on the bay faces
     for (y = [rail_y0 - 1, rail_y1 - 3.6], z = splice_z) translate([b_x, y, zb + z]) rotate([-90, 0, 0]) cylinder(d = head_d + 1, h = 4.6);
     // a row of hexagons in the web: lighter, easy to grip, same language as the vents
     nh = floor((rail_y1 - rail_y0 - 52) / 21) + 1;   // as many as fit, centred
-    for (k = [0 : nh - 1]) translate([11, (rail_y0 + rail_y1) / 2 + (k - (nh - 1) / 2) * 21, zb + z0 + 17]) rotate([0, 90, 0]) rotate(30) {
+    for (k = [0 : nh - 1]) translate([9, (rail_y0 + rail_y1) / 2 + (k - (nh - 1) / 2) * 21, zb + z0 + 17]) rotate([0, 90, 0]) rotate(30) {
       cylinder(d = 17, h = 5, $fn = 6);
-      // 0.8 mm chamfer on both faces of the web (x 12..15): no sharp edges to grab
+      // 0.8 mm chamfer on both faces of the web (x 10..13): no sharp edges to grab
       translate([0, 0, 0.99]) cylinder(d1 = 17 + 1.85, d2 = 17, h = 0.8, $fn = 6);
       translate([0, 0, 3.21]) cylinder(d1 = 17, d2 = 17 + 1.85, h = 0.8, $fn = 6);
     }
     // pin holes for a drop-in shelf
     if (shelf) for (y = [rail_y0 + 20, rail_y1 - 20]) translate([30, y, zb + rest - 4]) cylinder(d = 4.3, h = 5);
   }
+}
+// A block with all edges chamfered by c.
+module chamfer_block(size, c) hull() {
+  translate([c, c, 0]) cube([size[0] - 2 * c, size[1] - 2 * c, size[2]]);
+  translate([c, 0, c]) cube([size[0] - 2 * c, size[1], size[2] - 2 * c]);
+  translate([0, c, c]) cube([size[0], size[1] - 2 * c, size[2] - 2 * c]);
 }
 module rail_pair(i, rest = pc_lift, stop_y = undef, shelf = false) {
   rail(i, rest, stop_y, shelf);

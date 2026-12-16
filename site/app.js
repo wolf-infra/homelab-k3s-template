@@ -306,27 +306,25 @@ function partsList() {
   list.push({ name: "Top plate", qty: 1, params: { part: "top-plate" } });
   list.push({ name: state.fan === "base" ? "Base plate (fan)" : "Base plate", qty: 1, params: { part: "base-plate" } });
   if (state.side !== "none") s.forEach((n, i) => list.push({ name: `Side panel, ${n}U piece ${i + 1}`, qty: 2, params: { part: "side-panel", piece: i } }));
-  const counts = {};
-  state.layout.forEach((r) => { const k = r[0] === "blank" ? `blank-${r[1] || 1}` : r[0]; counts[k] = (counts[k] || 0) + 1; });
+  s.forEach((n, i) => list.push({ name: `Nut cassette, ${n}U (rack nuts, one per post piece)`, qty: 4, params: { part: "cassette", piece: i } }));
+  // Every plate is 1U (printed on the diagonal): n U of blanks = n plates, 2U devices get one plate per U
+  const counts = {}, devU = {};
+  let blanks = 0;
+  state.layout.forEach((r) => {
+    if (r[0] === "blank") blanks += r[1] || 1;
+    else if (r[0] !== "empty") { counts[r[0]] = (counts[r[0]] || 0) + 1; devU[r[0]] = rowU(r); }
+  });
   for (const [k, q] of Object.entries(counts)) {
-    if (k === "empty") continue;
-    if (k.startsWith("blank-")) { const n = Number(k.split("-")[1]); list.push({ name: `Blank, ${n}U`, qty: q, params: { part: "blank", n } }); continue; }
-    list.push({ name: `${DEVICES[k]}: faceplate`, qty: q, params: { part: "device-front", device: k } });
+    for (let p = 0; p < devU[k]; p++)
+      list.push({ name: `${DEVICES[k]}: faceplate${devU[k] > 1 ? `, U ${p + 1} of ${devU[k]}` : ""}`, qty: q, params: { part: "device-front", device: k, piece: p } });
     rails(`${DEVICES[k]}: rail`, q, k);
     if (!["hp-mini", "lenovo-tiny", "dell-micro"].includes(k)) list.push({ name: `${DEVICES[k]}: drop-in shelf`, qty: q, params: { part: "device-shelf", device: k } });
   }
   const used = state.layout.reduce((a, r) => a + rowU(r), 0);
-  const fill = state.fill_blanks ? Math.max(0, state.rack_u - used) : 0;   // 2U blanks + one 1U, as in rack-lib.scad
-  if (fill >= 2) list.push({ name: "Blank, 2U (fills the top)", qty: Math.floor(fill / 2), params: { part: "blank", n: 2 } });
-  if (fill % 2) list.push({ name: "Blank, 1U (fills the top)", qty: 1, params: { part: "blank", n: 1 } });
-  if (state.front_logo) {   // the topmost blank gets the logo: list it separately
-    const idx = state.layout.map((r) => r[0]).lastIndexOf("blank");
-    if (idx >= 0) {
-      const n = state.layout[idx][1] || 1, row = list.find((p) => p.name === `Blank, ${n}U`);
-      if (row) { row.qty -= 1; if (!row.qty) list.splice(list.indexOf(row), 1); }
-      list.push({ name: `Blank, ${n}U with logo (print face up)`, qty: 1, params: { part: "blank", n, logo: true } });
-    }
-  }
+  blanks += state.fill_blanks ? Math.max(0, state.rack_u - used) : 0;
+  const logo = state.front_logo && state.layout.some((r) => r[0] === "blank") ? 1 : 0;   // the top blank of the topmost blank row
+  if (blanks - logo) list.push({ name: "Blank, 1U", qty: blanks - logo, params: { part: "blank" } });
+  if (logo) list.push({ name: "Blank, 1U with logo (print face up)", qty: 1, params: { part: "blank", logo: true } });
   if (state.switch_tray) list.push({ name: "Switch tray (TL-SG108E)", qty: 1, params: { part: "switch-tray" } });
   if (state.filters) list.push({ name: "Filter frame (top/base)", qty: 2, params: { part: "filter-retainer" } });
   if (state.feet_h > 0) list.push({ name: "Foot", qty: 4, params: { part: "foot" } });
@@ -337,7 +335,10 @@ function partsList() {
   const mid = Math.floor(state.rack_u / 2);
   const kitU = [mid - 1, mid].filter((k) => k >= 0 && k < state.rack_u && !deviceU.includes(k));
   if (kitU.length) rails("Frame rail (keeps the empty frame stiff)", kitU.length, "");
-  if (state.rear === "cover") s.forEach((n, i) => list.push({ name: `Rear cover, piece ${i + 1}`, qty: 1, params: { part: "rear-cover", piece: i } }));
+  if (state.rear === "cover") {
+    list.push({ name: "Rear cover, 1U with cable slots", qty: s.length, params: { part: "rear-cover", slot: true } });
+    if (state.rack_u > s.length) list.push({ name: "Rear cover, 1U", qty: state.rack_u - s.length, params: { part: "rear-cover", slot: false } });
+  }
   return list;
 }
 function slug(t) { return t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""); }

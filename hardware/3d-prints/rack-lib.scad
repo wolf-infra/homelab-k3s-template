@@ -38,7 +38,7 @@ inner_w = standard == "10inch" ? 222.25 : narrow_w;
 post_w = 24;           // post width (x)
 post_d = 30;           // post depth (y)
 cb = 21;               // how far the cross beams cover the post ends (the post extension takes the rest)
-tongue = 26;           // splice tongue length (two screws)
+tongue = 27.5;         // splice tongue length (two screws)
 rail_z = [11, 33.45];   // rail end screws inside each U (dropped where the corner or splice slots are)
 rail_sx = 17;           // rail end screws, x in post coordinates (2 mm walls round the heads)
 corner_r = pick(3, 3, 4); // outer rounding on posts and beams (inner edges stay 1 mm)
@@ -53,6 +53,9 @@ bolt_hole = 6.6;
 head_d = 11;           // button head clearance
 nut_w = 10.4;          // DIN 557 square nut (10 x 10 x 5) + clearance
 nut_t = 5.6;
+cas_t = 5;             // rack nut cassette: as thick as the nut (the pockets go through)
+cas_w = nut_w + 2;     // 1 mm rails beside each nut
+cas_pocket = 10.2;     // pocket length along the cassette: a light press fit on a 10 mm nut (tune with the fit test)
 flange = 3;            // printed flange under every screw head
 wall = 3;              // printed wall in front of every nut
 clamp = flange + wall;
@@ -112,7 +115,7 @@ function device(name) =
 pc_lift = 5;           // device bottom above the bottom of its U
 pc_w = device("hp-mini")[0]; pc_d = device("hp-mini")[1]; pc_h = device("hp-mini")[2]; // HP Mini, used by checks
 plate_t = 3;           // faceplate thickness (the flange at the ears)
-plate_w = standard == "10inch" ? 254 : min(min(bed[0], bed[1]) - 2 * bed_margin, inner_w + 22); // faceplate width
+plate_w = standard == "10inch" ? 254 : inner_w + 30; // faceplate width: wide enough that the rack nuts sit inside the posts (every plate is 1U, printed on the diagonal)
 ledge_arm = 75;        // rear ledge reach under the PC
 
 /* [Enclosure + airflow] */
@@ -166,7 +169,8 @@ assert(fits_bed([W, cb + lip_t], beam_h), str("cross beam (", W, " mm) doesn't f
 assert(fits_bed([rack_d - 2 * post_d, post_w], beam_h), str("side beam (", rack_d, " mm deep rack) doesn't fit the printer"));
 assert(fits_bed(plate_in + [6, 6], 3), "top/base plate doesn't fit the printer");
 assert(fits_bed([side_len, seg_max * u], side_t), str("side panel (", side_len, " mm) doesn't fit: lower rack_d or seg_max"));
-assert(fits_bed([plate_w, 2 * u], plate_t), "2U blank doesn't fit the printer: lower plate_w");
+assert(fits_bed([plate_w, u], plate_t), "1U faceplate doesn't fit the printer: lower narrow_w");
+assert(hole_x + cas_w / 2 + 0.2 + 1.6 <= post_w, "the rack nut channel needs a 1.6 mm wall to the inner face: widen plate_w");
 assert(hole_x + bolt_hole / 2 <= post_w - 1 && hole_x - bolt_hole / 2 - px >= 3, "rack holes must land on the posts, 3 mm from the faceplate edge");
 assert(fits_bed([plate_w, panel_h], plate_t + 30), "HP faceplate doesn't fit the printer");
 
@@ -303,8 +307,6 @@ module post_bar(size, ri = 1) linear_extrude(size[2]) hull() {
   for (y = [ri, size[1] - ri]) translate([size[0] - ri, y]) circle(r = ri, $fn = 16);
 }
 
-// Nut slot: square nut standing in the xz plane, axis along y, pushed in from +x.
-module nut_slot_y(depth_x) translate([-nut_w / 2, 0, -nut_w / 2]) cube([depth_x, nut_t, nut_w]);
 
 // --- posts -------------------------------------------------------------------
 // Front-left post piece, n U tall. The wall with the rack holes faces -y (front); square nuts
@@ -329,7 +331,7 @@ module post_piece(n = seg_max, bottom = true, top = true) {
       if (lip) translate([0, -lip_t, 0]) post_bar([px - 0.4, lip_t + max(corner_r, 1) * 2, n * u]);
       // splice tongue, flush with the inner face so the post prints lying on that face
       if (!top) difference() {
-        translate([6.7, 11.2, n * u]) cube([post_w - 6.7, sock_y - 11.4, tongue - 0.4]);
+        translate([6.2, 11.2, n * u]) cube([post_w - 6.2, sock_y - 11.4, tongue - 0.4]);
         translate([post_w - 0.4, 11.19, n * u - 1]) cube([1, 0.41, 18]);  // elephant-foot reliefs
         translate([post_w - 0.4, sock_y - 0.6, n * u - 1]) cube([1, 0.41, 18]);
       }
@@ -338,11 +340,11 @@ module post_piece(n = seg_max, bottom = true, top = true) {
     if (u_numbers && detail && !is_undef($u0)) for (k = [0 : n - 1])
       translate([(px - 0.4) / 2, (lip ? -lip_t : 0) + 0.8, k * u + u / 2]) rotate([90, 0, 0]) linear_extrude(1.2)
         text(str($u0 + k + 1), size = min(5, px - 4), font = "Liberation Sans:style=Bold", halign = "center", valign = "center");
-    // rack holes + square nuts behind a 3 mm wall (nuts slide in from the inner face)
-    for (k = [0 : n - 1], z = hole_z) {
-      translate([hole_x, -lip_t - 1, k * u + z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = lip_t + deep + 1);
-      translate([hole_x, wall, k * u + z]) nut_slot_y(post_w);
-    }
+    // rack holes; their nuts ride in a cassette in a closed channel behind the 3 mm front wall,
+    // open only at the piece ends (covered by the cross beams or the next piece)
+    for (k = [0 : n - 1], z = hole_z)
+      translate([hole_x, -lip_t - 1, k * u + z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = lip_t + 1 + wall + cas_t + 1.2);
+    translate([hole_x - cas_w / 2 - 0.2, wall, -1]) cube([cas_w + 0.4, cas_t + 0.4, n * u + 2]);
     for (e = ends) {
       ez = e == 1 ? n * u : 0;
       dir = e == 1 ? -1 : 1;
@@ -358,8 +360,8 @@ module post_piece(n = seg_max, bottom = true, top = true) {
     }
     // splice, upper piece: socket at the bottom, open on the inner face; two screws through the back wall
     if (!bottom) {
-      translate([6.5, 11, -1]) cube([post_w + 1, sock_y - 11, tongue + 1]);
-      translate([6.1, 10.6, -1]) cube([post_w + 1, sock_y - 10.2, 1.4]);  // entry chamfer
+      translate([6, 11, -1]) cube([post_w + 1, sock_y - 11, tongue + 1]);
+      translate([5.6, 10.6, -1]) cube([post_w + 1, sock_y - 10.2, 1.4]);  // entry chamfer
       for (z = splice_z) translate([b_x, post_d + 1, z]) rotate([90, 0, 0]) {
         cylinder(d = bolt_hole, h = post_d + 2 - sock_y);
         cylinder(d = head_d, h = 1 + head_h);              // heads flush with the bay face: rails need no pocket
@@ -388,18 +390,25 @@ module post_piece(n = seg_max, bottom = true, top = true) {
 // Rail screw heights inside U k of an n U post piece: the first U of every piece loses the
 // low screw (corner B slot at the rack bottom, splice socket elsewhere), the rack's top U the high one.
 function rail_zs_local(n, k, top, bottom = false) = k == 0 && !bottom ? [rail_z[1]] : rail_z;  // splice socket fills the low spot
-splice_z = [6, 19];
-head_h = 3.3;                       // button head height
+splice_z = [7.5, 20];   // 2 mm of post below the lower counterbore
+head_h = 3.6;                       // button head (3.3) + 0.3: never proud of the bay face
 sock_y = post_d - head_h - wall;    // splice socket back: a counterbore + 3 mm floor in front of it
 
 // Print orientation: lying on the inner face (no supports, layers along the post).
 module post_print(n, bottom, top) translate([0, 0, post_w]) rotate([0, 90, 0]) post_piece(n, bottom, top);  // $u0 passes through
 
+// Rack nut cassette for an n U post piece: drop a square nut in every pocket, slide it into the
+// channel from the piece end. Printed flat; y runs along the post (0 = 0.2 mm above the piece end).
+module cassette(n) difference() {
+  cube([cas_w, n * u - 0.4, cas_t]);
+  for (k = [0 : n - 1], z = hole_z) translate([1, k * u + z - 0.2 - cas_pocket / 2, -1]) cube([nut_w, cas_pocket, cas_t + 2]);
+}
+
 // --- frame ends ------------------------------------------------------------
 // Top frame in local coordinates (z = 0 sits on the posts). At each corner the side beam is a
 // 3 mm lap on the post and the cross beam sits on it with a 3 mm flange at the bottom of a
 // counterbore: one M6 x 12 clamps both into the post's corner nut.
-a_x = 12; a_y = 14;     // cross beam screw, in post coordinates
+a_x = 12; a_y = 14.6;   // cross beam screw, in post coordinates (its nut clears the rack nut channel by 1 mm)
 peg = [5, 5];           // beam registration peg, in post coordinates
 b_x = 15; b_z = 7;      // side beam screw: x in the post, height inside the frame band (in the post extension)
 corner_pts = [for (x = [a_x, W - a_x], y = [front_y + a_y, rear_y + post_d - a_y]) [x, y]];
@@ -544,7 +553,21 @@ function win_w(d) = let(full = plate_w - 2 * (hole_x - px) - 20 - (nameplates ? 
                         c = [for (f = [1, 2 / 3, 1 / 3]) if (full * f <= d[0] - 6 + 3) full * f])  // 3 mm tolerance
                     min(len(c) > 0 ? c[0] : d[0] - 6, d[0] - 6);
 
-module device_front(name) {
+// A device faceplate in 1U pieces (piece = one of them; all by default): every plate prints
+// on the diagonal, so none is taller than 1U. The pieces meet with the usual 0.8 mm EIA gap.
+module device_front(name, piece) {
+  n = dev_u(device(name));
+  for (k = is_undef(piece) ? [0 : n - 1] : [piece]) difference() {
+    intersection() {
+      device_front_whole(name);
+      translate([-1, -50, k * u + z0]) cube([W + 2, 100, panel_h]);
+    }
+    for (z = [k * u + z0, k * u + z0 + panel_h]) plate_edge(z);
+  }
+}
+module plate_edge(z) translate([px - 1, -0.01, z]) rotate([0, 90, 0]) linear_extrude(plate_w + 2) polygon([[-0.8, 0], [0.8, 0], [0, 0.8]]);
+
+module device_front_whole(name) {
   d = device(name);
   n = dev_u(d);
   h = n * u - 0.8;
@@ -685,8 +708,7 @@ module layout_screws() {
 fill_u = fill_blanks ? rack_u - layout_u : 0;
 
 module layout_gear() {
-  // filler: 2U blanks (+ one 1U), so no blank gets taller than the bed
-  if (fill_u > 0) for (k = [0 : 2 : fill_u - 1]) translate([0, 0, (layout_u + k) * u]) blank(min(2, fill_u - k));
+  if (fill_u > 0) translate([0, 0, layout_u * u]) blank(fill_u);   // filler: 1U blanks
   layout_items();
   for (k = kit_us) rail_pair(k);
 }
@@ -700,7 +722,7 @@ module layout_items() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {
   }
 }
 
-module layout_logo() if (logo_blank >= 0) translate([0, 0, layout_at(logo_blank) * u]) blank_logo(item_u(layout[logo_blank]));
+module layout_logo() if (logo_blank >= 0) translate([0, 0, (layout_at(logo_blank) + item_u(layout[logo_blank]) - 1) * u]) blank_logo(1);
 
 module layout_devices() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {  // the devices themselves, for pictures
   it = layout[i];
@@ -713,7 +735,10 @@ module layout_devices() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {  
 function blank_pill(n) = let(h = n * u - 0.8, ps = [min(logo_size * 0.7 + 16, plate_w - 60), 16])
   [px + (plate_w - ps[0]) / 2, z0 + (h - ps[1]) / 2, ps[0], ps[1]];
 
-module blank(n = 1, logo = false) {
+// n U of blanks = n 1U plates (the logo goes on the top one)
+module blank(n = 1, logo = false) for (k = [0 : n - 1]) translate([0, 0, k * u]) blank1(logo && k == n - 1);
+module blank1(logo = false) {
+  n = 1;
   h = n * u - 0.8;
   bp = blank_pill(n);
   keep = logo ? [[bp[0] - px - 3, bp[1] - z0 - 3, bp[0] - px + bp[2] + 3, bp[1] - z0 + bp[3] + 3]] : [];
@@ -786,7 +811,10 @@ module foot() if (feet_h > 0) difference() {
 // Rear cover, n U: sits behind the rear posts on cups at the free hole of each U (38.1 mm;
 // the HP ledges use the other two). The cup floor is the 3 mm flange, so an M6 x 12 still
 // clamps 6 mm. Cable slot with flexible comb fingers along the bottom edge.
-module rear_cover(n = 4, slot = true) {
+// n U of rear covers = n 1U plates; the bottom one gets the cable slots
+module rear_cover(n = 1, slot = true) for (k = [0 : n - 1]) translate([0, 0, k * u]) rear_cover1(slot && k == 0);
+module rear_cover1(slot = true) {
+  n = 1;
   h = n * u - 0.8;
   cup_d = 14;
   difference() {
@@ -799,7 +827,7 @@ module rear_cover(n = 4, slot = true) {
       translate([0, 0, -1]) cylinder(d = head_d, h = 1 + 3);  // head sits in the cup
     }
     if (slot) for (i = [0 : 2]) translate([W / 2 - 66 + i * 46, 4, z0 + 7]) rotate([90, 0, 0]) linear_extrude(6) rrect([40, 14], 6.99); // cable slots
-    if (detail) translate([px + 22, 0, z0 + 34]) rotate([90, 0, 0]) mirror([0, 0, 1]) hex_field([plate_w - 44, h - 48], 3, 8);
+    if (detail && !slot) translate([px + 30, 0, z0 + 8]) rotate([90, 0, 0]) mirror([0, 0, 1]) hex_field([plate_w - 60, h - 16], 3, 8);
   }
 }
 

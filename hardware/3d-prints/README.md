@@ -73,6 +73,11 @@ behind the vents still help. Blow the Minis out twice a year.
 ## Printing
 
 - **PETG.** Frame parts in one colour, panels and faceplates in the other.
+- **Faceplates, blanks and rear covers are all 1U** and print on the diagonal: a 2U device gets
+  one plate per U. That makes them wide enough that the rack nuts sit inside the posts.
+- **Print the `fit-test` part first** (two splice ends and a 1U cassette): the nuts must press
+  into the cassette and the cassette must slide into the channel. Tune `cas_pocket`, `nut_w`
+  and `bolt_hole` in `rack-lib.scad` if not.
 - **Posts** come out of `part="post"` already lying on their inner face, so they need no
   supports and the layers run along the post. Print `right=true` for the right-hand posts.
 - **Logo:** the raised logo and rim are the last 0.6 mm of the top plate. Add a filament change
@@ -92,8 +97,10 @@ each other, and stacking. CI also confirms the checks can catch a real collision
 
 ## Assembly order
 
-1. Drop square nuts into the post slots you need. They slide in from the inner face: the rack
-   holes, the corner slots at both post ends, and the splice slot in each lower piece's tongue.
+1. Press a square nut into every pocket of the nut cassettes and slide each cassette into the
+   channel behind its post's rack holes, from the piece end (the cross beams or the next piece
+   close it). The other nuts slide in from the inner face: the corner slots at the post ends,
+   the rail slots and the splice slots in each lower piece's tongue.
 2. Splice the post pieces: tongue into socket, then one screw through the back wall.
 3. Base frame: screw the cross beams down into the posts' bottom corners (A). Then fit the side
    beams, with their noses in the cross beams' notches, and screw their tabs to the posts (B).

@@ -6,24 +6,25 @@
 //   cross-beam    2 top + 2 base (base=true)          side-beam 2 with grip + 2 without (grip=false)
 //   top-plate     1 (top_style)                        base-plate 1
 //   side-panel    2 per piece (side = magnet|bolt; none = open frame)
-//   device-front  1 per device (device=...)
+//   device-front  1 per device and U (device=..., piece=0.. for 2U devices)
 //   rail          2 per device + 2 pairs in the frame kit (right=true for the right; device= sets its stop)
 //   device-shelf  1 per narrow device (NUC, Pi, custom)
-//   blank         1U / 2U (n)                          switch-tray, rear-cover, filter-retainer, foot
+//   blank         1U (every plate is 1U)               switch-tray, rear-cover (slot), filter-retainer, foot
+//   cassette      4 per post piece (piece): carries the rack nuts inside the post
 // The BOM line in the console lists screws, nuts, magnets and the fan for the chosen options.
 //
 //   openscad -D 'part="device-front"' -D 'device="lenovo-tiny"' -o tiny-front.stl rack-frame.scad
 //   openscad rack-frame.scad      # coloured preview of the whole rack
 include <rack-lib.scad>
 
-part = "assembly"; // [assembly, preview-frame, preview-panels, preview-gear, preview-devices, post, cross-beam, side-beam, top-plate, base-plate, side-panel, device-front, rail, device-shelf, hp-front, blank, switch-tray, rear-cover, filter-retainer, foot]
+part = "assembly"; // [assembly, preview-frame, preview-panels, preview-gear, preview-devices, post, cross-beam, side-beam, top-plate, base-plate, side-panel, device-front, rail, device-shelf, hp-front, blank, switch-tray, rear-cover, filter-retainer, foot, cassette, fit-test]
 device = "hp-mini"; // device-front / rail / device-shelf: which device ("" = a frame-kit rail)
-piece = 0;         // post / side-panel: which piece, 0 = bottom
+piece = 0;         // post / side-panel / cassette: which piece, 0 = bottom; device-front: which U
 right = false;     // post, hp-ledge: right-hand version (mirrored)
 grip = true;       // side-beam: finger grip (top frame) or plain (base)
 base = false;      // cross-beam: base version (plate rebate on the inner face, pull groove)
 logo = false;      // blank: with the front logo
-n = 1;             // blank: height in U
+slot = true;       // rear-cover: with the cable slots (one per post piece)
 show_sides = true; // assembly: show the side panels
 
 colors = pick("classic", "graphite", "studio"); // [classic, inverse, stealth, graphite, studio] preview colours
@@ -40,14 +41,15 @@ else if (part == "side-beam") translate([0, 0, post_w]) rotate([0, 90, 0]) side_
 else if (part == "top-plate") top_plate();
 else if (part == "base-plate") { if (fan == "base") base_plate_fan(); else base_plate(); }
 else if (part == "side-panel") side_panel(segs[piece], piece);
-else if (part == "device-front") device_front(device);
+else if (part == "device-front") device_front(device, piece);
 else if (part == "rail") let(d = device == "" ? undef : device(device))   // printed lying on the web's flat outer face
   m(right) translate([0, 0, -10]) rotate([0, -90, 0]) translate([0, -rail_y0, -z0]) rail(0, is_undef(d) ? pc_lift : dev_rest(d), is_undef(d) || !dev_wide(d) ? undef : plate_t + gap + d[1] + 0.5, !is_undef(d) && !dev_wide(d));
 else if (part == "device-shelf") translate([0, -rail_y0, 0]) device_shelf(device);
 else if (part == "hp-front") hp_front();
-else if (part == "blank") blank(n, logo);
+else if (part == "blank") blank(1, logo);
 else if (part == "switch-tray") switch_tray();
-else if (part == "rear-cover") rear_cover(segs[piece]);
+else if (part == "rear-cover") rear_cover(1, slot);
+else if (part == "cassette") cassette(segs[piece]);
 else if (part == "filter-retainer") filter_retainer([plate_in[0] + 6 - 28, plate_in[1] + 6 - 28]);
 else if (part == "foot") foot();
 else if (part == "cap") cap();
@@ -62,6 +64,7 @@ else if (part == "fit-test") {
     post_print(segs[min(1, n_seg - 1)], n_seg == 1, n_seg <= 2);
     translate([-1, -50, -1]) cube([47, 150, post_w + 2]);
   }
+  translate([0, -60, 0]) cassette(1);   // a 1U cassette: three nuts should press in and slide into the channel
 }
 // Preview groups for the web configurator (one STL per colour)
 else if (part == "preview-frame") { posts(); frames(); logo_placed(); feet(); layout_logo(); caps_placed(); }

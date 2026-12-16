@@ -6,7 +6,7 @@ root = pathlib.Path(__file__).resolve().parent.parent
 app = (root / "site/app.js").read_text()
 scad = (root / "hardware/3d-prints/rack-lib.scad").read_text() + (root / "hardware/3d-prints/rack-frame.scad").read_text()
 keys = set(re.findall(r'\{ key: "(\w+)"', app)) - {"colors"}
-keys |= {"layout", "show_sides", "part", "detail", "piece", "right", "base", "grip", "n", "device", "logo_svg"}
+keys |= {"layout", "show_sides", "part", "detail", "piece", "right", "base", "grip", "slot", "device", "logo_svg"}
 missing = sorted(k for k in keys if not re.search(rf"^\s*{k}\s*=", scad, re.M))
 block = app[app.index("const DEVICES"):app.index("};", app.index("const DEVICES"))]
 devices = set(re.findall(r'(?:^|[\s,{])"?([a-z][\w-]*)"?:\s*"', block)) - {"blank", "empty"}

@@ -606,7 +606,8 @@ module rail(i, rest = pc_lift, stop_y = undef, shelf = false, splice) {
     }
     // clearance for the splice screw heads on the bay faces (only that U's rails: elsewhere the
     // floor stays whole under the lower screw)
-    if (sp) for (y = [rail_y0 - 1, rail_y1 - 3.6], z = splice_z) translate([b_x, y, zb + z]) rotate([-90, 0, 0]) cylinder(d = head_d + 1, h = 4.6);
+    if (sp) for (y = [rail_y0 - 1, rail_y1 - 3.6]) hull() for (z = splice_z)   // one rounded slot over both heads
+      translate([b_x, y, zb + z]) rotate([-90, 0, 0]) cylinder(d = head_d + 1, h = 4.6, $fn = 40);
     // a row of hexagons in the web: lighter, easy to grip, same language as the vents
     nh = floor((rail_y1 - rail_y0 - 52) / 21) + 1;   // as many as fit, centred
     for (k = [0 : nh - 1]) translate([9, (rail_y0 + rail_y1) / 2 + (k - (nh - 1) / 2) * 21, zb + z0 + 17]) rotate([0, 90, 0]) rotate(30) {

@@ -286,6 +286,15 @@ module logo2d() {
 
 module rounded_bar(size) linear_extrude(size[2]) rrect([size[0], size[1]], corner_r);
 
+// Bar rounded only on its front (y = 0) or back edge: where frame pieces butt together the
+// ends stay square, so seams close to a hairline instead of a V-notch.
+module front_round_bar(size, back = false) linear_extrude(size[2]) hull() {
+  r = max(corner_r, 0.01);
+  yr = back ? size[1] - r : r;
+  for (x = [r, size[0] - r]) translate([x, yr]) circle(r = r, $fn = 32);
+  translate([0, back ? 0 : size[1] - 0.01]) square([size[0], 0.01]);
+}
+
 // Bar whose x = 0 edges take corner_r and whose x = size[0] edges stay nearly sharp (1 mm):
 // the look is on the outside, the inner faces stay flat for clamping and nut walls.
 module post_bar(size, ri = 1) linear_extrude(size[2]) hull() {
@@ -312,7 +321,7 @@ module post_piece(n = seg_max, bottom = true, top = true) {
       post_bar([post_w, post_d, n * u]);
       // extensions into the frame band at the rack ends: the side beams butt against them and
       // screw into them (B), so nothing of the corner joint reaches into a U
-      for (e = [if (top) n * u, if (bottom) -beam_h]) translate([0, cb, e]) post_bar([post_w, post_d - cb, beam_h]);
+      for (e = [if (top) n * u, if (bottom) -beam_h]) translate([0, cb, e]) cube([post_w, post_d - cb, beam_h]);
       // registration pegs at the post ends: locate the beams (sockets in the cross beams)
       for (e = [if (top) n * u, if (bottom) -2]) translate([peg[0], peg[1], e])
         cylinder(d1 = e < 0 ? 4 : 5, d2 = e < 0 ? 5 : 4, h = 2, $fn = 24);   // 0.5 mm lead-in chamfer
@@ -399,7 +408,7 @@ module cross_beam(y, base = false) {
   d = cb + lip_t;
   rz = base ? 0 : beam_h - 3;   // plate rebate: on top for the top frame, on the inside face for the base
   difference() {
-    translate([0, y0, 0]) rounded_bar([W, d, beam_h]);
+    translate([0, y0, 0]) front_round_bar([W, d, beam_h], back = !front);
     for (p = corner_pts) if (abs(p[1] - (front ? front_y : rear_y + post_d) ) < cb) {
       translate([p[0], p[1], -1]) cylinder(d = bolt_hole, h = beam_h + 2);
       translate([p[0], p[1], flange]) cylinder(d = head_d, h = beam_h);
@@ -425,13 +434,13 @@ module side_beam(x, grip = true, base = false) {
   left = x < W / 2;
   inner = left ? post_w - 3 : 0;          // plate rebate edge, x within the beam
   difference() {
-    translate([x, y0, 0]) rounded_bar([post_w, y1 - y0, beam_h]);
+    translate([x, y0, 0]) cube([post_w, y1 - y0, beam_h]);
     translate([x + inner, y0 - 1, rz - (base ? 1 : 0)]) cube([3.01, y1 - y0 + 2, 4]);
     for (end = [0, 1]) {
       yf = end == 0 ? y0 : y1;            // the end face against the extension
       dirn = end == 0 ? 1 : -1;
       // window for the screw head, open on the inner face
-      translate([left ? x + 9 : x - 1, end == 0 ? yf + flange : yf - flange - 22, 2]) cube([post_w - 9 + 1, 22, beam_h - 5]);
+      translate([left ? x + 9 : x - 1, end == 0 ? yf + flange : yf - flange - 22, 1.2]) cube([post_w - 9 + 1, 22, beam_h - 2.4]);
       // B hole through the 3 mm floor
       translate([left ? x + b_x : x + post_w - b_x, yf - dirn, b_z]) rotate([end == 0 ? -90 : 90, 0, 0]) cylinder(d = bolt_hole, h = flange + 2);
     }
@@ -452,10 +461,6 @@ module frame_end(grip = true, base = false) {
 // A crisp 0.8 mm groove along each corner seam (so the joint reads as deliberate) and R3's
 // small L-shaped mark on the front face of the cross beams. m = right side, f = rear.
 module seam_marks(m, f) {
-  sy = f == 0 ? front_y + cb : rear_y + post_d - cb;          // cross beam | post extension
-  ey = f == 0 ? front_y + post_d + gap / 2 : rear_y - gap / 2; // post extension | side beam
-  translate([m * W, 0, 0]) mirror([m, 0, 0]) translate([0, 0, beam_h - 0.6]) linear_extrude(1)
-    for (y = [sy, ey]) translate([0, y - 0.4]) square([post_w, 0.8]);
   if (f == 0) translate([m * W, -0.01, 0]) mirror([m, 0, 0]) translate([0, 0, beam_h - 3.4]) rotate([-90, 0, 0])
     linear_extrude(0.6) { translate([3, 0]) square([9, 0.8]); translate([3, 0]) square([0.8, 6]); }
 }
@@ -605,8 +610,8 @@ module rail(i, rest = pc_lift, stop_y = undef, shelf = false) {
     }
     // clearance for the splice screw heads on the bay faces
     for (y = [rail_y0 - 1, rail_y1 - 3.6], z = splice_z) translate([b_x, y, zb + z]) rotate([-90, 0, 0]) cylinder(d = head_d + 1, h = 4.6);
-    // lightening windows in the web
-    for (y = [rail_y0 + 24 : 30 : rail_y1 - 40]) translate([11, y, zb + z0 + 8]) cube([5, 20, 20]);
+    // a row of hexagons in the web: lighter, easy to grip, same language as the vents
+    for (y = [rail_y0 + 26 : 21 : rail_y1 - 26]) translate([11, y, zb + z0 + 17]) rotate([0, 90, 0]) rotate(30) cylinder(d = 17, h = 5, $fn = 6);
     // pin holes for a drop-in shelf
     if (shelf) for (y = [rail_y0 + 20, rail_y1 - 20]) translate([30, y, zb + rest - 4]) cylinder(d = 4.3, h = 5);
   }

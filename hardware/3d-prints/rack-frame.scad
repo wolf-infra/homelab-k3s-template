@@ -37,7 +37,7 @@ module m(on) if (on) mirror([1, 0, 0]) children(); else children();
 bom();
 
 if (part == "post") m(right) post_print(segs[piece], piece == 0, piece == n_seg - 1, $u0 = right ? undef : seg_start[piece]);
-else if (part == "cross-beam") translate([0, 0, 0]) cross_beam(front_y, base);
+else if (part == "cross-beam") translate([0, 0, beam_h]) rotate([180, 0, 0]) cross_beam(front_y, base);  // upside down: the nut keys point up
 else if (part == "side-beam") translate([0, 0, post_w]) rotate([0, 90, 0]) side_beam(0, grip, !grip); // lying on its inner face: tab loads along the layers
 else if (part == "top-plate") top_plate();
 else if (part == "base-plate") { if (fan == "base") base_plate_fan(); else base_plate(); }

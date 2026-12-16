@@ -113,7 +113,6 @@ jobs:
           r -D 'part="hp-front"' -o hp-front.stl rack-frame.scad
           r -D 'part="rail"' -o rail-hp-mini.stl rack-frame.scad
           r -D 'part="rail"' -D 'device=""' -o rail-kit.stl rack-frame.scad
-          r -D 'part="rail"' -D 'splice=true' -o rail-hp-mini-splice.stl rack-frame.scad
           r -D 'part="device-shelf"' -D 'device="nuc"' -o shelf-nuc.stl rack-frame.scad
           r -D 'part="blank"' -D 'n=1' -o blank-1u.stl rack-frame.scad
           r -D 'part="blank"' -D 'n=2' -o blank-2u.stl rack-frame.scad

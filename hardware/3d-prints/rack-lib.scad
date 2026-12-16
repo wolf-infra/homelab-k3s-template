@@ -329,9 +329,9 @@ module post_piece(n = seg_max, bottom = true, top = true) {
       if (lip) translate([0, -lip_t, 0]) post_bar([px - 0.4, lip_t + max(corner_r, 1) * 2, n * u]);
       // splice tongue, flush with the inner face so the post prints lying on that face
       if (!top) difference() {
-        translate([6.7, 11.2, n * u]) cube([post_w - 6.7, 15.6, tongue - 0.4]);
+        translate([6.7, 11.2, n * u]) cube([post_w - 6.7, sock_y - 11.4, tongue - 0.4]);
         translate([post_w - 0.4, 11.19, n * u - 1]) cube([1, 0.41, 18]);  // elephant-foot reliefs
-        translate([post_w - 0.4, 26.4, n * u - 1]) cube([1, 0.41, 18]);
+        translate([post_w - 0.4, sock_y - 0.6, n * u - 1]) cube([1, 0.41, 18]);
       }
     }
     // U numbers engraved on the lip (front-left post only: drawn when $u0 is set)
@@ -358,14 +358,17 @@ module post_piece(n = seg_max, bottom = true, top = true) {
     }
     // splice, upper piece: socket at the bottom, open on the inner face; two screws through the back wall
     if (!bottom) {
-      translate([6.5, 11, -1]) cube([post_w + 1, 16, tongue + 1]);
-      translate([6.1, 10.6, -1]) cube([post_w + 1, 16.8, 1.4]);  // entry chamfer
-      for (z = splice_z) translate([b_x, post_d + 1, z]) rotate([90, 0, 0]) cylinder(d = bolt_hole, h = wall + 2);
+      translate([6.5, 11, -1]) cube([post_w + 1, sock_y - 11, tongue + 1]);
+      translate([6.1, 10.6, -1]) cube([post_w + 1, sock_y - 10.2, 1.4]);  // entry chamfer
+      for (z = splice_z) translate([b_x, post_d + 1, z]) rotate([90, 0, 0]) {
+        cylinder(d = bolt_hole, h = post_d + 2 - sock_y);
+        cylinder(d = head_d, h = 1 + head_h);              // heads flush with the bay face: rails need no pocket
+      }
     }
     // splice, lower piece: two nut slots in the tongue (open on the inner face) behind its 3 mm back wall
     if (!top) for (z = splice_z) {
-      translate([b_x - nut_w / 2, 26.8 - wall - nut_t, n * u + z - nut_w / 2]) cube([post_w, nut_t, nut_w]);
-      translate([b_x, 27, n * u + z]) rotate([90, 0, 0]) cylinder(d = bolt_hole, h = 12);
+      translate([b_x - nut_w / 2, sock_y - 0.2 - wall - nut_t, n * u + z - nut_w / 2]) cube([post_w, nut_t, nut_w]);
+      translate([b_x, sock_y, n * u + z]) rotate([90, 0, 0]) cylinder(d = bolt_hole, h = 12);
     }
     // rail ends: screws through the 3 mm bay-face wall (hidden inside the cabinet), nuts from the inner face
     for (k = [0 : n - 1], z = rail_zs_local(n, k, top, bottom)) {
@@ -386,6 +389,8 @@ module post_piece(n = seg_max, bottom = true, top = true) {
 // low screw (corner B slot at the rack bottom, splice socket elsewhere), the rack's top U the high one.
 function rail_zs_local(n, k, top, bottom = false) = k == 0 && !bottom ? [rail_z[1]] : rail_z;  // splice socket fills the low spot
 splice_z = [6, 19];
+head_h = 3.3;                       // button head height
+sock_y = post_d - head_h - wall;    // splice socket back: a counterbore + 3 mm floor in front of it
 
 // Print orientation: lying on the inner face (no supports, layers along the post).
 module post_print(n, bottom, top) translate([0, 0, post_w]) rotate([0, 90, 0]) post_piece(n, bottom, top);  // $u0 passes through
@@ -581,10 +586,8 @@ rail_y0 = front_y + post_d + gap;   // bay face of the front post (+ gap)
 rail_y1 = rear_y - gap;             // bay face of the rear post (- gap)
 function piece_of(i) = max([for (p = [0 : n_seg - 1]) if (seg_start[p] <= i) p]);
 function rail_zs(i) = let(p = piece_of(i)) rail_zs_local(segs[p], i - seg_start[p], p == n_seg - 1, p == 0);
-function splice_u(i) = let(p = piece_of(i)) p > 0 && i == seg_start[p];   // first U of an upper post piece
 
-module rail(i, rest = pc_lift, stop_y = undef, shelf = false, splice) {
-  sp = is_undef(splice) ? splice_u(i) : splice;   // first U of an upper post piece: clear the splice heads
+module rail(i, rest = pc_lift, stop_y = undef, shelf = false) {
   zb = i * u;
   L = rail_y1 - rail_y0;
   difference() {
@@ -604,10 +607,6 @@ module rail(i, rest = pc_lift, stop_y = undef, shelf = false, splice) {
       translate([0, end == 0 ? yf + flange : yf - flange - 12, 0]) hull() for (z = rail_z)
         translate([rail_sx, 0, zb + z]) rotate([-90, 0, 0]) cylinder(d = head_d + 0.4, h = 12, $fn = 40);
     }
-    // clearance for the splice screw heads on the bay faces (only that U's rails: elsewhere the
-    // floor stays whole under the lower screw)
-    if (sp) for (y = [rail_y0 - 1, rail_y1 - 3.6]) hull() for (z = splice_z)   // one rounded slot over both heads
-      translate([b_x, y, zb + z]) rotate([-90, 0, 0]) cylinder(d = head_d + 1, h = 4.6, $fn = 40);
     // a row of hexagons in the web: lighter, easy to grip, same language as the vents
     nh = floor((rail_y1 - rail_y0 - 52) / 21) + 1;   // as many as fit, centred
     for (k = [0 : nh - 1]) translate([9, (rail_y0 + rail_y1) / 2 + (k - (nh - 1) / 2) * 21, zb + z0 + 17]) rotate([0, 90, 0]) rotate(30) {
@@ -881,7 +880,7 @@ module post_screws(n, bottom, top) {
     translate([b_x, post_d + gap + flange, ez - dir * b_z]) rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len);
     translate([b_x, post_d + gap + flange, ez - dir * b_z]) rotate([-90, 0, 0]) cylinder(d = 10.5, h = 3.3);
   }
-  if (!bottom) for (z = splice_z) translate([b_x, post_d, z]) { rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len); rotate([-90, 0, 0]) cylinder(d = 10.5, h = 3.3); }
+  if (!bottom) for (z = splice_z) translate([b_x, post_d - head_h, z]) { rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len); rotate([-90, 0, 0]) cylinder(d = 10.5, h = 3.3); }
   if (side == "bolt") for (z = [min(40, n * u / 4), n * u - min(40, n * u / 4)]) translate([0, post_d - side_overlap / 2, z]) {
     rotate([0, 90, 0]) cylinder(d = 6, h = bolt_len);
     rotate([0, -90, 0]) cylinder(d = 10.5, h = 3.3);

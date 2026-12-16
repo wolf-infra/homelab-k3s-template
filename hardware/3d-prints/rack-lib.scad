@@ -612,7 +612,12 @@ module rail(i, rest = pc_lift, stop_y = undef, shelf = false) {
     for (y = [rail_y0 - 1, rail_y1 - 3.6], z = splice_z) translate([b_x, y, zb + z]) rotate([-90, 0, 0]) cylinder(d = head_d + 1, h = 4.6);
     // a row of hexagons in the web: lighter, easy to grip, same language as the vents
     nh = floor((rail_y1 - rail_y0 - 52) / 21) + 1;   // as many as fit, centred
-    for (k = [0 : nh - 1]) translate([11, (rail_y0 + rail_y1) / 2 + (k - (nh - 1) / 2) * 21, zb + z0 + 17]) rotate([0, 90, 0]) rotate(30) cylinder(d = 17, h = 5, $fn = 6);
+    for (k = [0 : nh - 1]) translate([11, (rail_y0 + rail_y1) / 2 + (k - (nh - 1) / 2) * 21, zb + z0 + 17]) rotate([0, 90, 0]) rotate(30) {
+      cylinder(d = 17, h = 5, $fn = 6);
+      // 0.8 mm chamfer on both faces of the web (x 12..15): no sharp edges to grab
+      translate([0, 0, 0.99]) cylinder(d1 = 17 + 1.85, d2 = 17, h = 0.8, $fn = 6);
+      translate([0, 0, 3.21]) cylinder(d1 = 17, d2 = 17 + 1.85, h = 0.8, $fn = 6);
+    }
     // pin holes for a drop-in shelf
     if (shelf) for (y = [rail_y0 + 20, rail_y1 - 20]) translate([30, y, zb + rest - 4]) cylinder(d = 4.3, h = 5);
   }

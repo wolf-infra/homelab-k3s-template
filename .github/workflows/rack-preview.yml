@@ -1,9 +1,7 @@
 # Renders the design variants in hardware/3d-prints/variants.txt (images as an artifact).
-# Fast feedback while designing; the full fit checks live in ci.yml.
+# On demand only: render locally with the openscad/openscad image (see previews.sh); fit checks: check.sh.
 name: rack-preview
 on:
-  push:
-    paths: [hardware/3d-prints/**]
   workflow_dispatch:
 
 jobs:

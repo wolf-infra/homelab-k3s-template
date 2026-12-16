@@ -96,31 +96,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install OpenSCAD
         run: sudo apt-get update -qq && sudo apt-get install -y -qq openscad xvfb
-      - name: Render every part (fails on any fit assert, including the printer bed)
-        run: |
-          r() { openscad --hardwarnings "$@"; }
-          r -D 'part="post"' -D 'piece=0' -o post-lower.stl rack-frame.scad
-          r -D 'part="post"' -D 'piece=1' -o post-upper.stl rack-frame.scad
-          r -D 'part="cross-beam"' -o cross-beam-top.stl rack-frame.scad
-          r -D 'part="cross-beam"' -D 'base=true' -o cross-beam-base.stl rack-frame.scad
-          r -D 'part="side-beam"' -o side-beam-top.stl rack-frame.scad
-          r -D 'part="side-beam"' -D 'grip=false' -o side-beam-base.stl rack-frame.scad
-          r -D 'part="top-plate"' -o top-plate-grill-logo.stl rack-frame.scad
-          r -D 'part="top-plate"' -D 'top_style="logo"' -o top-plate-logo.stl rack-frame.scad
-          r -D 'part="base-plate"' -o base-plate.stl rack-frame.scad
-          r -D 'part="side-panel"' -o side-panel-magnet.stl rack-frame.scad
-          r -D 'part="side-panel"' -D 'side="bolt"' -o side-panel-bolt.stl rack-frame.scad
-          r -D 'part="hp-front"' -o hp-front.stl rack-frame.scad
-          r -D 'part="rail"' -o rail-hp-mini.stl rack-frame.scad
-          r -D 'part="rail"' -D 'device=""' -o rail-kit.stl rack-frame.scad
-          r -D 'part="device-shelf"' -D 'device="nuc"' -o shelf-nuc.stl rack-frame.scad
-          r -D 'part="blank"' -D 'n=1' -o blank-1u.stl rack-frame.scad
-          r -D 'part="blank"' -D 'n=2' -o blank-2u.stl rack-frame.scad
-          openscad -D 'part="post"' -o /tmp/bom.stl rack-frame.scad 2>&1 | grep BOM
-          ls -l *.stl
-      - name: The website only uses options that exist in the model
-        working-directory: .
-        run: python3 site/check-params.py
+      - name: Every part renders and every fit check passes (same script as local runs)
+        run: OUT=. ./check.sh
       - name: Preview images of the assembled rack
         run: |
           for v in "front:62,0,28:true" "open:62,0,28:false" "back:62,0,208:true"; do
@@ -132,57 +109,6 @@ jobs:
         with:
           name: previews
           path: hardware/3d-prints/*.png
-      - name: Other heights pass the fit checks too (4, 5, 6, 10U)
-        run: |
-          for h in 4 5 6 10; do
-            openscad --hardwarnings -D "rack_u=$h" -D 'layout=[["blank",1]]' -D 'part="side-panel"' -D 'detail=false' -o "/tmp/side-${h}u.stl" rack-frame.scad
-            echo "${h}U: ok"
-          done
-      - name: Assembly checks (trays vs frame, screw holes line up, trays stack)
-        run: |
-          for check in frame screws joints parts stack; do
-            openscad -D "check=\"$check\"" -o /tmp/check.stl fit-check.scad 2>&1 | tee /tmp/check.log
-            if ! grep -q 'top level object is empty' /tmp/check.log; then
-              python3 overlap-report.py /tmp/check.stl || { echo "FAIL: $check (parts overlap)"; exit 1; }
-            fi
-            echo "ok: $check"
-          done
-      - name: Mixed devices fit too (NUC and Pi shelves, Lenovo, HP, custom box)
-        run: |
-          mix='layout=[["blank",1],["nuc"],["pi"],["lenovo-tiny"],["hp-mini"],["custom"]]'
-          for check in frame screws; do
-            openscad -D 'rack_u=10' -D "$mix" -D "check=\"$check\"" -o /tmp/check.stl fit-check.scad 2>&1 | tee /tmp/check.log
-            if grep -q 'ERROR' /tmp/check.log; then echo "FAIL: $check (model error)"; exit 1; fi
-            if ! grep -q 'top level object is empty' /tmp/check.log; then
-              python3 overlap-report.py /tmp/check.stl || { echo "FAIL: mixed $check (parts overlap)"; exit 1; }
-            fi
-            echo "ok: mixed $check"
-          done
-      - name: Every design preset holds together (joints, parts)
-        run: |
-          for u in 8 5; do   # magnet panels: their pins sit in the posts' side-bolt holes (5U has a 2U piece)
-            check=parts
-            openscad -D 'side="magnet"' -D "rack_u=$u" -D 'layout=[["blank",1]]' -D "check=\"$check\"" -o /tmp/check.stl fit-check.scad 2>&1 | tee /tmp/check.log
-            if ! grep -q 'top level object is empty' /tmp/check.log; then python3 overlap-report.py /tmp/check.stl || { echo "FAIL: magnet $check"; exit 1; }; fi
-            echo "ok: magnet ${u}U $check"
-          done
-          for preset in monolith studio; do
-            for check in joints parts; do
-              openscad -D "preset=\"$preset\"" -D "check=\"$check\"" -o /tmp/check.stl fit-check.scad 2>&1 | tee /tmp/check.log
-              if grep -q 'ERROR' /tmp/check.log; then echo "FAIL: $preset $check (model error)"; exit 1; fi
-              if ! grep -q 'top level object is empty' /tmp/check.log; then
-                python3 overlap-report.py /tmp/check.stl || { echo "FAIL: $preset $check (parts overlap)"; exit 1; }
-              fi
-              echo "ok: $preset $check"
-            done
-          done
-      - name: The checks can fail (control overlap, too-small printer)
-        run: |
-          openscad -D 'check="control"' -o /tmp/control.stl fit-check.scad 2>&1 | tee /tmp/control.log
-          if grep -q 'top level object is empty' /tmp/control.log || python3 overlap-report.py /tmp/control.stl; then echo "control overlap not detected"; exit 1; fi
-          if openscad --hardwarnings -D 'bed=[180,180,180]' -D 'part="hp-front"' -o /tmp/x.stl rack-frame.scad 2>/dev/null; then
-            echo "expected a 180 mm bed to be rejected"; exit 1
-          fi
       - uses: actions/upload-artifact@v4
         with:
           name: stl

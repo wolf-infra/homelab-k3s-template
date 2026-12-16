@@ -17,7 +17,7 @@
 //   openscad rack-frame.scad      # coloured preview of the whole rack
 include <rack-lib.scad>
 
-part = "assembly"; // [assembly, preview-frame, preview-panels, preview-gear, preview-devices, post, cross-beam, side-beam, top-plate, base-plate, side-panel, device-front, rail, device-shelf, hp-front, blank, switch-tray, rear-cover, filter-retainer, foot, cassette, fit-test]
+part = "assembly"; // [assembly, preview-frame, preview-plates, preview-sides, preview-rear, preview-fronts, preview-rails, preview-devices, post, cross-beam, side-beam, top-plate, base-plate, side-panel, device-front, rail, device-shelf, hp-front, blank, switch-tray, rear-cover, filter-retainer, foot, cassette, fit-test]
 device = "hp-mini"; // device-front / rail / device-shelf: which device ("" = a frame-kit rail)
 piece = 0;         // post / side-panel / cassette: which piece, 0 = bottom; device-front: which U
 right = false;     // post, hp-ledge: right-hand version (mirrored)
@@ -68,8 +68,11 @@ else if (part == "fit-test") {
 }
 // Preview groups for the web configurator (one STL per colour)
 else if (part == "preview-frame") { posts(); frames(); logo_placed(); feet(); layout_logo(); caps_placed(); }
-else if (part == "preview-panels") { plates(); if (show_sides) side_panels(); rear_covers(); }
-else if (part == "preview-gear") { layout_gear($no_logo = true); if (switch_tray) translate([0, 0, (rack_u - 1) * u]) switch_tray(); }
+else if (part == "preview-plates") plates();
+else if (part == "preview-sides") side_panels();
+else if (part == "preview-rear") rear_covers();
+else if (part == "preview-fronts") layout_gear($no_logo = true, $gear = "fronts");
+else if (part == "preview-rails") { layout_gear($gear = "rails"); if (switch_tray) translate([0, 0, (rack_u - 1) * u]) switch_tray(); }
 else if (part == "preview-devices") { layout_devices(); if (switch_tray) translate([(W - sw[0]) / 2, rear_y + post_d - sw_recess - sw[1], (rack_u - 1) * u + z0 + 2.4]) cube(sw); }
 else {
   color(cream) { posts(); frames(); logo_placed(); feet(); layout_logo(); caps_placed(); }

@@ -224,17 +224,23 @@ function material(group) {
   return new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, metalness: 0.05 });
 }
 function recolor() { for (const [g, m] of Object.entries(meshes)) m.material.color.set(g === "frame" ? state.colors.frame : g === "devices" ? "#1A1B1D" : state.colors.panel); }
+// What the viewer shows: each group is its own OpenSCAD render, made only while it's shown.
+const GROUPS = [["frame", "Frame"], ["plates", "Top + base"], ["sides", "Side panels"], ["rear", "Rear covers"],
+  ["fronts", "Faceplates"], ["rails", "Rails + trays"], ["devices", "Devices"]];
+const shown = new Set(GROUPS.map(([g]) => g));
+const meshKey = {};   // group -> the options its mesh was rendered with
 function setMesh(group, stl) {
   if (meshes[group]) { scene.remove(meshes[group]); meshes[group].geometry.dispose(); delete meshes[group]; }
   if (!stl) return;
   const geom = loader.parse(stl.buffer.slice(stl.byteOffset, stl.byteOffset + stl.byteLength));
   geom.computeVertexNormals();
   meshes[group] = new THREE.Mesh(geom, material(group));
+  meshes[group].visible = shown.has(group);
   scene.add(meshes[group]);
 }
 function frameCamera() {
   const box = new THREE.Box3();
-  Object.values(meshes).forEach((m) => box.expandByObject(m));
+  Object.values(meshes).filter((m) => m.visible).forEach((m) => box.expandByObject(m));
   if (box.isEmpty()) return;
   const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length();
   controls.target.copy(c);
@@ -255,7 +261,8 @@ let generation = 0;
 async function renderPreview() {
   const gen = ++generation;
   const fast = $("fast").checked;
-  const groups = ["frame", "panels", "gear", ...($("show-devices").checked ? ["devices"] : [])];
+  const key = JSON.stringify(scadParams({ detail: !fast }));
+  const groups = GROUPS.map(([g]) => g).filter((g) => shown.has(g) && meshKey[g] !== key);
   const errors = new Set();
   let bom = "";
   setStatus("Rendering…");
@@ -267,9 +274,9 @@ async function renderPreview() {
     (r.errors || []).forEach((e) => errors.add(e));
     if (r.bom) bom = r.bom;
     setMesh(g, r.ok ? r.stl : null);
+    meshKey[g] = key;
     if (!framed && r.ok) frameCamera();
   }
-  if (!$("show-devices").checked) setMesh("devices", null);
   $("rerender").disabled = false;
   showErrors([...errors]);
   $("bom").textContent = bom ? bom.replace(/^BOM /, "") : "–";
@@ -407,7 +414,15 @@ function changed(rebuildControls = false) {
   timer = setTimeout(renderPreview, 500);
 }
 $("fast").addEventListener("change", () => renderPreview());
-$("show-devices").addEventListener("change", () => renderPreview());
+for (const [g, label] of GROUPS) {
+  const box = el("input", { type: "checkbox", checked: true });
+  box.addEventListener("change", () => {
+    if (box.checked) shown.add(g); else shown.delete(g);
+    if (meshes[g]) meshes[g].visible = box.checked;
+    renderPreview();   // renders only a group that's shown but out of date
+  });
+  $("show").append(el("label", { className: "chip" }, box, " " + label));
+}
 $("rerender").addEventListener("click", () => renderPreview());
 
 function el(tag, props = {}, ...kids) {

@@ -662,9 +662,11 @@ module device_shelf(name, i = 0) {
 // A device at rack U i: faceplate, rails (+ shelf for narrow devices).
 module device_set(name, i = 3) {
   d = device(name);
-  translate([0, 0, i * u]) device_front(name);
-  rail_pair(i, dev_rest(d), dev_wide(d) ? plate_t + gap + d[1] + 0.5 : undef, !dev_wide(d));
-  if (!dev_wide(d)) device_shelf(name, i);
+  if (is_undef($gear) || $gear == "fronts") translate([0, 0, i * u]) device_front(name);
+  if (is_undef($gear) || $gear == "rails") {
+    rail_pair(i, dev_rest(d), dev_wide(d) ? plate_t + gap + d[1] + 0.5 : undef, !dev_wide(d));
+    if (!dev_wide(d)) device_shelf(name, i);
+  }
 }
 
 // Backwards-compatible name (HP Mini faceplate)
@@ -699,17 +701,19 @@ module layout_screws() {
 
 fill_u = fill_blanks ? rack_u - layout_u : 0;
 
+// $gear = "fronts" (faceplates and blanks) or "rails" (rails and shelves) draws one kind only
 module layout_gear() {
-  if (fill_u > 0) translate([0, 0, layout_u * u]) blank(fill_u);   // filler: 1U blanks
+  fronts = is_undef($gear) || $gear == "fronts";
+  if (fronts && fill_u > 0) translate([0, 0, layout_u * u]) blank(fill_u);   // filler: 1U blanks
   layout_items();
-  for (k = kit_us) rail_pair(k);
+  if (is_undef($gear) || $gear == "rails") for (k = kit_us) rail_pair(k);
 }
 logo_blank = front_logo ? max([-1, for (i = [0 : max(len(layout) - 1, 0)]) if (len(layout) > 0 && layout[i][0] == "blank") i]) : -1;
 
 module layout_items() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {
   it = layout[i];
   translate([0, 0, layout_at(i) * u]) {
-    if (it[0] == "blank") blank(item_u(it), i == logo_blank);
+    if (it[0] == "blank") { if (is_undef($gear) || $gear == "fronts") blank(item_u(it), i == logo_blank); }
     else if (it[0] != "empty") translate([0, 0, -layout_at(i) * u]) device_set(it[0], layout_at(i));
   }
 }

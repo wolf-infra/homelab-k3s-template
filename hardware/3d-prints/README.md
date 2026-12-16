@@ -99,8 +99,9 @@ each other, and stacking. CI also confirms the checks can catch a real collision
 
 1. Press a square nut into every pocket of the nut cassettes and slide each cassette into the
    channel behind its post's rack holes. The first cassette runs 1U past the splice, so slide it
-   into the lower piece and let it stand proud. The only other nuts are the corner slots at
-   the post ends.
+   into the lower piece and let it stand proud. The corner nuts drop into L-shaped pockets
+   and slide under their wall: A through the post's end face, B through the extension's bay
+   face. The beams cover both openings, so no face of the rack shows a nut slot.
 2. Splice the post pieces: tongue into socket, over the standing cassette. The frame rails in
    the U either side of the joint tie it: each rail end has a spigot that drops into the post's
    rail socket and one screw into the cassette's middle nut.

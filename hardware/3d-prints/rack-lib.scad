@@ -347,12 +347,16 @@ module post_piece(n = seg_max, bottom = true, top = true) {
     for (e = ends) {
       ez = e == 1 ? n * u : 0;
       dir = e == 1 ? -1 : 1;
-      // A: cross beam screw, vertical, nut under a 3 mm end wall (enters from the inner face)
-      translate([a_x, a_y, ez + dir * (wall + nut_t / 2)]) translate([-nut_w / 2, -nut_w / 2, -nut_t / 2]) cube([post_w, nut_w, nut_t]);
+      // A: cross beam screw, vertical. The nut drops in through the end face beside its spot and
+      // slides under the 3 mm end wall: the opening is under the cross beam, the faces stay closed.
+      translate([a_x - nut_w / 2, a_y - nut_w / 2, e == 1 ? ez - wall - nut_t : ez + wall]) cube([nut_w, nut_w, nut_t]);
+      translate([a_x + nut_w / 2 - 0.01, a_y - nut_w / 2, e == 1 ? ez - wall - nut_t : ez - 1]) cube([nut_w + 0.01, nut_w, wall + nut_t + 1]);
       translate([a_x, a_y, e == 1 ? ez - deep : -1]) cylinder(d = bolt_hole, h = deep + 1);
-      // B: side beam screw, through the extension's 3 mm bay-face wall; nut from the inner face
+      // B: side beam screw, through the extension's 3 mm bay-face wall. The nut goes in through the
+      // bay face beside the wall and slides under it: the side beam's end covers the opening.
       bz = ez - dir * b_z;
-      translate([b_x - nut_w / 2, post_d - wall - nut_t, bz - nut_w / 2]) cube([post_w, nut_t, nut_w]);
+      translate([b_x - nut_w / 2, post_d - wall - nut_t, bz - nut_w / 2]) cube([nut_w, nut_t, nut_w]);
+      translate([b_x - 1.5 * nut_w, post_d - wall - nut_t, bz - nut_w / 2]) cube([nut_w + 0.01, wall + nut_t + 1, nut_w]);
       translate([b_x, post_d + 1, bz]) rotate([90, 0, 0]) cylinder(d = bolt_hole, h = deep + 1);
       // plate rebate continues across the extension's inner top edge
       translate([post_w - 3, cb - 1, e == 1 ? ez + beam_h - 3 : ez - beam_h - 1]) cube([4, post_d - cb + 2, 4]);
@@ -397,9 +401,9 @@ module cassette(n) difference() {
 // Top frame in local coordinates (z = 0 sits on the posts). At each corner the side beam is a
 // 3 mm lap on the post and the cross beam sits on it with a 3 mm flange at the bottom of a
 // counterbore: one M6 x 12 clamps both into the post's corner nut.
-a_x = 12; a_y = 14.6;   // cross beam screw, in post coordinates (its nut clears the rack nut channel by 1 mm)
+a_x = 7.2; a_y = 14.8;  // cross beam screw, in post coordinates (its nut and drop-in pocket keep 1.2 mm walls)
 peg = [5, 5];           // beam registration peg, in post coordinates
-b_x = 15; b_z = 7;      // side beam screw: x in the post, height inside the frame band (in the post extension)
+b_x = 17; b_z = 7;      // side beam screw: x in the post, height inside the frame band (in the post extension)
 corner_pts = [for (x = [a_x, W - a_x], y = [front_y + a_y, rear_y + post_d - a_y]) [x, y]];
 
 // Frame corners: the cross beam (front/back) sits on the front cb mm of each post top and is
@@ -415,7 +419,7 @@ module cross_beam(y, base = false) {
     for (p = corner_pts) if (abs(p[1] - (front ? front_y : rear_y + post_d) ) < cb) {
       translate([p[0], p[1], -1]) cylinder(d = bolt_hole, h = beam_h + 2);
       translate([p[0], p[1], flange]) cylinder(d = head_d, h = beam_h);
-      translate([p[0], p[1], beam_h - 0.6]) cylinder(d1 = head_d, d2 = head_d + 1.2, h = 0.61, $fn = 48);  // chamfered mouth
+      translate([p[0], p[1], beam_h - 0.6]) cylinder(d1 = head_d, d2 = head_d + 0.8, h = 0.61, $fn = 48);  // chamfered mouth
     }
     translate([post_w - 3, front ? front_y + cb - 3 : rear_y + post_d - cb - 0.01, rz - (base ? 1 : 0)]) cube([inner_w + 6, 3.01, 4]);
     for (x = [peg[0], W - peg[0]]) translate([x, front ? front_y + peg[1] : rear_y + post_d - peg[1], -1])

@@ -23,6 +23,7 @@ right = false;     // post, hp-ledge: right-hand version (mirrored)
 grip = true;       // side-beam: finger grip (top frame) or plain (base)
 base = false;      // cross-beam: base version (plate rebate on the inner face, pull groove)
 logo = false;      // blank: with the front logo
+splice = false;    // rail: for the first U of an upper post piece (clears the splice screw heads)
 n = 1;             // blank: height in U
 show_sides = true; // assembly: show the side panels
 
@@ -42,7 +43,7 @@ else if (part == "base-plate") { if (fan == "base") base_plate_fan(); else base_
 else if (part == "side-panel") side_panel(segs[piece], piece);
 else if (part == "device-front") device_front(device);
 else if (part == "rail") let(d = device == "" ? undef : device(device))   // printed lying on the web's flat outer face
-  m(right) translate([0, 0, -10]) rotate([0, -90, 0]) translate([0, -rail_y0, -z0]) rail(0, is_undef(d) ? pc_lift : dev_rest(d), is_undef(d) || !dev_wide(d) ? undef : plate_t + gap + d[1] + 0.5, !is_undef(d) && !dev_wide(d));
+  m(right) translate([0, 0, -10]) rotate([0, -90, 0]) translate([0, -rail_y0, -z0]) rail(0, is_undef(d) ? pc_lift : dev_rest(d), is_undef(d) || !dev_wide(d) ? undef : plate_t + gap + d[1] + 0.5, !is_undef(d) && !dev_wide(d), splice);
 else if (part == "device-shelf") translate([0, -rail_y0, 0]) device_shelf(device);
 else if (part == "hp-front") hp_front();
 else if (part == "blank") blank(n, logo);

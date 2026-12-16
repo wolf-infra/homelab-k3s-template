@@ -290,6 +290,13 @@ function segs() {
 }
 function partsList() {
   const s = segs(), list = [];
+  // Rails in the first U of an upper post piece clear the splice screw heads: a separate print.
+  const spliceU = s.map((_, i) => s.slice(0, i).reduce((a, b) => a + b, 0)).slice(1);
+  const rails = (name, qty, device, splice) => {
+    const tag = splice ? " (splice U)" : "";
+    list.push({ name: `${name}, left${tag}`, qty, params: { part: "rail", device, right: false, splice } });
+    list.push({ name: `${name}, right${tag}`, qty, params: { part: "rail", device, right: true, splice } });
+  };
   s.forEach((n, i) => {
     list.push({ name: `Post, ${n}U piece ${i + 1}, left`, qty: 2, params: { part: "post", piece: i, right: false } });
     list.push({ name: `Post, ${n}U piece ${i + 1}, right`, qty: 2, params: { part: "post", piece: i, right: true } });
@@ -301,14 +308,17 @@ function partsList() {
   list.push({ name: "Top plate", qty: 1, params: { part: "top-plate" } });
   list.push({ name: state.fan === "base" ? "Base plate (fan)" : "Base plate", qty: 1, params: { part: "base-plate" } });
   if (state.side !== "none") s.forEach((n, i) => list.push({ name: `Side panel, ${n}U piece ${i + 1}`, qty: 2, params: { part: "side-panel", piece: i } }));
-  const counts = {};
+  const counts = {}, devAt = [];
+  let pos = 0;
+  state.layout.forEach((r) => { devAt.push({ k: r[0], at: pos }); pos += rowU(r); });
   state.layout.forEach((r) => { const k = r[0] === "blank" ? `blank-${r[1] || 1}` : r[0]; counts[k] = (counts[k] || 0) + 1; });
   for (const [k, q] of Object.entries(counts)) {
     if (k === "empty") continue;
     if (k.startsWith("blank-")) { const n = Number(k.split("-")[1]); list.push({ name: `Blank, ${n}U`, qty: q, params: { part: "blank", n } }); continue; }
     list.push({ name: `${DEVICES[k]}: faceplate`, qty: q, params: { part: "device-front", device: k } });
-    list.push({ name: `${DEVICES[k]}: rail, left`, qty: q, params: { part: "rail", device: k, right: false } });
-    list.push({ name: `${DEVICES[k]}: rail, right`, qty: q, params: { part: "rail", device: k, right: true } });
+    const sq = devAt.filter((d) => d.k === k && spliceU.includes(d.at)).length;
+    if (q - sq) rails(`${DEVICES[k]}: rail`, q - sq, k, false);
+    if (sq) rails(`${DEVICES[k]}: rail`, sq, k, true);
     if (!["hp-mini", "lenovo-tiny", "dell-micro"].includes(k)) list.push({ name: `${DEVICES[k]}: drop-in shelf`, qty: q, params: { part: "device-shelf", device: k } });
   }
   const used = state.layout.reduce((a, r) => a + rowU(r), 0);
@@ -331,11 +341,10 @@ function partsList() {
   let at = 0; const deviceU = [];
   state.layout.forEach((r) => { if (r[0] !== "blank" && r[0] !== "empty") deviceU.push(at); at += rowU(r); });
   const mid = Math.floor(state.rack_u / 2);
-  const kit = [mid - 1, mid].filter((k) => k > 0 && k < state.rack_u - 1 && !deviceU.includes(k)).length;
-  if (kit) {
-    list.push({ name: "Frame rail, left (keeps the empty frame stiff)", qty: kit, params: { part: "rail", device: "", right: false } });
-    list.push({ name: "Frame rail, right", qty: kit, params: { part: "rail", device: "", right: true } });
-  }
+  const kitU = [mid - 1, mid].filter((k) => k >= 0 && k < state.rack_u && !deviceU.includes(k));
+  const ks = kitU.filter((k) => spliceU.includes(k)).length;
+  if (kitU.length - ks) rails("Frame rail (keeps the empty frame stiff)", kitU.length - ks, "", false);
+  if (ks) rails("Frame rail (keeps the empty frame stiff)", ks, "", true);
   if (state.rear === "cover") s.forEach((n, i) => list.push({ name: `Rear cover, piece ${i + 1}`, qty: 1, params: { part: "rear-cover", piece: i } }));
   return list;
 }

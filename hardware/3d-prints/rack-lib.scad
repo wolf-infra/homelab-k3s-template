@@ -583,7 +583,8 @@ function piece_of(i) = max([for (p = [0 : n_seg - 1]) if (seg_start[p] <= i) p])
 function rail_zs(i) = let(p = piece_of(i)) rail_zs_local(segs[p], i - seg_start[p], p == n_seg - 1, p == 0);
 function splice_u(i) = let(p = piece_of(i)) p > 0 && i == seg_start[p];   // first U of an upper post piece
 
-module rail(i, rest = pc_lift, stop_y = undef, shelf = false) {
+module rail(i, rest = pc_lift, stop_y = undef, shelf = false, splice) {
+  sp = is_undef(splice) ? splice_u(i) : splice;   // first U of an upper post piece: clear the splice heads
   zb = i * u;
   L = rail_y1 - rail_y0;
   difference() {
@@ -603,8 +604,9 @@ module rail(i, rest = pc_lift, stop_y = undef, shelf = false) {
       translate([0, end == 0 ? yf + flange : yf - flange - 12, 0]) hull() for (z = rail_z)
         translate([rail_sx, 0, zb + z]) rotate([-90, 0, 0]) cylinder(d = head_d + 0.4, h = 12, $fn = 40);
     }
-    // clearance for the splice screw heads on the bay faces
-    for (y = [rail_y0 - 1, rail_y1 - 3.6], z = splice_z) translate([b_x, y, zb + z]) rotate([-90, 0, 0]) cylinder(d = head_d + 1, h = 4.6);
+    // clearance for the splice screw heads on the bay faces (only that U's rails: elsewhere the
+    // floor stays whole under the lower screw)
+    if (sp) for (y = [rail_y0 - 1, rail_y1 - 3.6], z = splice_z) translate([b_x, y, zb + z]) rotate([-90, 0, 0]) cylinder(d = head_d + 1, h = 4.6);
     // a row of hexagons in the web: lighter, easy to grip, same language as the vents
     nh = floor((rail_y1 - rail_y0 - 52) / 21) + 1;   // as many as fit, centred
     for (k = [0 : nh - 1]) translate([9, (rail_y0 + rail_y1) / 2 + (k - (nh - 1) / 2) * 21, zb + z0 + 17]) rotate([0, 90, 0]) rotate(30) {

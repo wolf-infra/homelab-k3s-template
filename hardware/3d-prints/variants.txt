@@ -1,7 +1,7 @@
 # name|camera|options
 corner-classic|corner|-D 'preset="classic"'
 rail-kit|front|-D 'part="rail"' -D 'device=""'
+rail-splice|front|-D 'part="rail"' -D 'device=""' -D 'splice=true'
 rail-hp|top|-D 'part="rail"'
-rail-ends|rear|-D 'preset="classic"' -D 'side="none"'
 classic-open|back|-D 'preset="classic"' -D 'side="none"'
 full-rack|front|-D 'preset="classic"' -D 'layout=[["blank",2],["hp-mini"],["hp-mini"],["hp-mini"],["hp-mini"],["hp-mini"],["blank",1]]'

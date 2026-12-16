@@ -43,13 +43,13 @@ else if (part == "base-plate") { if (fan == "base") base_plate_fan(); else base_
 else if (part == "side-panel") side_panel(segs[piece], piece);
 else if (part == "device-front") device_front(device, piece);
 else if (part == "rail") let(d = device == "" ? undef : device(device))   // printed lying on the web's flat outer face
-  m(right) translate([0, 0, -10]) rotate([0, -90, 0]) translate([0, -rail_y0, -z0]) rail(0, is_undef(d) ? pc_lift : dev_rest(d), is_undef(d) || !dev_wide(d) ? undef : plate_t + gap + d[1] + 0.5, !is_undef(d) && !dev_wide(d));
+  m(right) translate([0, 0, -web_x]) rotate([0, -90, 0]) translate([0, -rail_y0, -z0]) rail(0, is_undef(d) ? pc_lift : dev_rest(d), is_undef(d) || !dev_wide(d) ? undef : plate_t + gap + d[1] + 0.5, !is_undef(d) && !dev_wide(d));
 else if (part == "device-shelf") translate([0, -rail_y0, 0]) device_shelf(device);
 else if (part == "hp-front") hp_front();
 else if (part == "blank") blank(1, logo);
 else if (part == "switch-tray") switch_tray();
 else if (part == "rear-cover") rear_cover(1, slot);
-else if (part == "cassette") cassette(segs[piece]);
+else if (part == "cassette") cassette(cas_u(piece));
 else if (part == "filter-retainer") filter_retainer([plate_in[0] + 6 - 28, plate_in[1] + 6 - 28]);
 else if (part == "foot") foot();
 else if (part == "cap") cap();

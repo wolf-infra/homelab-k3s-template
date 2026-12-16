@@ -98,10 +98,12 @@ each other, and stacking. CI also confirms the checks can catch a real collision
 ## Assembly order
 
 1. Press a square nut into every pocket of the nut cassettes and slide each cassette into the
-   channel behind its post's rack holes, from the piece end (the cross beams or the next piece
-   close it). The other nuts slide in from the inner face: the corner slots at the post ends,
-   the rail slots and the splice slots in each lower piece's tongue.
-2. Splice the post pieces: tongue into socket, then one screw through the back wall.
+   channel behind its post's rack holes. The first cassette runs 1U past the splice, so slide it
+   into the lower piece and let it stand proud. The only other nuts are the corner slots at
+   the post ends.
+2. Splice the post pieces: tongue into socket, over the standing cassette. The frame rails in
+   the U either side of the joint tie it: each rail end has a spigot that drops into the post's
+   rail socket and one screw into the cassette's middle nut.
 3. Base frame: screw the cross beams down into the posts' bottom corners (A). Then fit the side
    beams, with their noses in the cross beams' notches, and screw their tabs to the posts (B).
    The base plate drops into its rebate first.

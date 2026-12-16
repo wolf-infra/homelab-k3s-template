@@ -306,7 +306,12 @@ function partsList() {
   list.push({ name: "Top plate", qty: 1, params: { part: "top-plate" } });
   list.push({ name: state.fan === "base" ? "Base plate (fan)" : "Base plate", qty: 1, params: { part: "base-plate" } });
   if (state.side !== "none") s.forEach((n, i) => list.push({ name: `Side panel, ${n}U piece ${i + 1}`, qty: 2, params: { part: "side-panel", piece: i } }));
-  s.forEach((n, i) => list.push({ name: `Nut cassette, ${n}U (rack nuts, one per post piece)`, qty: 4, params: { part: "cassette", piece: i } }));
+  // Nut cassettes run 1U past each splice (cas_u in rack-lib.scad)
+  const starts = s.map((_, i) => s.slice(0, i).reduce((a, b) => a + b, 0));
+  s.forEach((_, i) => {
+    const n = (i === s.length - 1 ? state.rack_u : starts[i + 1] + 1) - (i === 0 ? 0 : starts[i] + 1);
+    list.push({ name: `Nut cassette ${i + 1}, ${n}U (one per post)`, qty: 4, params: { part: "cassette", piece: i } });
+  });
   // Every plate is 1U (printed on the diagonal): n U of blanks = n plates, 2U devices get one plate per U
   const counts = {}, devU = {};
   let blanks = 0;
@@ -329,11 +334,12 @@ function partsList() {
   if (state.filters) list.push({ name: "Filter frame (top/base)", qty: 2, params: { part: "filter-retainer" } });
   if (state.feet_h > 0) list.push({ name: "Foot", qty: 4, params: { part: "foot" } });
   list.push({ name: "Corner screw cap (top frame)", qty: 4, params: { part: "cap" } });
-  // The frame always has rail pairs in its two middle U; devices there bring their own (same rule as kit_us).
+  // Frame rail pairs in the U either side of every splice, or the middle two; devices there bring their own (kit_us).
   let at = 0; const deviceU = [];
   state.layout.forEach((r) => { if (r[0] !== "blank" && r[0] !== "empty") deviceU.push(at); at += rowU(r); });
   const mid = Math.floor(state.rack_u / 2);
-  const kitU = [mid - 1, mid].filter((k) => k >= 0 && k < state.rack_u && !deviceU.includes(k));
+  const kitAt = s.length > 1 ? starts.slice(1).flatMap((j) => [j - 1, j]) : [mid - 1, mid];
+  const kitU = kitAt.filter((k) => k >= 0 && k < state.rack_u && !deviceU.includes(k));
   if (kitU.length) rails("Frame rail (keeps the empty frame stiff)", kitU.length, "");
   if (state.rear === "cover") {
     list.push({ name: "Rear cover, 1U with cable slots", qty: s.length, params: { part: "rear-cover", slot: true } });

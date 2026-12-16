@@ -38,9 +38,7 @@ inner_w = standard == "10inch" ? 222.25 : narrow_w;
 post_w = 24;           // post width (x)
 post_d = 30;           // post depth (y)
 cb = 21;               // how far the cross beams cover the post ends (the post extension takes the rest)
-tongue = 27.5;         // splice tongue length (two screws)
-rail_z = [11, 33.45];   // rail end screws inside each U (dropped where the corner or splice slots are)
-rail_sx = 17;           // rail end screws, x in post coordinates (2 mm walls round the heads)
+tongue = 13.5;         // splice tongue length: locates the pieces (the cassettes and the joint rails tie them)
 corner_r = pick(3, 3, 4); // outer rounding on posts and beams (inner edges stay 1 mm)
 lip = true;            // lips beside the faceplates: part of the shared frame (stiffer, guards the plate edges)
 beam_h = 14;           // top and base frame height
@@ -170,6 +168,7 @@ assert(fits_bed([rack_d - 2 * post_d, post_w], beam_h), str("side beam (", rack_
 assert(fits_bed(plate_in + [6, 6], 3), "top/base plate doesn't fit the printer");
 assert(fits_bed([side_len, seg_max * u], side_t), str("side panel (", side_len, " mm) doesn't fit: lower rack_d or seg_max"));
 assert(fits_bed([plate_w, u], plate_t), "1U faceplate doesn't fit the printer: lower narrow_w");
+assert(fits_bed([(seg_max + 1) * u, cas_w], cas_t), "nut cassette doesn't fit the printer: lower seg_max");
 assert(hole_x + cas_w / 2 + 0.2 + 1.6 <= post_w, "the rack nut channel needs a 1.6 mm wall to the inner face: widen plate_w");
 assert(hole_x + bolt_hole / 2 <= post_w - 1 && hole_x - bolt_hole / 2 - px >= 3, "rack holes must land on the posts, 3 mm from the faceplate edge");
 assert(fits_bed([plate_w, panel_h], plate_t + 30), "HP faceplate doesn't fit the printer");
@@ -358,24 +357,16 @@ module post_piece(n = seg_max, bottom = true, top = true) {
       // plate rebate continues across the extension's inner top edge
       translate([post_w - 3, cb - 1, e == 1 ? ez + beam_h - 3 : ez - beam_h - 1]) cube([4, post_d - cb + 2, 4]);
     }
-    // splice, upper piece: socket at the bottom, open on the inner face; two screws through the back wall
+    // splice, upper piece: socket at the bottom (the tongue fills it flush with the inner face)
     if (!bottom) {
       translate([6, 11, -1]) cube([post_w + 1, sock_y - 11, tongue + 1]);
       translate([5.6, 10.6, -1]) cube([post_w + 1, sock_y - 10.2, 1.4]);  // entry chamfer
-      for (z = splice_z) translate([b_x, post_d + 1, z]) rotate([90, 0, 0]) {
-        cylinder(d = bolt_hole, h = post_d + 2 - sock_y);
-        cylinder(d = head_d, h = 1 + head_h);              // heads flush with the bay face: rails need no pocket
-      }
     }
-    // splice, lower piece: two nut slots in the tongue (open on the inner face) behind its 3 mm back wall
-    if (!top) for (z = splice_z) {
-      translate([b_x - nut_w / 2, sock_y - 0.2 - wall - nut_t, n * u + z - nut_w / 2]) cube([post_w, nut_t, nut_w]);
-      translate([b_x, sock_y, n * u + z]) rotate([90, 0, 0]) cylinder(d = bolt_hole, h = 12);
-    }
-    // rail ends: screws through the 3 mm bay-face wall (hidden inside the cabinet), nuts from the inner face
-    for (k = [0 : n - 1], z = rail_zs_local(n, k, top, bottom)) {
-      translate([rail_sx, post_d + 1, k * u + z]) rotate([90, 0, 0]) cylinder(d = bolt_hole, h = deep + 1);
-      translate([rail_sx - nut_w / 2, post_d - wall - nut_t, k * u + z - nut_w / 2]) cube([post_w, nut_t, nut_w]);
+    // rail sockets in the bay face, one per U at the middle rack hole: the rail's spigot goes in and
+    // its screw reaches the middle nut of the cassette from behind (faceplates use the other two)
+    for (k = [0 : n - 1]) translate([hole_x, post_d + 1, k * u + hole_z[1]]) rotate([90, 0, 0]) {
+      cylinder(r = spig_r + 0.25, h = post_d + 1 - spig_y);
+      cylinder(d = bolt_hole, h = post_d + 1 - wall - cas_t + 1);
     }
     // side panel recess on the outer face: a magnet pocket and a pin hole near each end
     translate([-1, post_d - side_overlap, bottom ? 0 : -1]) cube([side_t + 1, side_overlap + 1, n * u + (bottom ? 0 : 1) + (top ? 0 : 1)]);
@@ -386,18 +377,17 @@ module post_piece(n = seg_max, bottom = true, top = true) {
   }
 }
 
-// Rail screw heights inside U k of an n U post piece: the first U of every piece loses the
-// low screw (corner B slot at the rack bottom, splice socket elsewhere), the rack's top U the high one.
-function rail_zs_local(n, k, top, bottom = false) = k == 0 && !bottom ? [rail_z[1]] : rail_z;  // splice socket fills the low spot
-splice_z = [7.5, 20];   // 2 mm of post below the lower counterbore
-head_h = 3.6;                       // button head (3.3) + 0.3: never proud of the bay face
-sock_y = post_d - head_h - wall;    // splice socket back: a counterbore + 3 mm floor in front of it
+sock_y = post_d - wall;                       // splice socket back
+spig_r = head_d / 2 + 1.2;                    // rail spigot: the screw head inside a 1.2 mm wall
+spig_y = wall + cas_t + 0.4 + 2.6;            // socket floor, post y: 2.6 mm behind the nut channel
 
 // Print orientation: lying on the inner face (no supports, layers along the post).
 module post_print(n, bottom, top) translate([0, 0, post_w]) rotate([0, 90, 0]) post_piece(n, bottom, top);  // $u0 passes through
 
 // Rack nut cassette for an n U post piece: drop a square nut in every pocket, slide it into the
 // channel from the piece end. Printed flat; y runs along the post (0 = 0.2 mm above the piece end).
+// They run 1U past each splice, so they key the joint; the joint rails screw into both sides.
+function cas_u(i) = (i == n_seg - 1 ? rack_u : seg_start[i + 1] + 1) - (i == 0 ? 0 : seg_start[i] + 1);
 module cassette(n) difference() {
   cube([cas_w, n * u - 0.4, cas_t]);
   for (k = [0 : n - 1], z = hole_z) translate([1, k * u + z - 0.2 - cas_pocket / 2, -1]) cube([nut_w, cas_pocket, cas_t + 2]);
@@ -602,34 +592,35 @@ module device_front_whole(name) {
 // stop behind wide devices (or undef). Left rail; the right one is mirrored.
 rail_y0 = front_y + post_d + gap;   // bay face of the front post (+ gap)
 rail_y1 = rear_y - gap;             // bay face of the rear post (- gap)
-function piece_of(i) = max([for (p = [0 : n_seg - 1]) if (seg_start[p] <= i) p]);
-function rail_zs(i) = let(p = piece_of(i)) rail_zs_local(segs[p], i - seg_start[p], p == n_seg - 1, p == 0);
+spig_l = post_d + gap - spig_y - 0.2;   // spigot length, 0.2 mm short of the socket floor
+web_x = hole_x - spig_r;            // the web's outer face lines up with the spigot: the rail prints on it
 
 module rail(i, rest = pc_lift, stop_y = undef, shelf = false) {
   zb = i * u;
   L = rail_y1 - rail_y0;
   difference() {
     union() {
-      translate([10, rail_y0, zb + z0]) cube([3, L, 36]);                              // web (outside the opening)
-      translate([10, rail_y0, zb + rest - 3]) cube([26, L, 3]);                        // flange the device rests on
-      translate([10, rail_y0, zb + z0 + 33]) cube([8, L, 3]);                          // top lip: a C section
-      for (y = [rail_y0, rail_y1 - 12]) translate([10, y, zb + z0]) chamfer_block([14, 12, u - 0.8], 0.8); // end blocks
+      translate([web_x, rail_y0, zb + z0]) cube([3, L, 36]);                           // web (outside the opening)
+      translate([web_x, rail_y0, zb + rest - 3]) cube([36 - web_x, L, 3]);              // flange the device rests on
+      translate([web_x, rail_y0, zb + z0 + 33]) cube([8, L, 3]);                       // top lip: a C section
+      for (y = [rail_y0, rail_y1 - 12]) translate([web_x, y, zb + z0]) chamfer_block([post_w - web_x, 12, u - 0.8], 0.8); // end blocks
+      // spigots into the posts' rail sockets (mid U)
+      for (end = [0, 1]) translate([hole_x, end == 0 ? rail_y0 + 0.01 : rail_y1 - 0.01, zb + hole_z[1]])
+        rotate([end == 0 ? 90 : -90, 0, 0]) cylinder(r = spig_r, h = spig_l + 0.01);
       if (!is_undef(stop_y)) translate([26, stop_y, zb + rest]) cube([10, 3, 10]);     // stop behind the device
     }
-    // end screws: 3 mm floor against the post; both heads sit in one rounded slot open to the
-    // inside, so there are no thin slivers (both holes on every rail: one print fits any U)
-    for (end = [0, 1]) {
-      yf = end == 0 ? rail_y0 : rail_y1;
-      dir = end == 0 ? 1 : -1;
-      for (z = rail_z) translate([rail_sx, yf - dir, zb + z]) rotate([dir * -90, 0, 0]) cylinder(d = bolt_hole, h = flange + 2);
-      translate([0, end == 0 ? yf + flange : yf - flange - 12, 0]) hull() for (z = rail_z)
-        translate([rail_sx, 0, zb + z]) rotate([-90, 0, 0]) cylinder(d = head_d + 0.4, h = 12, $fn = 40);
-    }
+    // one screw per end: through the spigot's 3 mm floor into the cassette's middle nut; the head
+    // goes in (and the hex key reaches it) through the end block
+    for (end = [0, 1]) translate([hole_x, end == 0 ? rail_y0 - spig_l - 1 : rail_y1 + spig_l + 1, zb + hole_z[1]])
+      rotate([end == 0 ? -90 : 90, 0, 0]) {
+        cylinder(d = bolt_hole, h = flange + 2);
+        translate([0, 0, 1 + flange]) cylinder(d = head_d, h = spig_l + 12);
+      }
     // a row of hexagons in the web: lighter, easy to grip, same language as the vents
     nh = floor((rail_y1 - rail_y0 - 52) / 21) + 1;   // as many as fit, centred
-    for (k = [0 : nh - 1]) translate([9, (rail_y0 + rail_y1) / 2 + (k - (nh - 1) / 2) * 21, zb + z0 + 17]) rotate([0, 90, 0]) rotate(30) {
+    for (k = [0 : nh - 1]) translate([web_x - 1, (rail_y0 + rail_y1) / 2 + (k - (nh - 1) / 2) * 21, zb + z0 + 17]) rotate([0, 90, 0]) rotate(30) {
       cylinder(d = 17, h = 5, $fn = 6);
-      // 0.8 mm chamfer on both faces of the web (x 10..13): no sharp edges to grab
+      // 0.8 mm chamfer on both faces of the web: no sharp edges to grab
       translate([0, 0, 0.99]) cylinder(d1 = 17 + 1.85, d2 = 17, h = 0.8, $fn = 6);
       translate([0, 0, 3.21]) cylinder(d1 = 17, d2 = 17 + 1.85, h = 0.8, $fn = 6);
     }
@@ -683,7 +674,9 @@ assert(layout_u <= rack_u, str("the layout needs ", layout_u, " U but the rack h
 
 // Rails: one pair under every device (its first U) + the frame's own kit pairs in the middle.
 device_us = [for (i = [0 : max(len(layout) - 1, 0)]) if (len(layout) > 0 && layout[i][0] != "blank" && layout[i][0] != "empty") layout_at(i)];
-kit_us = [for (k = [floor(rack_u / 2) - 1, floor(rack_u / 2)]) if (k >= 0 && k < rack_u && len([for (d = device_us) if (d == k) 1]) == 0) k];
+// frame kit rails: the U either side of every splice (they tie the joint), or the middle two
+kit_at = n_seg > 1 ? [for (j = [1 : n_seg - 1], k = [seg_start[j] - 1, seg_start[j]]) k] : [floor(rack_u / 2) - 1, floor(rack_u / 2)];
+kit_us = [for (k = kit_at) if (k >= 0 && k < rack_u && len([for (d = device_us) if (d == k) 1]) == 0) k];
 rail_us = concat(device_us, kit_us);
 
 // Every gear screw: faceplates from the front, rail ends from the bay faces.
@@ -694,9 +687,9 @@ module layout_screws() {
         rotate([-90, 0, 0]) cylinder(d = 6, h = bolt_len);
         rotate([90, 0, 0]) cylinder(d = 10.5, h = 3.3);
       }
-  for (i = rail_us, z = rail_zs(i), x = [rail_sx, W - rail_sx]) {
-    translate([x, rail_y0 + flange, i * u + z]) { rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len); rotate([-90, 0, 0]) cylinder(d = 10.5, h = 3.3); }
-    translate([x, rail_y1 - flange, i * u + z]) { rotate([-90, 0, 0]) cylinder(d = 6, h = bolt_len); rotate([90, 0, 0]) cylinder(d = 10.5, h = 3.3); }
+  for (i = rail_us, x = [hole_x, W - hole_x]) {   // heads on the spigot floors
+    translate([x, front_y + spig_y + 0.2 + flange, i * u + hole_z[1]]) { rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len); rotate([-90, 0, 0]) cylinder(d = 10.5, h = 3.3); }
+    translate([x, rear_y + post_d - spig_y - 0.2 - flange, i * u + hole_z[1]]) { rotate([-90, 0, 0]) cylinder(d = 6, h = bolt_len); rotate([90, 0, 0]) cylinder(d = 10.5, h = 3.3); }
   }
 }
 
@@ -903,7 +896,6 @@ module post_screws(n, bottom, top) {
     translate([b_x, post_d + gap + flange, ez - dir * b_z]) rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len);
     translate([b_x, post_d + gap + flange, ez - dir * b_z]) rotate([-90, 0, 0]) cylinder(d = 10.5, h = 3.3);
   }
-  if (!bottom) for (z = splice_z) translate([b_x, post_d - head_h, z]) { rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len); rotate([-90, 0, 0]) cylinder(d = 10.5, h = 3.3); }
 }
 
 module frame_screws() for (i = [0 : n_seg - 1], r = [false, true], rear = [false, true]) {
@@ -916,12 +908,11 @@ module frame_screws() for (i = [0 : n_seg - 1], r = [false, true], rear = [false
 // Bill of materials for the chosen height and options.
 module bom() {
   corner = 16;
-  splice = 8 * (n_seg - 1);
   panels = side == "none" ? 0 : 2 * n_seg;
   plates = sum_to([for (it = layout) it[0] == "empty" ? 0 : 4 * item_u(it)], len(layout));
-  rails = sum_to([for (i = rail_us) 4 * len(rail_zs(i))], len(rail_us));
+  rails = 4 * len(rail_us);
   gear = plates + rails;
-  screws = corner + splice + gear + (switch_tray ? 4 : 0) + 4 * max(fill_u, 0);
+  screws = corner + gear + (switch_tray ? 4 : 0) + 4 * max(fill_u, 0);
   echo(str("BOM ", rack_u, "U: ", screws, " x M6x12 button head + ", screws, " x M6 square nut",
            panels > 0 ? str(", ", panels * 4 * 2, " x 6x2 mm magnets") : "",
            fan == "base" ? ", 1 x 140 mm fan" : ""));

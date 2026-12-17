@@ -120,6 +120,13 @@ plate_t = 3;           // faceplate thickness (the flange at the ears)
 plate_w = standard == "10inch" ? 254 : inner_w + 30; // faceplate width: wide enough that the rack nuts sit inside the posts (every plate is 1U, printed on the diagonal)
 ledge_arm = 75;        // rear ledge reach under the PC
 
+/* [Power + wiring] */
+brick = [106, 47, 28];        // HP 65 W 4.5 mm smart adapter (6H459AA): length, width, thickness
+caddy_bricks = 3;             // bricks in the caddy behind a keystone panel (lengthwise, between dividers)
+brick_bays = ["sg108e"];      // devices whose shelf gets a crosswise brick bay behind the device
+esp_board = [55, 28.5];       // ESP32-DevKitC (or a Pico: [51, 21]) in a cradle at the back of the caddy
+clip_bundle = 12;             // cable clip: bundle diameter
+
 /* [Enclosure + airflow] */
 filters = false;       // filter retainers behind the vents (mesh sheet sandwiched by a clip-in frame)
 filter_t = 1;          // filter sheet thickness: nylon PC dust mesh ~0.5-1 mm
@@ -662,6 +669,12 @@ module device_shelf(name, i = 0) {
     }
     for (x = gx) translate([x, rail_y0, 0]) cube([3, rail_y1 - rail_y0, 8]);          // guides, 0.5 mm clearance
     translate([gx[0], plate_t + gap + d[1] + 1, 0]) cube([gx[1] - gx[0] + 3, 3, 8]);   // stop behind the device
+    // brick bay behind the device (25 mm for its cables first): a crosswise pocket, open at the
+    // ends for the brick's cords
+    if (len([for (b = brick_bays) if (b == name) 1]) > 0) let(by = plate_t + gap + d[1] + 4 + 25, bw = brick[0] + 1, bx = W / 2 - bw / 2) {
+      assert(by + brick[1] + 1 + 2.4 <= rail_y1, str("no room for a power brick behind the ", name));
+      for (y = [by - 2.4, by + brick[1] + 1]) translate([bx, y, 0]) cube([bw, 2.4, 10]);
+    }
     for (x = [30, W - 30], y = [rail_y0 + 20, rail_y1 - 20]) translate([x, y, -3]) cylinder(d = 4, h = 3.01, $fn = 20); // pins
   }
 }
@@ -762,6 +775,48 @@ module keystone_panel() {
 assert(ks_n * ks_pitch <= inner_w - 2, "keystone panel: too many jacks for the opening");
 assert(!led_strip || strip_groove[0] - (ear_x[0] + bolt_hole / 2) >= 1.2 - 1e-6, "status strip groove needs 1.2 mm to the screw hole");
 
+// Brick caddy, on a rail pair in a keystone row: a vented tray holding caddy_bricks power bricks
+// lengthwise between dividers (cords out of both open ends), behind the keystone jacks, and a
+// cradle for the ESP32 at the back. Drops onto the rails' shelf pins like a device shelf.
+module brick_caddy(i = 0) {
+  bw = brick[1] + 1; dt = 2.4;
+  tw = caddy_bricks * bw + (caddy_bricks + 1) * dt;
+  ey = rail_y1 - esp_board[1] - 5;              // ESP32 cradle at the back
+  by = ey - 2 - (brick[0] + 1);                 // bricks in front of it
+  assert(by >= rail_y0 + 25, "brick caddy: no room behind the keystone jacks");
+  assert(tw <= inner_w - 4, "brick caddy: too many bricks for the opening");
+  translate([0, 0, i * u + pc_lift]) {
+    difference() {
+      translate([post_w + 0.5, rail_y0, 0]) cube([inner_w - 1, rail_y1 - rail_y0, 2.4]);
+      if (detail) translate([post_w + 12, by + 8, 0]) hex_field([inner_w - 23, brick[0] - 16], 2.4, 6, $vents = "full", $hex_d = 8);
+    }
+    for (k = [0 : caddy_bricks]) translate([W / 2 - tw / 2 + k * (bw + dt), by, 0]) cube([dt, brick[0] + 1, 14]);  // dividers
+    // ESP32 cradle: low walls, open on the left end for the USB lead
+    translate([W / 2 - esp_board[0] / 2 - 2, ey, 0]) difference() {
+      cube([esp_board[0] + 4, esp_board[1] + 4, 6]);
+      translate([2, 2, 2.39]) cube([esp_board[0], esp_board[1], 6]);
+      translate([-1, 2 + esp_board[1] / 2 - 6, 2.39]) cube([4, 12, 6]);
+    }
+    for (x = [30, W - 30], y = [rail_y0 + 20, rail_y1 - 20]) translate([x, y, -3]) cylinder(d = 4, h = 3.01, $fn = 20); // pins
+  }
+}
+
+// Cable clip: screws into a rear rack hole (its 3 mm foot is the flange, the nut is in the
+// cassette) and holds a vertical bundle of clip_bundle mm. Printed lying on its foot.
+module cable_clip() {
+  r = clip_bundle / 2 + 2;
+  difference() {
+    union() {
+      linear_extrude(flange) rrect([16, 14], 3);
+      translate([16 + r - 2, 7, 0]) cylinder(r = r, h = 10);
+      translate([12, 7 - 2, 0]) cube([r, 4, 10]);
+    }
+    translate([8, 7, -1]) cylinder(d = bolt_hole, h = flange + 2);
+    translate([16 + r - 2, 7, -1]) cylinder(d = clip_bundle, h = 12);
+    translate([16 + r - 2, 7 + clip_bundle / 2 - 3, -1]) rotate(30) cube([clip_bundle, 7, 12]);   // snap-in gap
+  }
+}
+
 module device_set(name, i = 3) {
   d = device(name);
   if (is_undef($gear) || $gear == "fronts") translate([0, 0, i * u]) device_front(name);
@@ -786,8 +841,9 @@ assert(layout_u <= rack_u, str("the layout needs ", layout_u, " U but the rack h
 device_us = [for (i = [0 : max(len(layout) - 1, 0)]) if (len(layout) > 0 && !is_panel(layout[i][0])) layout_at(i)];
 // frame kit rails: the U either side of every splice (they tie the joint), or the middle two
 kit_at = n_seg > 1 ? [for (j = [1 : n_seg - 1], k = [seg_start[j] - 1, seg_start[j]]) k] : [floor(rack_u / 2) - 1, floor(rack_u / 2)];
-kit_us = [for (k = kit_at) if (k >= 0 && k < rack_u && len([for (d = device_us) if (d == k) 1]) == 0) k];
-rail_us = concat(device_us, kit_us);
+ks_us = [for (i = [0 : max(len(layout) - 1, 0)]) if (len(layout) > 0 && layout[i][0] == "keystone") layout_at(i)];   // rails under the brick caddy
+kit_us = [for (k = kit_at) if (k >= 0 && k < rack_u && len([for (d = concat(device_us, ks_us)) if (d == k) 1]) == 0) k];
+rail_us = concat(device_us, kit_us, ks_us);
 
 // Every gear screw: faceplates from the front, rail ends from the bay faces.
 module layout_screws() {
@@ -818,12 +874,24 @@ module layout_items() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {
   it = layout[i];
   translate([0, 0, layout_at(i) * u]) {
     if (it[0] == "blank") { if (is_undef($gear) || $gear == "fronts") blank(item_u(it), i == logo_blank); }
-    else if (it[0] == "keystone") { if (is_undef($gear) || $gear == "fronts") keystone_panel(); }
+    else if (it[0] == "keystone") {
+      if (is_undef($gear) || $gear == "fronts") keystone_panel();
+      if (is_undef($gear) || $gear == "rails") translate([0, 0, -layout_at(i) * u]) { rail_pair(layout_at(i), pc_lift, undef, true); brick_caddy(layout_at(i)); }
+    }
     else if (it[0] != "empty") translate([0, 0, -layout_at(i) * u]) device_set(it[0], layout_at(i));
   }
 }
 
 module layout_logo() if (logo_blank >= 0) translate([0, 0, (layout_at(logo_blank) + item_u(layout[logo_blank]) - 1) * u]) blank_logo(1);
+
+module layout_bricks() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) let(it = layout[i], z = layout_at(i) * u) {  // power bricks + ESP32, for pictures and checks
+  if (it[0] == "keystone") let(bw = brick[1] + 1, tw = caddy_bricks * bw + (caddy_bricks + 1) * 2.4, ey = rail_y1 - esp_board[1] - 5, by = ey - 2 - (brick[0] + 1)) {
+    for (k = [0 : caddy_bricks - 1]) translate([W / 2 - tw / 2 + 2.4 + k * (bw + 2.4) + 0.5, by + 0.5, z + pc_lift + 2.4]) cube([brick[1], brick[0], brick[2]]);
+    translate([W / 2 - esp_board[0] / 2, ey + 2, z + pc_lift + 2.4]) cube([esp_board[0], esp_board[1], 12]);
+  }
+  if (len([for (b = brick_bays) if (b == it[0]) 1]) > 0) let(d = device(it[0]), by = plate_t + gap + d[1] + 4 + 25)
+    translate([W / 2 - brick[0] / 2, by + 0.5, z + dev_rest(d) + 2.4]) cube([brick[0], brick[1], brick[2]]);
+}
 
 module layout_devices() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {  // the devices themselves, for pictures
   it = layout[i];
@@ -914,7 +982,7 @@ module foot() if (feet_h > 0) difference() {
 // the HP ledges use the other two). The cup floor is the 3 mm flange, so an M6 x 12 still
 // clamps 6 mm. Cable slot with flexible comb fingers along the bottom edge.
 // n U of rear covers = n 1U plates; the bottom one gets the cable slots
-module rear_cover(n = 1, slot = true) for (k = [0 : n - 1]) translate([0, 0, k * u]) rear_cover1(slot && k == 0);
+module rear_cover(n = 1, slot = true, top_slot = false) for (k = [0 : n - 1]) translate([0, 0, k * u]) rear_cover1((slot && k == 0) || (top_slot && k == n - 1));
 module rear_cover1(slot = true) {
   n = 1;
   h = n * u - 0.8;
@@ -986,8 +1054,10 @@ module feet() if (feet_h > 0) for (x = [0, 1], y = [0, 1])
   translate([x * W, y * (rack_d + 2 * lip_t), -beam_h - feet_h]) mirror([x, 0, 0]) mirror([0, y, 0]) foot();
 
 module rear_covers() if (rear == "cover") for (i = [0 : n_seg - 1]) {
-  n = segs[i] - (i == n_seg - 1 ? 1 : 0);  // the top U is the switch tray
-  if (n > 0) translate([0, rear_y + post_d + gap + 3 + flange, seg_start[i] * u]) mirror([0, 1, 0]) rear_cover(n);
+  top = i == n_seg - 1;
+  n = segs[i] - (top && switch_tray ? 1 : 0);  // the top U is the switch tray, if there is one
+  // cable slots at the bottom of each piece, and in the top U for the router cable
+  if (n > 0) translate([0, rear_y + post_d + gap + 3 + flange, seg_start[i] * u]) mirror([0, 1, 0]) rear_cover(n, true, top && !switch_tray);
 }
 
 module side_panels() if (side != "none") for (i = [0 : n_seg - 1]) {

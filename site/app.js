@@ -332,7 +332,12 @@ function partsList() {
     else if (r[0] !== "empty") { counts[r[0]] = (counts[r[0]] || 0) + 1; devU[r[0]] = rowU(r); }
   });
   for (const [k, q] of Object.entries(counts)) {
-    if (k === "keystone") { list.push({ name: "Keystone patch panel, 8 ports", qty: q, params: { part: "keystone-panel" } }); continue; }
+    if (k === "keystone") {   // + a rail pair and the brick caddy (3 power bricks + the ESP32) behind it
+      list.push({ name: "Keystone patch panel, 8 ports", qty: q, params: { part: "keystone-panel" } });
+      rails("Keystone row: rail", q, "");
+      list.push({ name: "Brick caddy (3 power bricks + ESP32, behind the keystones)", qty: q, params: { part: "brick-caddy" } });
+      continue;
+    }
     for (let p = 0; p < devU[k]; p++)
       list.push({ name: `${DEVICES[k]}: faceplate${devU[k] > 1 ? `, U ${p + 1} of ${devU[k]}` : ""}`, qty: q, params: { part: "device-front", device: k, piece: p } });
     if (devU[k] === 1) {   // open bezel plates: white inserts, printed separately
@@ -351,12 +356,15 @@ function partsList() {
   if (state.filters) list.push({ name: "Filter frame (top/base)", qty: 2, params: { part: "filter-retainer" } });
   if (state.feet_h > 0) list.push({ name: "Foot", qty: 4, params: { part: "foot" } });
   list.push({ name: "Corner screw cap (top frame)", qty: 4, params: { part: "cap" } });
+  list.push({ name: "Cable clip (rear rack holes)", qty: 6, params: { part: "cable-clip" } });
   // Frame rail pairs in the U either side of every splice, or the middle two; devices there bring their own (kit_us).
   let at = 0; const deviceU = [];
   state.layout.forEach((r) => { if (!PANELS.includes(r[0])) deviceU.push(at); at += rowU(r); });
   const mid = Math.floor(state.rack_u / 2);
   const kitAt = s.length > 1 ? starts.slice(1).flatMap((j) => [j - 1, j]) : [mid - 1, mid];
-  const kitU = kitAt.filter((k) => k >= 0 && k < state.rack_u && !deviceU.includes(k));
+  const ksU = []; at = 0;
+  state.layout.forEach((r) => { if (r[0] === "keystone") ksU.push(at); at += rowU(r); });
+  const kitU = kitAt.filter((k) => k >= 0 && k < state.rack_u && !deviceU.includes(k) && !ksU.includes(k));
   if (kitU.length) rails("Frame rail (keeps the empty frame stiff)", kitU.length, "");
   if (state.rear === "cover") {
     list.push({ name: "Rear cover, 1U with cable slots", qty: s.length, params: { part: "rear-cover", slot: true } });

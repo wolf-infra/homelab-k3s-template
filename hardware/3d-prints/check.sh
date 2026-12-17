@@ -43,6 +43,7 @@ hp-front|-D 'part="hp-front"'
 rail-hp-mini|-D 'part="rail"'
 rail-kit|-D 'part="rail"' -D 'device=""'
 shelf-nuc|-D 'part="device-shelf"' -D 'device="nuc"'
+shelf-switch|-D 'part="device-shelf"' -D 'device="sg108e"'
 blank-1u|-D 'part="blank"'
 nuc-front-2|-D 'part="device-front"' -D 'device="nuc"' -D 'piece=1'
 rear-cover|-D 'part="rear-cover"' -D 'slot=false'
@@ -51,6 +52,8 @@ cassette-back|-D 'part="cassette"' -D 'back=true' -D 'piece=1'
 fit-test|-D 'part="fit-test"'
 light-bar|-D 'part="light-bar"'
 keystone-panel|-D 'part="keystone-panel"'
+brick-caddy|-D 'part="brick-caddy"'
+cable-clip|-D 'part="cable-clip"'
 switch-front|-D 'part="device-front"' -D 'device="sg108e"'
 name-tag|-D 'part="name-tag"' -D 'name="node-01"'
 EOF
@@ -65,6 +68,8 @@ done
 for c in frame screws joints parts stack; do check "$c" -D "check=\"$c\""; done
 mix='layout=[["blank",1],["nuc"],["pi"],["lenovo-tiny"],["hp-mini"],["custom"]]'
 for c in frame screws; do check "mixed $c" -D 'rack_u=10' -D "$mix" -D "check=\"$c\""; done
+six='layout=[["hp-mini"],["hp-mini"],["hp-mini"],["hp-mini"],["sg108e"],["keystone"]]'   # the reference 6U build
+for c in frame screws bricks; do check "6U build $c" -D 'rack_u=6' -D "$six" -D 'switch_tray=false' -D 'rear="cover"' -D "check=\"$c\""; done
 for u in 8 5; do check "magnet ${u}U parts" -D 'side="magnet"' -D "rack_u=$u" -D 'layout=[["blank",1]]' -D 'check="parts"'; done
 for p in monolith studio; do for c in joints parts; do check "$p $c" -D "preset=\"$p\"" -D "check=\"$c\""; done; done
 

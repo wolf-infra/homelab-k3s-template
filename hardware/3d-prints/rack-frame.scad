@@ -39,28 +39,28 @@ module m(on) if (on) mirror([1, 0, 0]) children(); else children();
 
 bom();
 
-if (part == "post") m(right) post_print(segs[piece], piece == 0, piece == n_seg - 1, $u0 = right ? undef : seg_start[piece], $strip = !right && front);
+if (part == "post") m(right) post_print(segs[piece], piece == 0, piece == n_seg - 1, $u0 = right || !front ? undef : seg_start[piece], $strip = !right && front);
 else if (part == "cross-beam") translate([0, 0, beam_h]) rotate([180, 0, 0]) cross_beam(front_y, base);  // upside down: the nut keys point up
 else if (part == "side-beam") translate([0, 0, post_w]) rotate([0, 90, 0]) side_beam(0, grip, !grip); // lying on its inner face: tab loads along the layers
 else if (part == "top-plate") top_plate();
 else if (part == "base-plate") { if (fan == "base") base_plate_fan(); else base_plate(); }
 else if (part == "side-panel") side_panel(segs[piece], piece);
-else if (part == "device-front") device_front(device, piece);
+else if (part == "device-front") rotate([90, 0, 0]) device_front(device, piece);   // face down
 else if (part == "rail") let(d = device == "" ? undef : device(device))   // printed lying on the web's flat outer face
-  m(right) translate([0, 0, -web_x]) rotate([0, -90, 0]) translate([0, -rail_y0, -z0]) rail(0, is_undef(d) ? pc_lift : dev_rest(d), is_undef(d) || !dev_wide(d) ? undef : plate_t + gap + d[1] + 0.5, !is_undef(d) && !dev_wide(d));
+  m(right) translate([0, 0, -web_x]) rotate([0, -90, 0]) translate([0, -rail_y0, -z0]) rail(0, is_undef(d) ? pc_lift : dev_rest(d), is_undef(d) || !dev_wide(d) ? undef : plate_t + gap + d[1] + 0.5, !is_undef(d) && !dev_wide(d), is_undef(d) || !dev_wide(d) ? undef : d[0]);
 else if (part == "device-shelf") translate([0, -rail_y0, 0]) device_shelf(device);
 else if (part == "hp-front") hp_front();
 else if (part == "blank") blank(1, logo);
 else if (part == "switch-tray") switch_tray();
-else if (part == "rear-cover") rear_cover(1, slot);
+else if (part == "rear-cover") rotate([90, 0, 0]) rear_cover(1, slot);            // face down
 else if (part == "cassette") cassette(piece, back);
-else if (part == "keystone-panel") keystone_panel();
+else if (part == "keystone-panel") rotate([90, 0, 0]) keystone_panel();          // face down
 else if (part == "brick-caddy") translate([0, -rail_y0, -pc_lift]) brick_caddy(0);
 else if (part == "cable-clip") cable_clip();
 else if (part == "screw-kit") kit(head_d + 3) printed_screw();
 else if (part == "nut-kit") kit(13) printed_nut();
 else if (part == "peg-kit") kit(10) magnet_peg();
-else if (part == "strip-carrier") rotate([90, 0, 0]) translate([0, -front_y - 0.3, -0.2]) strip_carrier(segs[piece]);   // on its lips: no supports
+else if (part == "strip-carrier") rotate([90, 0, 0]) translate([0, -front_y - 0.1, -0.2]) strip_carrier(segs[piece]);   // on its lips: no supports
 else if (part == "light-bar") translate([0, 0, lb_w / 2]) rotate([0, 90, 0]) translate([-lb_x, 0, 0]) light_bar();   // on its side: no supports
 else if (part == "name-tag") rotate([90, 0, 0]) name_tag(device(device), name);                                       // face down
 else if (part == "filter-retainer") filter_retainer([plate_in[0] + 6 - 28, plate_in[1] + 6 - 28]);

@@ -64,7 +64,7 @@ side = "magnet";       // [none, magnet] none = open frame, magnet = lift-off pa
 side_t = 3;            // = flange: a bolted panel clamps like every other joint
 side_overlap = 8;      // how far a panel laps onto each post
 side_vents = pick("all", "all", "all"); // [lower, all, none] which side panel pieces get a vent band
-magnet_d = 6.2;        // 6 x 2 mm disc magnets
+magnet_d = 6.0;        // 6 x 2 mm disc magnets: a press fit (the printed hole comes out a touch small; tune with the fit test)
 magnet_h = 2.2;
 
 /* [Style] */
@@ -115,6 +115,7 @@ function device(name) =
   name == "sg108e" ? [158, 101, 25] :          // TP-Link TL-SG108E, ports to the front, on a shelf
   name == "custom" ? custom_device : undef;
 pc_lift = 5;           // device bottom above the bottom of its U
+tray_t = 3.6;          // tray floor (drop-in shelves, brick caddy): stiff enough for warm bricks over a 168 mm span
 pc_w = device("hp-mini")[0]; pc_d = device("hp-mini")[1]; pc_h = device("hp-mini")[2]; // HP Mini, used by checks
 plate_t = 3;           // faceplate thickness (the flange at the ears)
 plate_w = standard == "10inch" ? 254 : inner_w + 30; // faceplate width: wide enough that the rack nuts sit inside the posts (every plate is 1U, printed on the diagonal)
@@ -558,8 +559,8 @@ module side_panel(n = seg_max, idx = 0) {  // flat, outer face at z = 0, magnet 
 function dev_u(d) = max(1, ceil((d[2] + pc_lift + 4) / u));
 function dev_wide(d) = d[0] >= inner_w - 20;
 // Device bottom above its first U: centred in its U span (never below the rails / shelf)
-function dev_floor(d) = max(dev_wide(d) ? pc_lift : pc_lift + 2.4, (dev_u(d) * u - d[2]) / 2);
-function dev_rest(d) = dev_wide(d) ? dev_floor(d) : dev_floor(d) - 2.4;    // top of the rail flanges
+function dev_floor(d) = max(dev_wide(d) ? pc_lift : pc_lift + tray_t, (dev_u(d) * u - d[2]) / 2);
+function dev_rest(d) = dev_wide(d) ? dev_floor(d) : dev_floor(d) - tray_t;  // top of the rail flanges
 // Window widths snap to three classes so mixed faceplates read as one family
 function win_w(d) = let(full = plate_w - 2 * (hole_x - px) - 20 - (nameplates ? 78 : 0),
                         c = [for (f = [1, 2 / 3, 1 / 3]) if (full * f <= d[0] - 6 + 3) full * f])  // 3 mm tolerance
@@ -619,6 +620,7 @@ module window_front(name) {
   }
 }
 
+flange_x = 44;         // how far the rail flanges reach into the opening (x)
 // Rails, in rack coordinates for rack U i (0 = bottom). rest = top of the flange; stop_y = a
 // stop behind wide devices (or undef). Left rail; the right one is mirrored.
 rail_y0 = front_y + post_d + gap;   // bay face of the front post (+ gap)
@@ -627,7 +629,7 @@ web_x = hole_x - head_d / 2 - 0.5 - 2.4;  // web outer face: the web clears the 
 rail_t = 2.4;                       // rail wall
 rail_h = 18;                        // rail web height
 
-module rail(i, rest = pc_lift, stop_y = undef, shelf = false) {
+module rail(i, rest = pc_lift, stop_y = undef, shelf = false, dev_w = undef) {
   zb = i * u;
   L = rail_y1 - rail_y0;
   difference() {
@@ -635,18 +637,20 @@ module rail(i, rest = pc_lift, stop_y = undef, shelf = false) {
       // a slim L: the load is ~1.25 kg, the stiffness comes from the bolted ends
       translate([web_x, rail_y0, zb + rest - rail_t]) cube([rail_t, L, rail_h]);           // web (outside the opening)
       // flange the device rests on, stopping short of the end plates so the screw heads clear it
-      translate([web_x, rail_y0 + flange + 4.5, zb + rest - rail_t]) cube([36 - web_x, L - 2 * (flange + 4.5), rail_t]);
+      translate([web_x, rail_y0 + flange + 4.5, zb + rest - rail_t]) cube([flange_x - web_x, L - 2 * (flange + 4.5), rail_t]);
+      // guide lip beside a wide device: it can't slide off the flange sideways
+      if (!is_undef(dev_w)) translate([W / 2 - dev_w / 2 - 2, rail_y0 + flange + 4.5, zb + rest - 0.01]) cube([1.5, L - 2 * (flange + 4.5), 3]);
+      // locating pins for a drop-in tray
+      if (shelf) for (p = tray_pins) if (p[0] < W / 2) translate([p[0], p[1], zb + rest - 0.01]) linear_extrude(2.2) tray_pin2d();
       // end plates: the screw goes through, its head sits on the inside face (hex key straight in)
       ph = max(rest - rail_t + rail_h, rail_z + head_d / 2 + 2) - z0;
       for (y = [rail_y0, rail_y1 - flange]) translate([web_x, y, zb + z0]) cube([post_w - web_x, flange, ph]);
       translate([web_x, rail_y0, zb + z0]) cube([rail_t, L, rest - rail_t - z0 + 0.01]);   // web down to the end plates' foot
-      if (!is_undef(stop_y)) translate([26, stop_y, zb + rest]) cube([10, 3, 10]);     // stop behind the device
+      if (!is_undef(stop_y)) translate([web_x + rail_t - 0.01, stop_y, zb + rest - 0.01]) cube([flange_x - web_x - rail_t, 3, 10]);   // stop behind the device, down to the web
     }
     // one screw per end through the end plate into the post's back cassette
     for (end = [0, 1]) translate([hole_x, (end == 0 ? rail_y0 : rail_y1) - 1, zb + rail_z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = 2);
     for (y = [rail_y0 - 1, rail_y1 - flange - 1]) translate([hole_x, y, zb + rail_z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = flange + 2);
-    // pin holes for a drop-in shelf
-    if (shelf) for (y = [rail_y0 + 20, rail_y1 - 20]) translate([30, y, zb + rest - 4]) cylinder(d = 4.3, h = 5);
   }
 }
 // A block with all edges chamfered by c.
@@ -655,9 +659,9 @@ module chamfer_block(size, c) hull() {
   translate([c, 0, c]) cube([size[0] - 2 * c, size[1], size[2] - 2 * c]);
   translate([0, c, c]) cube([size[0], size[1] - 2 * c, size[2] - 2 * c]);
 }
-module rail_pair(i, rest = pc_lift, stop_y = undef, shelf = false) {
-  rail(i, rest, stop_y, shelf);
-  translate([W, 0, 0]) mirror([1, 0, 0]) rail(i, rest, stop_y, shelf);
+module rail_pair(i, rest = pc_lift, stop_y = undef, shelf = false, dev_w = undef) {
+  rail(i, rest, stop_y, shelf, dev_w);
+  translate([W, 0, 0]) mirror([1, 0, 0]) rail(i, rest, stop_y, shelf, dev_w);
 }
 
 // Drop-in shelf for narrow devices: rests on the rail flanges, two pins per side locate it.
@@ -698,7 +702,7 @@ sc_tab = 4; sc_travel = sc_tab + 0.6; // tab length; how far it drops to lock (t
 led_skin = 0.8;                       // light bar in front of the LEDs: white over them
 lb_x = post_w + 0.6 + (strip_w + 0.3) / 2;   // light bar right over the strip
 lb_w = 2.2; lb_z = [3.6, 40.9];       // light bar slot, 3.2 mm clear of the plate seams
-lb_tab = [1.6, 0.6];                  // end tabs behind the skin: stop the bar and the light at the seams
+lb_tab = [1.6, plate_t - led_skin - 0.2];                  // end tabs behind the skin: stop the bar and the light at the seams
 tag = [48, 10]; tag_at = [2, 1];      // name tag area, device-local (lower left: no ports there on HP Minis)
 tag_pocket = [44, 8]; tag_t = 1.6;
 tag_size = 5.6; tag_pitch = 4.4; tag_bridge = 0.8;   // fixed pitch: each stencil bridge sits on its character
@@ -708,13 +712,14 @@ bz_r = 1.5; bz_corner = 3;
 module status_strip() if (led_strip) translate([post_w + 0.75, front_y + 0.05, 0]) cube([strip_w, 1.3, rack_u * u]);
 // the key: 45 degree flanks, so neither the key nor the post's slot needs supports; the faceplates
 // in front stop it sliding out forward. Post coordinates: x from the inner face, y from the front face.
-module sc_key2d() polygon([[0.3, 11], [0.3, 15], [-1.8, 16], [-1.8, 12.8]]);
-module sc_slot2d() { offset(delta = 0.15) sc_key2d(); translate([-0.5, 10.85]) square([1.5, 4.3]); }
+module sc_key2d() polygon([[0.3, 11], [0.3, 15], [-1.8, 16.8], [-1.8, 12.8]]);
+// the slot mouth is on the face the post prints on: a 0.4 mm chamfer keeps first-layer squish out of it
+module sc_slot2d() { offset(delta = 0.15) sc_key2d(); translate([-0.5, 10.85]) square([1.5, 4.3]); polygon([[0.01, 10.45], [0.01, 15.55], [-0.4, 15.15], [-0.4, 10.85]]); }
 module sc_window2d() translate([-1.95, 10.85]) square([2.95, 5.3]);
 sc_lock_z = 16;                       // each tab's locked position above its U's floor (post coordinates)
 module sc_profile() difference() {
-  union() { translate([0, 0.3]) square([sc_w, 2.7]); translate([0, 0.3]) square([1.6, sc_d - 0.3]); }
-  translate([0.6, 0.9]) square([strip_w + 0.3, 0.45]);   // tape slot
+  union() { translate([0, 0.1]) square([sc_w, 2.9]); translate([0, 0.1]) square([1.6, sc_d - 0.1]); }
+  translate([0.6, 0.9]) square([strip_w + 0.3, 0.6]);    // tape slot (0.8 mm lips in front of it)
   translate([1.2, -1]) square([sc_w - 2.4, 1.95]);         // window between the lips
 }
 // carrier for one post piece (0.2 mm short at each end: pieces butt at the splices)
@@ -724,7 +729,7 @@ module strip_carrier(n) translate([0, front_y, 0.2]) {
 }
 // the post's side of it: the undercut slot over all the tab positions, with a straight-in window above each
 module sc_slot(n) translate([post_w, 0, 0]) {
-  translate([0, 0, tongue + 1]) linear_extrude((n - 1) * u + sc_lock_z + sc_tab + sc_travel + 0.6 - tongue - 1) sc_slot2d();
+  translate([0, 0, sc_lock_z]) linear_extrude((n - 1) * u + sc_tab + sc_travel + 0.6) sc_slot2d();   // the first tab rests on the slot floor
   for (k = [0 : n - 1]) translate([0, 0, k * u + sc_lock_z + sc_tab + 0.3]) linear_extrude(sc_travel) sc_window2d();
 }
 module strip_carriers() if (led_strip) for (i = [0 : n_seg - 1]) translate([post_w, 0, seg_start[i] * u]) strip_carrier(segs[i]);
@@ -812,13 +817,17 @@ assert(ks_n * ks_pitch <= inner_w - 2, "keystone panel: too many jacks for the o
 // cradle for the ESP32 at the back. Drops onto the rails' shelf pins like a device shelf.
 // Tray floor on a rail pair: a rounded plate, solid over the rails (with the locating pins), open
 // in the rack's own vent pattern in between: light, airy, and it matches the panels.
-tray_hex = 12;                        // vent cell size in the tray floors
+tray_hex = 9;                         // vent cell size in the tray floors
+// locating pins: on the rail flanges, teardrop-shaped (they print sideways on the rail); blind
+// sockets in the tray's underside
+module tray_pin2d(g = 0) offset(delta = g) hull() { circle(d = 3.8, $fn = 24); translate([-1.9 * sqrt(2), 0]) square(0.01, center = true); }
+tray_pins = [for (x = [30, W - 30], y = [rail_y0 + 20, rail_y1 - 20]) [x, y]];
 module tray_floor() {
   difference() {
-    translate([post_w + 0.5, rail_y0, 0]) linear_extrude(2.4) rrect([inner_w - 1, rail_y1 - rail_y0], 4);
-    if (detail) translate([post_w + 12.5, rail_y0 + 8, 0]) hex_field([inner_w - 25, rail_y1 - rail_y0 - 16], 2.4, 4, $vents = "full", $hex_d = tray_hex);
+    translate([post_w + 0.5, rail_y0, 0]) linear_extrude(tray_t) rrect([inner_w - 1, rail_y1 - rail_y0], 4);
+    if (detail) translate([post_w + 12.5, rail_y0 + 8, 0]) hex_field([inner_w - 25, rail_y1 - rail_y0 - 16], tray_t, 4, $vents = "full", $hex_d = tray_hex);
+    for (p = tray_pins) translate([p[0], p[1], -0.01]) mirror([p[0] > W / 2 ? 1 : 0, 0, 0]) linear_extrude(2.4) tray_pin2d(0.25);   // pin sockets
   }
-  for (x = [30, W - 30], y = [rail_y0 + 20, rail_y1 - 20]) translate([x, y, -3]) cylinder(d = 4, h = 3.01, $fn = 20); // pins
 }
 // Low wall with rounded top corners, profile l x h, t thick; dip lowers the middle of the top in
 // a shallow arc (finger room). fin_y runs front to back from pos, fin_x across.
@@ -840,10 +849,10 @@ module brick_caddy(i = 0) {
     for (k = [0 : caddy_bricks]) fin_y([W / 2 - tw / 2 + k * (bw + dt), by, 0], brick[0] + 1, 14, dt, 6);  // dividers
     // controller cradle: low rounded walls, open on the left end for the USB lead
     translate([W / 2 - esp_board[0] / 2 - 2, ey, 0]) difference() {
-      linear_extrude(6) rrect([esp_board[0] + 4, esp_board[1] + 4], 2);
-      translate([1.75, 1.75, 2.39]) linear_extrude(6) rrect([esp_board[0] + 0.5, esp_board[1] + 0.5], 0.5);   // 0.25 mm play round the board
+      linear_extrude(tray_t + 3.6) rrect([esp_board[0] + 4, esp_board[1] + 4], 2);
+      translate([1.75, 1.75, tray_t - 0.01]) linear_extrude(6) rrect([esp_board[0] + 0.5, esp_board[1] + 0.5], 0.5);   // 0.25 mm play round the board
       translate([8, 8, -1]) cube([esp_board[0] - 12, esp_board[1] - 12, 4]);   // open floor under the board
-      translate([-1, 2 + esp_board[1] / 2 - 6, 2.39]) cube([4, 12, 6]);
+      translate([-1, 2 + esp_board[1] / 2 - 6, tray_t - 0.01]) cube([4, 12, 6]);
     }
   }
 }
@@ -909,7 +918,7 @@ module device_set(name, i = 3) {
   if (is_undef($gear) || $gear == "fronts") translate([0, 0, i * u]) device_front(name);
   if (!is_undef($gear) && $gear == "inserts" && dev_bezel(d)) translate([0, 0, i * u]) { if (led_strip) light_bar(); if (bz_tag(d)) name_tag(d, ""); }
   if (is_undef($gear) || $gear == "rails") {
-    rail_pair(i, dev_rest(d), dev_wide(d) ? plate_t + gap + d[1] + 0.5 : undef, !dev_wide(d));
+    rail_pair(i, dev_rest(d), dev_wide(d) ? plate_t + gap + d[1] + 0.5 : undef, !dev_wide(d), dev_wide(d) ? d[0] : undef);
     if (!dev_wide(d)) device_shelf(name, i);
   }
 }
@@ -973,11 +982,11 @@ module layout_logo() if (logo_blank >= 0) translate([0, 0, (layout_at(logo_blank
 
 module layout_bricks() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) let(it = layout[i], z = layout_at(i) * u) {  // power bricks + ESP32, for pictures and checks
   if (it[0] == "keystone") let(bw = brick[1] + 1, tw = caddy_bricks * bw + (caddy_bricks + 1) * 2.4, ey = rail_y1 - esp_board[1] - 5, by = ey - 2 - (brick[0] + 1)) {
-    for (k = [0 : caddy_bricks - 1]) translate([W / 2 - tw / 2 + 2.4 + k * (bw + 2.4) + 0.5, by + 0.5, z + pc_lift + 2.4]) cube([brick[1], brick[0], brick[2]]);
-    translate([W / 2 - esp_board[0] / 2, ey + 2, z + pc_lift + 2.4]) cube([esp_board[0], esp_board[1], 12]);
+    for (k = [0 : caddy_bricks - 1]) translate([W / 2 - tw / 2 + 2.4 + k * (bw + 2.4) + 0.5, by + 0.5, z + pc_lift + tray_t]) cube([brick[1], brick[0], brick[2]]);
+    translate([W / 2 - esp_board[0] / 2, ey + 2, z + pc_lift + tray_t]) cube([esp_board[0], esp_board[1], 12]);
   }
   if (len([for (b = brick_bays) if (b == it[0]) 1]) > 0) let(d = device(it[0]), by = plate_t + gap + d[1] + 4 + 25)
-    translate([W / 2 - brick[0] / 2, by + 0.5, z + dev_rest(d) + 2.4]) cube([brick[0], brick[1], brick[2]]);
+    translate([W / 2 - brick[0] / 2, by + 0.5, z + dev_rest(d) + tray_t]) cube([brick[0], brick[1], brick[2]]);
 }
 
 module layout_devices() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {  // the devices themselves, for pictures
@@ -1073,18 +1082,18 @@ module rear_cover(n = 1, slot = true, top_slot = false) for (k = [0 : n - 1]) tr
 module rear_cover1(slot = true) {
   n = 1;
   h = n * u - 0.8;
-  cup_d = 14;
+  cup_d = 13.6;
   difference() {
     union() {
       translate([px, 0, z0]) cube([plate_w, 3, h]);
-      for (k = [0 : n - 1], x = ear_x) translate([x, 0, k * u + hole_z[2]]) rotate([-90, 0, 0]) cylinder(d = cup_d, h = 3 + flange);
+      for (k = [0 : n - 1], x = ear_x) translate([x, 0, k * u + hole_z[1]]) rotate([-90, 0, 0]) cylinder(d = cup_d, h = 3 + flange);
     }
-    for (k = [0 : n - 1], x = ear_x) translate([x, 0, k * u + hole_z[2]]) rotate([-90, 0, 0]) {
+    for (k = [0 : n - 1], x = ear_x) translate([x, 0, k * u + hole_z[1]]) rotate([-90, 0, 0]) {   // middle hole: clear of the beams
       translate([0, 0, -1]) cylinder(d = bolt_hole, h = 10);
       translate([0, 0, -1]) cylinder(d = head_d, h = 1 + 3);  // head sits in the cup
     }
     if (slot) for (i = [0 : 2]) translate([W / 2 - 66 + i * 46, 4, z0 + 7]) rotate([90, 0, 0]) linear_extrude(6) rrect([40, 14], 6.99); // cable slots
-    if (detail && !slot) translate([px + 30, 0, z0 + 8]) rotate([90, 0, 0]) mirror([0, 0, 1]) hex_field([plate_w - 60, h - 16], 3, 8);
+    if (detail && !slot) translate([px + 30, 0, z0 + 8]) rotate([90, 0, 0]) mirror([0, 0, 1]) hex_field([plate_w - 60, h - 16], 3, 8, $vents = "full");   // full vents: the servers exhaust here
   }
 }
 
@@ -1117,7 +1126,8 @@ module place_post(i, x_right, rear) {
     else translate([x_right ? W : 0, rear_y + post_d, 0]) mirror([x_right ? 1 : 0, 0, 0]) mirror([0, 1, 0]) post_piece(n, b, t);
 }
 
-module posts() { for (i = [0 : n_seg - 1], r = [false, true], rear = [false, true]) place_post(i, r, rear); strip_carriers(); }
+module post_pieces() for (i = [0 : n_seg - 1], r = [false, true], rear = [false, true]) place_post(i, r, rear);
+module posts() { post_pieces(); strip_carriers(); }
 
 module frames() {
   translate([0, 0, H]) frame_end(true);
@@ -1184,7 +1194,7 @@ module bom() {
   rails = 4 * len(rail_us);
   gear = plates + rails;
   covers = rear == "cover" ? 2 * (rack_u - (switch_tray ? 1 : 0)) : 0;   // rear covers: 2 per U
-  clips = 6;                                                             // cable clips (as on the site)
+  clips = rear == "cover" ? 0 : 6;                                       // cable clips (as on the site; they clash with rear covers)
   screws = corner + gear + covers + clips + (switch_tray ? 4 : 0) + 4 * max(fill_u, 0);
   echo(str("BOM ", rack_u, "U: ", screws, " x M6x12 button head + ", screws, " x M6 square nut",
            panels > 0 ? str(", ", panels * 4 * 2, " x 6x2 mm magnets (4 per panel + 4 facing them in the posts)") : "",

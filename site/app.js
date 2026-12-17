@@ -307,8 +307,8 @@ function partsList() {
   };
   s.forEach((n, i) => {
     if (state.led_strip) {
-      list.push({ name: `Post, ${n}U piece ${i + 1}, front left (strip slot)`, qty: 1, params: { part: "post", piece: i, right: false } });
-      list.push({ name: `Post, ${n}U piece ${i + 1}, rear left`, qty: 1, params: { part: "post", piece: i, right: false, front: false } });
+      list.push({ name: `Post, ${n}U piece ${i + 1}, front left (strip slot, U numbers)`, qty: 1, params: { part: "post", piece: i, right: false } });
+      list.push({ name: `Post, ${n}U piece ${i + 1}, rear right`, qty: 1, params: { part: "post", piece: i, right: false, front: false } });
     } else list.push({ name: `Post, ${n}U piece ${i + 1}, left`, qty: 2, params: { part: "post", piece: i, right: false } });
     list.push({ name: `Post, ${n}U piece ${i + 1}, right`, qty: 2, params: { part: "post", piece: i, right: true } });
     if (state.led_strip) list.push({ name: `Status strip carrier, ${n}U piece ${i + 1} (slides onto the post)`, qty: 1, params: { part: "strip-carrier", piece: i } });
@@ -360,7 +360,7 @@ function partsList() {
   if (state.filters) list.push({ name: "Filter frame (top/base)", qty: 2, params: { part: "filter-retainer" } });
   if (state.feet_h > 0) list.push({ name: "Foot", qty: 4, params: { part: "foot" } });
   list.push({ name: "Corner screw cap (top frame)", qty: 4, params: { part: "cap" } });
-  list.push({ name: "Cable clip (rear rack holes)", qty: 6, params: { part: "cable-clip" } });
+  if (state.rear !== "cover") list.push({ name: "Cable clip (rear rack holes)", qty: 6, params: { part: "cable-clip" } });
   list.push({ name: "Optional, until you buy hardware: printed M6 screws (25)", qty: 1, params: { part: "screw-kit" } });
   list.push({ name: "Optional, until you buy hardware: printed M6 square nuts (25)", qty: 1, params: { part: "nut-kit" } });
   if (state.side === "magnet") list.push({ name: "Optional, until you buy magnets: panel pegs (25)", qty: 2, params: { part: "peg-kit" } });

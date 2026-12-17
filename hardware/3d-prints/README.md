@@ -38,11 +38,11 @@ sends exists in the model (`site/check-params.py`).
 | U | Front | Rear |
 |---|---|---|
 | 8 | 1U honeycomb blank | TL-SG108E switch tray (ports out the back, set back 25 mm for cable bends) |
-| 3–7 | HP Mini faceplates: a window that shows the whole PC front, plus 2 front ledges | 2 rear ledges per PC, screwed from behind |
+| 3–7 | HP Mini open bezels (light bar + name tag), the PCs on slim rails | open |
 | 1–2 | 2U honeycomb blank (power bay) | open |
 
 **Hardware for the default build** (the model prints this list as a `BOM` line):
-76 × M6 × 12 button head, 76 × M6 square nuts, and 32 × 6 × 2 mm magnets if you use
+78 × M6 × 12 button head, 78 × M6 square nuts, and 32 × 6 × 2 mm magnets if you use
 magnetic side panels.
 
 ## Options (`rack-lib.scad`)
@@ -108,12 +108,17 @@ each other, and stacking. CI also confirms the checks can catch a real collision
    into the lower piece and let it stand proud. The corner nuts drop into L-shaped pockets
    and slide under their wall: A through the post's end face, B through the extension's bay
    face. The beams cover both openings, so no face of the rack shows a nut slot.
-2. Splice the post pieces: tongue into socket, over the standing cassette. The frame rails in
-   the U either side of the joint tie it: each rail end has a spigot that drops into the post's
-   rail socket and one screw into the cassette's middle nut.
-3. Base frame: screw the cross beams down into the posts' bottom corners (A). Then fit the side
-   beams, with their noses in the cross beams' notches, and screw their tabs to the posts (B).
-   The base plate drops into its rebate first.
+2. Splice the post pieces: tongue into socket, over the standing cassettes. The rails in the U
+   either side of the joint tie it: one screw per rail end through its end plate into the back
+   cassette. Work with the rack on its back until the bottom screws are in: the lowest back
+   cassettes open downwards.
+3. Base frame: load the bottom A nuts with the post upside down, then screw the cross beams to
+   the posts' bottom corners (A); the key under each beam holds its nut. Fit the side beams and
+   screw them to the posts (B, hex key through the window from inside). The base plate drops
+   into its rebate.
 4. Top frame: same as the base, with the top plate dropped in last.
-5. Side panels: press the magnets in, then hang each panel on its pins.
-6. Gear: faceplates from the front, ledges and the switch tray from the back.
+5. Status strip (optional): slide the strip into its carriers, drop each carrier's tabs into
+   the windows in the front-left post and push it down to lock, lower piece first.
+6. Side panels: press the magnets in (or the printed pegs), then set each panel in its recess.
+7. Gear: rails and trays, then the faceplates from the front (they also keep the strip
+   carriers in), rear covers from the back. Re-tighten every screw after a week: PETG settles.

@@ -19,7 +19,7 @@ All of this lives in the `vlans:` block of `vars.yml`. Change it there, then re-
 ## 1. Render
 
 ```sh
-cd ansible && ansible-playbook playbooks/openwrt.yml   # writes openwrt/{network,dhcp,firewall,wireless}
+cd ansible && ansible-playbook playbooks/openwrt.yml   # writes openwrt/{network,dhcp,firewall,wireless,dropbear}
 ```
 
 Before applying, copy each radio's `path` from your router's stock `/etc/config/wireless`
@@ -29,14 +29,17 @@ into `wifi_radios` in `vars.yml`.
 
 1. Connect your laptop to **router port lan2–lan4**. Those ports become Trusted access ports,
    so you keep access after the switch to VLANs.
-2. Back up first: `ssh root@192.168.1.1 sysupgrade -b /tmp/backup.tar.gz` and `scp` it off the router.
-3. Copy the files over and reboot:
+2. Give the router your SSH key first, and check you can log in with it: in LuCI, **System →
+   Administration → SSH-Keys**, paste your public key (`~/.ssh/id_ed25519.pub`). The rendered
+   `dropbear` turns password logins off, so the key is your way in (LuCI keeps the root password).
+3. Back up first: `ssh root@192.168.1.1 sysupgrade -b /tmp/backup.tar.gz` and `scp` it off the router.
+4. Copy the files over and reboot:
    ```sh
-   scp -O openwrt/{network,dhcp,firewall,wireless} root@192.168.1.1:/etc/config/
+   scp -O openwrt/{network,dhcp,firewall,wireless,dropbear} root@192.168.1.1:/etc/config/
    ssh root@192.168.1.1 reboot
    ```
-4. Reconnect: the router is now `10.10.10.1`.
-5. If something goes wrong, use OpenWrt failsafe mode (hold reset during boot) and restore the backup.
+5. Reconnect: the router is now `10.10.10.1`.
+6. If something goes wrong, use OpenWrt failsafe mode (hold reset during boot) and restore the backup.
 
 ## 3. Managed switch (manual, in the switch web UI)
 

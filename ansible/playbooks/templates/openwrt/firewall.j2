@@ -6,6 +6,9 @@ config defaults
 	option output 'ACCEPT'
 	option forward 'REJECT'
 	option synflood_protect '1'
+	# routing at line rate on routers with a hardware flow table (e.g. MediaTek MT7621); harmless elsewhere
+	option flow_offloading '1'
+	option flow_offloading_hw '1'
 
 config zone
 	option name 'wan'

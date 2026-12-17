@@ -41,11 +41,17 @@ config route
 	option target '{{ netbird_overlay }}'
 	option gateway '{{ netbird_mgmt_vip }}'
 
-# ISP modem in bridge mode: the router does PPPoE. IPv4 only (IPv6 is out of scope for v1).
+# wan_proto pppoe: the ISP modem is in bridge mode and the router dials PPPoE.
+# wan_proto dhcp: the router sits behind the ISP's router (double NAT, nothing forwarded to it).
+# IPv4 only (IPv6 is out of scope for v1).
 config interface 'wan'
 	option device 'wan'
+{% if wan_proto | default('pppoe') == 'dhcp' %}
+	option proto 'dhcp'
+{% else %}
 	option proto 'pppoe'
 	option username '{{ pppoe_username }}'
 	option password '{{ pppoe_password }}'
+{% endif %}
 	option peerdns '0'
 	option ipv6 '0'

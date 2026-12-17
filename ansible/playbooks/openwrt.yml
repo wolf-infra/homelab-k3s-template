@@ -13,4 +13,4 @@
         src: "openwrt/{{ item }}.j2"
         dest: "{{ out_dir }}/{{ item }}"
         mode: "0600"
-      loop: [network, dhcp, firewall, wireless]
+      loop: [network, dhcp, firewall, wireless, dropbear]

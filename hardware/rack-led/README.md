@@ -1,9 +1,9 @@
 # Rack status LED
 
-One microcontroller drives a single **4 mm SK6812/WS2812B-2020 strip** stuck down the front face
-of the front-left post. Every faceplate is grooved over it, and each server's bezel carries a
-white light bar that glows the colour of the pixels behind it, so a plate or server comes out
-without unplugging anything. Map each slot to the strip's LEDs behind its light bar (about 5 per
+One microcontroller drives a single **4 mm 5 V WS2812B/SK6812-2020 strip** (120 LED/m or more).
+It slides into a printed carrier that drops into a slot on the inner face of the front-left
+post, LEDs facing forward. Each server's bezel carries a white light bar that glows the colour
+of the pixels behind it, so a plate or server comes out without unplugging anything. Map each slot to the strip's LEDs behind its light bar (about 5 per
 U at 144–160 LED/m). A small controller in K3s tells it what each slot should show.
 
 ```
@@ -18,8 +18,9 @@ K3s API ──► rack-led controller (pod on the host node) ──USB serial─
 | Blinking purple | LOCATE | `kubectl label node <name> homelab.io/locate=true` (remove with `homelab.io/locate-`) |
 | Slow amber blink (all pixels) | WATCHDOG | No frame for 10 s: the controller, its host or the USB link is dead |
 
-Red stays visible when a node loses power, because the microcontroller is powered from the
-rack PSU, not from a node.
+Power the Pico from two sources so red stays visible when a node goes down: its USB port from
+`rack_led_host` (data + power), and a second node's USB port (or a USB charger on the power
+bar) into VSYS through a 1N5817 Schottky. The Pico's own diode on VBUS makes it an OR.
 
 ## Zero-RF
 
@@ -31,7 +32,7 @@ rack PSU, not from a node.
 
 | From | To |
 |---|---|
-| Rack 5 V rail (buck converter from the PSU, fused) | strip 5 V |
+| Pico VSYS (from either USB source) | strip 5 V (the dim status colours draw ~0.1 A) |
 | GND | strip GND **and** MCU GND (common ground) |
 | MCU GPIO16 → 74AHCT125 level shifter → | strip DIN (3-pin JST, slot to slot behind the lenses) |
 | MCU USB | the host node named in `rack_led_host` |

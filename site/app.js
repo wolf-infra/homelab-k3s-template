@@ -306,8 +306,12 @@ function partsList() {
     list.push({ name: `${name}, right`, qty, params: { part: "rail", device, right: true } });
   };
   s.forEach((n, i) => {
-    list.push({ name: `Post, ${n}U piece ${i + 1}, left`, qty: 2, params: { part: "post", piece: i, right: false } });
+    if (state.led_strip) {
+      list.push({ name: `Post, ${n}U piece ${i + 1}, front left (strip slot)`, qty: 1, params: { part: "post", piece: i, right: false } });
+      list.push({ name: `Post, ${n}U piece ${i + 1}, rear left`, qty: 1, params: { part: "post", piece: i, right: false, front: false } });
+    } else list.push({ name: `Post, ${n}U piece ${i + 1}, left`, qty: 2, params: { part: "post", piece: i, right: false } });
     list.push({ name: `Post, ${n}U piece ${i + 1}, right`, qty: 2, params: { part: "post", piece: i, right: true } });
+    if (state.led_strip) list.push({ name: `Status strip carrier, ${n}U piece ${i + 1} (slides onto the post)`, qty: 1, params: { part: "strip-carrier", piece: i } });
   });
   list.push({ name: "Cross beam, top", qty: 2, params: { part: "cross-beam" } });
   list.push({ name: "Cross beam, base", qty: 2, params: { part: "cross-beam", base: true } });

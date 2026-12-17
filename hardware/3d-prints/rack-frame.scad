@@ -18,7 +18,7 @@
 //   openscad rack-frame.scad      # coloured preview of the whole rack
 include <rack-lib.scad>
 
-part = "assembly"; // [assembly, preview-frame, preview-plates, preview-sides, preview-rear, preview-fronts, preview-rails, preview-devices, post, cross-beam, side-beam, top-plate, base-plate, side-panel, device-front, rail, device-shelf, hp-front, blank, switch-tray, rear-cover, filter-retainer, foot, cassette, light-bar, name-tag, keystone-panel, brick-caddy, cable-clip, fit-test]
+part = "assembly"; // [assembly, preview-frame, preview-plates, preview-sides, preview-rear, preview-fronts, preview-rails, preview-devices, post, cross-beam, side-beam, top-plate, base-plate, side-panel, device-front, rail, device-shelf, strip-carrier, hp-front, blank, switch-tray, rear-cover, filter-retainer, foot, cassette, light-bar, name-tag, keystone-panel, brick-caddy, cable-clip, fit-test]
 device = "hp-mini"; // device-front / rail / device-shelf: which device ("" = a frame-kit rail)
 piece = 0;         // post / side-panel / cassette: which piece, 0 = bottom; device-front: which U
 right = false;     // post, hp-ledge: right-hand version (mirrored)
@@ -27,6 +27,7 @@ base = false;      // cross-beam: base version (plate rebate on the inner face, 
 logo = false;      // blank: with the front logo
 slot = true;       // rear-cover: with the cable slots (one per post piece)
 name = "node-01";  // name-tag: the hostname, cut through as stencil letters
+front = true;      // post (left): the front one, with the status strip carrier slot
 back = false;      // cassette: the back one (rail and side beam nuts) instead of the front one (rack nuts)
 show_sides = true; // assembly: show the side panels
 
@@ -38,7 +39,7 @@ module m(on) if (on) mirror([1, 0, 0]) children(); else children();
 
 bom();
 
-if (part == "post") m(right) post_print(segs[piece], piece == 0, piece == n_seg - 1, $u0 = right ? undef : seg_start[piece]);
+if (part == "post") m(right) post_print(segs[piece], piece == 0, piece == n_seg - 1, $u0 = right ? undef : seg_start[piece], $strip = !right && front);
 else if (part == "cross-beam") translate([0, 0, beam_h]) rotate([180, 0, 0]) cross_beam(front_y, base);  // upside down: the nut keys point up
 else if (part == "side-beam") translate([0, 0, post_w]) rotate([0, 90, 0]) side_beam(0, grip, !grip); // lying on its inner face: tab loads along the layers
 else if (part == "top-plate") top_plate();
@@ -56,6 +57,7 @@ else if (part == "cassette") cassette(piece, back);
 else if (part == "keystone-panel") keystone_panel();
 else if (part == "brick-caddy") translate([0, -rail_y0, -pc_lift]) brick_caddy(0);
 else if (part == "cable-clip") cable_clip();
+else if (part == "strip-carrier") rotate([90, 0, 0]) translate([0, -front_y - 0.3, -0.2]) strip_carrier(segs[piece]);   // on its lips: no supports
 else if (part == "light-bar") translate([0, 0, lb_w / 2]) rotate([0, 90, 0]) translate([-lb_x, 0, 0]) light_bar();   // on its side: no supports
 else if (part == "name-tag") rotate([90, 0, 0]) name_tag(device(device), name);                                       // face down
 else if (part == "filter-retainer") filter_retainer([plate_in[0] + 6 - 28, plate_in[1] + 6 - 28]);
@@ -81,7 +83,7 @@ else if (part == "preview-sides") side_panels();
 else if (part == "preview-rear") rear_covers();
 else if (part == "preview-fronts") layout_gear($no_logo = true, $gear = "fronts");
 else if (part == "preview-rails") { layout_gear($gear = "rails"); if (switch_tray) translate([0, 0, (rack_u - 1) * u]) switch_tray(); }
-else if (part == "preview-devices") { layout_devices(); layout_bricks(); if (switch_tray) translate([(W - sw[0]) / 2, rear_y + post_d - sw_recess - sw[1], (rack_u - 1) * u + z0 + 2.4]) cube(sw); }
+else if (part == "preview-devices") { layout_devices(); layout_bricks(); status_strip(); if (switch_tray) translate([(W - sw[0]) / 2, rear_y + post_d - sw_recess - sw[1], (rack_u - 1) * u + z0 + 2.4]) cube(sw); }
 else {
   color(cream) { posts(); frames(); logo_placed(); feet(); layout_logo(); caps_placed(); layout_items($gear = "inserts"); }
   color(dark) { plates(); if (show_sides) side_panels(); rear_covers(); }

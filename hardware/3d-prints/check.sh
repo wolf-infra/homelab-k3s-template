@@ -54,6 +54,7 @@ light-bar|-D 'part="light-bar"'
 keystone-panel|-D 'part="keystone-panel"'
 brick-caddy|-D 'part="brick-caddy"'
 cable-clip|-D 'part="cable-clip"'
+strip-carrier|-D 'part="strip-carrier"'
 switch-front|-D 'part="device-front"' -D 'device="sg108e"'
 name-tag|-D 'part="name-tag"' -D 'name="node-01"'
 EOF

@@ -26,7 +26,7 @@ A static page that runs OpenSCAD in the browser. It has every option below, a la
 (device per slot, bottom to top), SVG logo upload and a 3D preview in your filament colours.
 It also offers an STL for each part (or all of them as a zip), the hardware list, and a link
 that carries the whole configuration. The model's own fit checks show up as plain messages,
-e.g. "dell-micro is too wide for the 182 mm opening: use a bigger printer or standard = 10inch".
+e.g. "dell-micro (182 mm) is too wide for the 182 mm opening".
 
 It deploys to GitHub Pages from `.github/workflows/pages.yml`, which copies these `.scad`
 files in at build time. The workflow skips itself while the repository is private, because

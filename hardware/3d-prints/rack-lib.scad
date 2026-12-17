@@ -47,6 +47,8 @@ beam_h = 14;           // top and base frame height
 /* [Fastener: M6 x 12 + square nut] */
 u = 44.45;
 hole_z = [6.35, 22.225, 38.1]; // EIA hole positions inside each U
+front_screws = "middle"; // [middle, outer] faceplate screws: the middle hole each side (2 per U) or the outer holes (4)
+face_z = front_screws == "middle" ? [hole_z[1]] : [hole_z[0], hole_z[2]];
 bolt_len = 12;
 bolt_hole = 6.6;
 head_d = 11;           // button head clearance
@@ -68,7 +70,7 @@ magnet_d = 6.0;        // 6 x 2 mm disc magnets: a press fit (the printed hole c
 magnet_h = 2.2;
 
 /* [Style] */
-pattern = pick("hex", "louvre", "circle"); // [hex, circle, slot, louvre, diamond] vent cell shape
+pattern = pick("hex", "louvre", "circle"); // [hex, circle, slot, louvre, diamond, flute] vent cell shape
 vents = pick("grade", "full", "full"); // [grade, radial, fade, band, full, solid] which cells open
 fade_cut = 0.62;       // grade/radial/fade/band: how far the open area reaches (0..1)
 grade_span = 0.4;      // grade: width of the zone where open hexagons shrink (to 45 %)
@@ -135,6 +137,7 @@ fan = "none";          // [none, base] one 140 mm fan in the base plate, filtere
 rear = "open";         // [open, cover] rear covers for a fully enclosed rack
 rear_slots = "pieces"; // [pieces, top] cable slots in the bottom cover of every post piece, or only in the top one
 feet_h = 0;            // feet under the base (needed for a base fan: 15 mm)
+feet_inset = 0;        // set the feet back under the base: 6 mm leaves a shadow gap, the rack floats
 
 /* [Gear: TP-Link TL-SG108E switch, rear tray in the top U] */
 sw = [158, 101, 25];   // switch w, d, h (measure yours)
@@ -227,6 +230,7 @@ module hex_field(size, t, r = 8, keep = [], margin = 2) {
   vv = is_undef($vents) ? vents : $vents;
   if (vv == "rings") ring_field(size, t, keep, margin);
   else if (pattern == "louvre") louvre_field(size, t, r, keep, margin);
+  else if (pattern == "flute") flute_field(size, t, keep, margin);
   else grid_field(size, t, r, keep, margin);
 }
 
@@ -242,6 +246,20 @@ module louvre_field(size, t, r, keep, margin) {
       k = cell_size(x / size[0], y / size[1]);
       if (k > 0) translate([x, y, -1]) linear_extrude(t + 2) cell2d(hd());   // open slots only
     }
+  }
+}
+
+// Flutes: shallow vertical grooves (0.8 mm, 4 mm pitch) over the whole field; where the vent
+// pattern is open, a slot runs through the groove floor in short segments.
+module flute_field(size, t, keep, margin) {
+  p = 4; g = 2.4; seg = 14; web = 3;
+  cols = floor((size[0] - 2 * margin - g) / p) + 1; x0 = (size[0] - (cols - 1) * p) / 2;
+  rows = floor((size[1] - 2 * margin + web) / (seg + web)); y0 = (size[1] - rows * (seg + web) + web) / 2;
+  for (i = [0 : cols - 1]) let(x = x0 + i * p) {
+    translate([x, 0, t - 0.8]) linear_extrude(1.01) hull() for (y = [margin + g / 2, size[1] - margin - g / 2]) translate([0, y]) circle(d = g, $fn = 16);
+    for (j = [0 : rows - 1]) let(y = y0 + j * (seg + web))
+      if (!in_keep(x, y + seg / 2, keep) && cell_size(x / size[0], (y + seg / 2) / size[1]) > 0)
+        translate([x, 0, -1]) linear_extrude(t + 2) hull() for (yy = [y + 0.8, y + seg - 0.8]) translate([0, yy]) circle(d = 1.6, $fn = 12);
   }
 }
 
@@ -623,7 +641,7 @@ module window_front(name) {
       translate([nx + 5, -1, wz + win[1] / 2 - 4]) cube([45.3, plate_t + 2, 8]);  // push-out slot
       translate([nx + 63, -1, wz + win[1] / 2]) rotate([-90, 0, 0]) cylinder(d = 5, h = plate_t + 2);
     }
-    for (k = [0 : n - 1], x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, -1, k * u + z]) rotate([-90, 0, 0]) {
+    for (k = [0 : n - 1], x = ear_x, z = face_z) translate([x, -1, k * u + z]) rotate([-90, 0, 0]) {
       cylinder(d = bolt_hole, h = plate_t + 2);
       translate([0, 0, 0.99]) cylinder(d1 = bolt_hole + 1.2, d2 = bolt_hole, h = 0.6);   // 0.6 mm countersink highlight
     }
@@ -761,7 +779,7 @@ module bz_slab(d, t) translate([0, d + t, 0]) rotate([90, 0, 0]) linear_extrude(
 module bz_profile(d) let(tx = W / 2 - d[0] / 2 + tag_at[0], tz = dev_floor(d) + tag_at[1]) offset(r = -2) offset(delta = 2) difference() {
   translate([px, z0]) rrect([plate_w, panel_h], bz_corner);
   difference() { translate(bz_win_p(d)) rrect(bz_win(d), bz_corner); if (bz_tag(d)) translate([tx - 10, tz - 10]) rrect([tag[0] + 10, tag[1] + 10], bz_corner); }
-  for (x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, z]) circle(d = bolt_hole, $fn = 40);
+  for (x = ear_x, z = face_z) translate([x, z]) circle(d = bolt_hole, $fn = 40);
 }
 module lb2d(grow = 0, tab = false) hull() for (z = tab ? [lb_z[0] - lb_tab[0], lb_z[1] + lb_tab[0]] : lb_z) translate([lb_x, z]) circle(d = lb_w + 2 * grow, $fn = 24);
 
@@ -780,7 +798,7 @@ module bezel_plate(d) {
       bz_slab(-1, 1 + tag_t) translate(bz_pk(d)) rrect(tag_pocket, 1.5);                // name tag pocket
       translate([bz_pk(d)[0] + tag_pocket[0] - 4, -1, bz_pk(d)[1] + tag_pocket[1] / 2]) rotate([-90, 0, 0]) cylinder(d = 2.5, h = 10, $fn = 16); // push-out hole
     }
-    for (x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, -1, z]) rotate([-90, 0, 0]) {
+    for (x = ear_x, z = face_z) translate([x, -1, z]) rotate([-90, 0, 0]) {
       cylinder(d = bolt_hole, h = plate_t + 2);
       translate([0, 0, 0.99]) cylinder(d1 = bolt_hole + 1.2, d2 = bolt_hole, h = 0.6);
     }
@@ -807,7 +825,7 @@ module keystone_panel() {
   zc = z0 + panel_h / 2;
   module prof() difference() {
     translate([px, z0]) rrect([plate_w, panel_h], bz_corner);
-    for (x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, z]) circle(d = bolt_hole, $fn = 40);
+    for (x = ear_x, z = face_z) translate([x, z]) circle(d = bolt_hole, $fn = 40);
   }
   difference() {
     union() {
@@ -820,7 +838,7 @@ module keystone_panel() {
     }
     if (led_strip) { bz_slab(-1, plate_t + 2) lb2d(); bz_slab(led_skin, plate_t) lb2d(0.15, true); }   // light bar: the column runs through every U
     led_groove();
-    for (x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, -1, z]) rotate([-90, 0, 0]) {
+    for (x = ear_x, z = face_z) translate([x, -1, z]) rotate([-90, 0, 0]) {
       cylinder(d = bolt_hole, h = plate_t + 2);
       translate([0, 0, 0.99]) cylinder(d1 = bolt_hole + 1.2, d2 = bolt_hole, h = 0.6);
     }
@@ -964,7 +982,7 @@ rail_us = concat(device_us, kit_us, ks_us);
 module layout_screws() {
   if (len(layout) > 0) for (i = [0 : len(layout) - 1]) let(it = layout[i], n = item_u(it))
     if (it[0] != "empty") translate([0, 0, layout_at(i) * u])
-      for (k = [0 : n - 1], x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, 0, k * u + z]) {
+      for (k = [0 : n - 1], x = ear_x, z = face_z) translate([x, 0, k * u + z]) {
         rotate([-90, 0, 0]) cylinder(d = 6, h = bolt_len);
         rotate([90, 0, 0]) cylinder(d = 10.5, h = 3.3);
       }
@@ -1031,7 +1049,7 @@ module blank1(logo = false) {
       vent_panel([plate_w, h], plate_t, 15, plate_r, 5, keep, n == 1 ? 5 : 8, $hex_d = n == 1 ? 6.5 : hex_d);
     for (z = [z0, z0 + h]) translate([px - 1, -0.01, z]) rotate([0, 90, 0]) linear_extrude(plate_w + 2) polygon([[-0.8, 0], [0.8, 0], [0, 0.8]]); // edge chamfers
     led_groove();
-    for (k = [0 : n - 1], x = ear_x, z = [hole_z[0], hole_z[2]])
+    for (k = [0 : n - 1], x = ear_x, z = face_z)
       translate([x, -1, k * u + z]) rotate([-90, 0, 0]) {
         cylinder(d = bolt_hole, h = plate_t + 2);
         translate([0, 0, 0.99]) cylinder(d1 = bolt_hole + 1.2, d2 = bolt_hole, h = 0.6);   // countersink, as on device fronts
@@ -1167,7 +1185,7 @@ module plates() {
 module logo_placed() translate([post_w - 2.5, front_y + cb - 2.5, H + beam_h - 3]) top_logo();
 
 module feet() if (feet_h > 0) for (x = [0, 1], y = [0, 1])
-  translate([x * W, y * (rack_d + 2 * lip_t), -beam_h - feet_h]) mirror([x, 0, 0]) mirror([0, y, 0]) foot();
+  translate([x * W + (1 - 2 * x) * feet_inset, y * (rack_d + 2 * lip_t) + (1 - 2 * y) * feet_inset, -beam_h - feet_h]) mirror([x, 0, 0]) mirror([0, y, 0]) foot();
 
 module rear_covers() if (rear == "cover") for (i = [0 : n_seg - 1]) {
   top = i == n_seg - 1;
@@ -1209,12 +1227,12 @@ module frame_screws() for (i = [0 : n_seg - 1], r = [false, true], rear = [false
 module bom() {
   corner = 16;
   panels = side == "none" ? 0 : 2 * n_seg;
-  plates = sum_to([for (it = layout) it[0] == "empty" ? 0 : 4 * item_u(it)], len(layout));
+  plates = sum_to([for (it = layout) it[0] == "empty" ? 0 : 2 * len(face_z) * item_u(it)], len(layout));
   rails = 4 * len(rail_us);
   gear = plates + rails;
   covers = rear == "cover" ? 2 * (rack_u - (switch_tray ? 1 : 0)) : 0;   // rear covers: 2 per U
   clips = rear == "cover" ? 0 : 6;                                       // cable clips (as on the site; they clash with rear covers)
-  screws = corner + gear + covers + clips + (switch_tray ? 4 : 0) + 4 * max(fill_u, 0);
+  screws = corner + gear + covers + clips + (switch_tray ? 4 : 0) + 2 * len(face_z) * max(fill_u, 0);
   echo(str("BOM ", rack_u, "U: ", screws, " x M6x12 button head + ", screws, " x M6 square nut",
            panels > 0 ? str(", ", panels * 4 * 2, " x 6x2 mm magnets (4 per panel + 4 facing them in the posts)") : "",
            fan == "base" ? ", 1 x 140 mm fan" : ""));

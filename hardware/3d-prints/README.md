@@ -42,7 +42,7 @@ sends exists in the model (`site/check-params.py`).
 | 1–2 | 2U honeycomb blank (power bay) | open |
 
 **Hardware for the default build** (the model prints this list as a `BOM` line):
-78 × M6 × 12 button head, 78 × M6 square nuts, and 32 × 6 × 2 mm magnets if you use
+62 × M6 × 12 button head, 62 × M6 square nuts (78 with `front_screws = "outer"`), and 32 × 6 × 2 mm magnets if you use
 magnetic side panels.
 
 ## Options (`rack-lib.scad`)
@@ -53,7 +53,8 @@ magnetic side panels.
 | `standard` | `narrow` (fits any bed from 210 mm) or `10inch` (EIA 10-inch, needs a 256 mm bed) |
 | `layout` | Bottom to top: `hp-mini`, `lenovo-tiny`, `dell-micro`, `nuc`, `pi`, `custom` (+ `custom_device`), `["blank", n]`, `["empty", n]` |
 | `rack_u` | Any height. 8 → 4U + 4U pieces, 6 → 3 + 3, 10 → 4 + 3 + 3 |
-| `pattern` | Vent cell shape: `hex`, `circle`, `slot`, `triangle`, `diamond`; size `hex_d`, open area `fade_cut` |
+| `pattern` | Vent cell shape: `hex`, `circle`, `slot`, `louvre`, `diamond`, `flute` (shallow vertical grooves, slots in the groove floors); size `hex_d`, open area `fade_cut` |
+| `front_screws` | `middle` (2 per faceplate, the middle hole each side) or `outer` (4) |
 | `window_style` | `open` window over each device, or a honeycomb `grill` |
 | `nameplates` | Pocket for `nameplate.scad` + a 5 mm status-LED lens beside each window (`window_align`) |
 | `u_numbers`, `front_text` | U numbers engraved on the left post lip; a name engraved on the top frame |
@@ -63,7 +64,7 @@ magnetic side panels.
 | `side_vents` | `lower` (like R3), `all`, `none` |
 | `filters` | Clip-in retainers that hold a sheet of PC fan filter mesh (~0.5–1 mm) behind each vent |
 | `fan` | `base`: one 140 mm fan in the base plate, a filtered intake (positive pressure) |
-| `feet_h` | Feet under the base; 15–18 mm with a base fan |
+| `feet_h`, `feet_inset` | Feet under the base; 15–18 mm with a base fan. `feet_inset = 6` sets them back for a shadow gap |
 | `rear` | `cover`: closes the rear. **Not recommended**: the Minis would re-breathe their own exhaust |
 
 **Recommended for dust:** filters plus one base fan, with the rear left open. The fan pushes

@@ -89,9 +89,9 @@ else if (part == "preview-fronts") layout_gear($no_logo = true, $gear = "fronts"
 else if (part == "preview-rails") { layout_gear($gear = "rails"); if (switch_tray) translate([0, 0, (rack_u - 1) * u]) switch_tray(); }
 else if (part == "preview-devices") { layout_devices(); layout_bricks(); status_strip(); if (switch_tray) translate([(W - sw[0]) / 2, rear_y + post_d - sw_recess - sw[1], (rack_u - 1) * u + z0 + 2.4]) cube(sw); }
 else {
-  color(cream) { posts(); frames(); logo_placed(); feet(); layout_logo(); caps_placed(); }
+  color(cream) { posts(); frames(); logo_placed(); layout_logo(); caps_placed(); }
   color("#F2F0EA") render() layout_items($gear = "inserts");   // render(): no z-fighting with the plates in preview
-  color(dark) { plates(); if (show_sides) side_panels(); rear_covers(); }
+  color(dark) { plates(); feet(); if (show_sides) side_panels(); rear_covers(); }
   color(dark) layout_gear($no_logo = true);
   color("#0E0E10") { layout_devices(); layout_bricks(); }
   if (switch_tray) {

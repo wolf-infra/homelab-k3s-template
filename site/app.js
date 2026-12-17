@@ -34,7 +34,7 @@ const SCHEMA = [
     grade: "Grade: openings shrink into dimples", radial: "Radial", fade: "Fade from a corner", band: "Band",
     full: "Full grill", solid: "Solid" } },
   { key: "pattern", label: "Vent shape", type: "select", def: "hex", options: {
-    hex: "Hexagon", circle: "Circle", slot: "Slot", louvre: "Louvre", diamond: "Diamond" } },
+    hex: "Hexagon", circle: "Circle", slot: "Slot", louvre: "Louvre", diamond: "Diamond", flute: "Fluted" } },
   { key: "hex_d", label: "Cell size (mm)", type: "range", def: 9, min: 6, max: 14, step: 0.5 },
   { key: "fade_cut", label: "Open area", type: "range", def: 0.62, min: 0.3, max: 0.9, step: 0.02 },
   { key: "top_style", label: "Top plate", type: "select", def: "grill-logo", options: {
@@ -61,7 +61,9 @@ const SCHEMA = [
   { key: "fan", label: "Fan", type: "select", def: "none", options: { none: "No fan", base: "140 mm intake in the base" } },
   { key: "filters", label: "Dust filter frames", type: "toggle", def: false },
   { key: "feet_h", label: "Feet (mm)", type: "range", def: 0, min: 0, max: 30, step: 1, help: "Use 15–18 mm with a base fan." },
+  { key: "feet_inset", label: "Feet set back (mm)", type: "range", def: 0, min: 0, max: 10, step: 1, help: "6 mm leaves a shadow gap: the rack floats." },
   { key: "rear", label: "Rear", type: "select", def: "open", options: { open: "Open (recommended)", cover: "Covered (fully enclosed)" } },
+  { key: "front_screws", label: "Faceplate screws", type: "select", def: "middle", options: { middle: "2 per U (middle holes)", outer: "4 per U" } },
   { key: "rear_slots", label: "Rear cable slots (covered rear)", type: "select", def: "pieces", options: { pieces: "Bottom of every post piece", top: "Top U only" } },
 ];
 // What each look sets (mirrors pick() in rack-lib.scad). Choosing a look resets these controls.

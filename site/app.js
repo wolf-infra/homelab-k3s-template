@@ -356,7 +356,7 @@ function partsList() {
   for (const [k, q] of Object.entries(counts)) {
     if (k === "keystone") {   // + a rail pair and the brick caddy (3 power bricks + the controller) behind it
       list.push({ name: "Keystone patch panel, 8 ports", qty: q, params: { part: "keystone-panel" } });
-      rails("Keystone row: rail", q, "");
+      rails("Keystone row: rail", q, "keystone");
       list.push({ name: "Brick caddy (3 power bricks + the status light controller, behind the keystones)", qty: q, params: { part: "brick-caddy" } });
       if (state.led_strip) list.push({ name: "Keystone patch panel: light bar (white)", qty: q, params: { part: "light-bar" } });
       continue;

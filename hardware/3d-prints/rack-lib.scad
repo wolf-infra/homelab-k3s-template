@@ -49,6 +49,7 @@ u = 44.45;
 hole_z = [6.35, 22.225, 38.1]; // EIA hole positions inside each U
 front_screws = "middle"; // [middle, outer] faceplate screws: the middle hole each side (2 per U) or the outer holes (4)
 face_z = front_screws == "middle" ? [hole_z[1]] : [hole_z[0], hole_z[2]];
+cas_z = front_screws == "middle" ? [hole_z[1]] : hole_z;   // nut pockets in the front cassettes (rear covers use the middle hole)
 bolt_len = 12;
 bolt_hole = 6.6;
 head_d = 11;           // button head clearance
@@ -348,11 +349,13 @@ module frame_foot2d() hull() {
   front_round_2d([W, cb + lip_t, beam_h]);
   translate([0, rear_y + post_d - cb, 0]) front_round_2d([W, cb + lip_t, beam_h], back = true);
 }
+// (The base frame is built like the top and mirrored by frames(), so the chamfer is always at
+// local z = h: the top of the top frame, the underside of the base. Both print that face on the bed.)
 module chamfered_bar(h, base) intersection() {
   linear_extrude(h) children();
   hull() {
-    translate([0, 0, base ? edge_c : -1]) linear_extrude(h - edge_c + 1) frame_foot2d();
-    translate([0, 0, base ? -1 : h]) linear_extrude(1) offset(delta = -edge_c) frame_foot2d();
+    translate([0, 0, -1]) linear_extrude(h - edge_c + 1) frame_foot2d();
+    translate([0, 0, h]) linear_extrude(1) offset(delta = -edge_c) frame_foot2d();
   }
 }
 
@@ -457,14 +460,14 @@ function cas_u(i) = (i == n_seg - 1 ? rack_u : seg_start[i + 1] + 1) - (i == 0 ?
 function cas_lo(i, back) = i == 0 ? (back ? -beam_h : 0) : (seg_start[i] + 1) * u;
 function cas_hi(i, back) = i == n_seg - 1 ? (back ? H + b_z + cas_pocket / 2 + 0.6 : H) : (seg_start[i + 1] + 1) * u;
 function cas_nuts(i, back) = let(lo = cas_lo(i, back), hi = cas_hi(i, back), k0 = round(max(lo, 0) / u), k1 = round(min(hi, H) / u) - 1)
-  [for (k = [k0 : k1], z = back ? [rail_z] : hole_z) k * u + z, if (back && i == 0) -b_z, if (back && i == n_seg - 1) H + b_z];
+  [for (k = [k0 : k1], z = back ? [rail_z] : cas_z) k * u + z, if (back && i == 0) -b_z, if (back && i == n_seg - 1) H + b_z];
 module cassette(i, back = false) let(lo = cas_lo(i, back)) difference() {
   cube([cas_w, cas_hi(i, back) - lo - 0.4, cas_t]);
   for (z = cas_nuts(i, back)) translate([1, z - lo - 0.2 - cas_pocket / 2, -1]) cube([nut_w, cas_pocket, cas_t + 2]);
 }
 module cassette_u(n) difference() {   // a short front cassette, n U (fit test)
   cube([cas_w, n * u - 0.4, cas_t]);
-  for (k = [0 : n - 1], z = hole_z) translate([1, k * u + z - 0.2 - cas_pocket / 2, -1]) cube([nut_w, cas_pocket, cas_t + 2]);
+  for (k = [0 : n - 1], z = cas_z) translate([1, k * u + z - 0.2 - cas_pocket / 2, -1]) cube([nut_w, cas_pocket, cas_t + 2]);
 }
 
 // --- frame ends ------------------------------------------------------------
@@ -489,22 +492,25 @@ module cross_beam(y, base = false) {
       chamfered_bar(beam_h, base) translate([0, y0]) front_round_2d([W, d, beam_h], back = !front);
       // a key under each corner fills the post's drop-in pocket: it pushes nut A home and holds it
       for (p = corner_pts) if (abs(p[1] - (front ? front_y : rear_y + post_d)) < cb)
-        translate([p[0] + (p[0] < W / 2 ? 1 : -1) * nut_w - nut_w / 2 + 0.2, p[1] - nut_w / 2 + 0.2, -(wall + nut_t - 0.3)])
-          cube([nut_w - 0.4, nut_w - 0.4, wall + nut_t - 0.3 + 0.01]);
+        translate([p[0] + (p[0] < W / 2 ? 1 : -1) * nut_w - nut_w / 2 + 0.35, p[1] - nut_w / 2 + 0.35, -(wall + nut_t - 0.3)])
+          cube([nut_w - 0.7, nut_w - 0.7, wall + nut_t - 0.3 + 0.01]);
     }
     for (p = corner_pts) if (abs(p[1] - (front ? front_y : rear_y + post_d) ) < cb) {
       translate([p[0], p[1], -1]) cylinder(d = bolt_hole, h = beam_h + 2);
       translate([p[0], p[1], flange]) cylinder(d = head_d, h = beam_h);
-      if (!caps) translate([p[0], p[1], beam_h - 0.6]) cylinder(d1 = head_d, d2 = head_d + 0.8, h = 0.61, $fn = 48);  // chamfered mouth (no cap)
+      translate([p[0], p[1], beam_h - 0.6]) cylinder(d1 = head_d, d2 = head_d + 0.8, h = 0.61, $fn = 48);  // chamfered mouth: elephant-foot relief (it prints on the bed)
     }
     translate([post_w - 3, front ? front_y + cb - 3 : rear_y + post_d - cb - 0.01, rz - (base ? 1 : 0)]) cube([inner_w + 6, 3.01, 4]);
     for (x = [peg[0], W - peg[0]]) translate([x, front ? front_y + peg[1] : rear_y + post_d - peg[1], -1])
-      cylinder(d = 5.15, h = 3.5, $fn = 24);   // peg sockets
+      cylinder(d = 5.5, h = 3.5, $fn = 24);   // peg sockets (0.25 mm a side: room for shrink over the beam length)
     if (!base && front && front_text != "" && detail)   // engraved name on the top frame
       translate([W / 2, 0.79, beam_h / 2]) rotate([90, 0, 0]) linear_extrude(0.8)
         text(front_text, size = 6, font = "Liberation Sans:style=Bold", halign = "center", valign = "center");
     // finger groove in the front of the base, to pull the rack out of a shelf or cubby
-    if (base && front) translate([W / 2 - 55, -1, beam_h / 2 + 4.5]) rotate([-90, 0, 0]) linear_extrude(6) rrect([110, 9], 4.49);
+    if (base && front) intersection() {   // its roof slopes 45 degrees in to the back: no flat overhang in print
+      translate([W / 2 - 55, -1, beam_h / 2 + 4.5]) rotate([-90, 0, 0]) linear_extrude(6) rrect([110, 9], 4.49);
+      translate([W / 2 - 56, 0, 0]) rotate([90, 0, 90]) linear_extrude(112) polygon([[-2, beam_h / 2 + 2], [0, beam_h / 2], [5, beam_h / 2 + 5], [5, beam_h + 3], [-2, beam_h + 3]]);
+    }
 
   }
 }
@@ -579,10 +585,14 @@ module top_plate(style = top_style) { top_plate_body(style); top_logo(style); }
 
 // Cap over a corner screw: press-fits into the counterbore, flush with the top of the frame.
 // Printed as it comes out (top face on the bed, for the smoothest face); 0.4 mm lead-in at the bottom.
+// A slip fit (0.1 mm a side) held by three 0.15 mm ribs, so it pries out with a knife tip to
+// re-tighten the corner; its top flares into the counterbore's chamfered mouth and sits flush.
 cap_h = beam_h - flange - 3.6;
-module cap() let(d = head_d - 0.3) {
+module cap() let(d = head_d - 0.2) {
   cylinder(d1 = d - 0.8, d2 = d, h = 0.4 + 0.01, $fn = 48);
-  translate([0, 0, 0.4]) cylinder(d = d, h = cap_h - 0.4, $fn = 48);
+  translate([0, 0, 0.4]) cylinder(d = d, h = cap_h - 1, $fn = 48);
+  translate([0, 0, cap_h - 0.6]) cylinder(d1 = d, d2 = head_d + 0.8 - 0.2, h = 0.6, $fn = 48);
+  for (a = [0, 120, 240]) rotate(a) translate([d / 2 - 0.3, -0.4, 1]) cube([0.45, 0.8, cap_h - 2.2]);
 }
 module caps_placed() if (caps) for (p = corner_pts) translate([p[0], p[1], H + flange + 3.6]) cap();
 
@@ -702,7 +712,10 @@ module rail(i, rest = pc_lift, stop_y = undef, shelf = false, dev_w = undef) {
       // flange the device rests on, stopping short of the end plates so the screw heads clear it
       translate([web_x, rail_y0 + flange + 4.5, zb + rest - rail_t]) cube([flange_x - web_x, L - 2 * (flange + 4.5), rail_t]);
       // guide lip beside a wide device: it can't slide off the flange sideways
-      if (!is_undef(dev_w)) translate([W / 2 - dev_w / 2 - 2, rail_y0 + flange + 4.5, zb + rest - 0.01]) cube([1.5, L - 2 * (flange + 4.5), 3]);
+      if (!is_undef(dev_w)) translate([W / 2 - dev_w / 2 - 2, rail_y0 + flange + 4.5, zb + rest - 0.01]) {
+        cube([1.5, L - 2 * (flange + 4.5), 3]);
+        rotate([-90, 0, 0]) linear_extrude(L - 2 * (flange + 4.5)) polygon([[0.01, 0], [0.01, -3], [-3, 0]]);   // 45 degree wedge on its outer side: no overhang in print
+      }
       // locating pins for a drop-in tray
       if (shelf) for (p = tray_pins) if (p[0] < W / 2) translate([p[0], p[1], zb + rest - 0.01]) linear_extrude(2.2) tray_pin2d();
       // end plates: the screw goes through, its head sits on the inside face (hex key straight in)
@@ -825,10 +838,11 @@ module bezel_plate(d) {
       translate([post_w + 0.5, plate_t - 0.01, z0]) cube([inner_w - 1, 8, fz - 0.6 - z0]);
       translate([post_w + 0.5, plate_t - 0.01, fz + d[2] + 0.6]) cube([inner_w - 1, 8, z0 + panel_h - (fz + d[2] + 0.6)]);
     }
-    if (led_strip) { bz_slab(-1, plate_t + 2) lb2d(); bz_slab(led_skin, plate_t) lb2d(0.15, true); }   // light bar slot, pocket for its tabs
+    if (led_strip) { bz_slab(-1, plate_t + 2) lb2d(); bz_slab(-1, 1.2) lb2d(0.2); bz_slab(led_skin, plate_t) lb2d(0.15, true); }   // light bar slot, pocket for its tabs
     led_groove();
     if (bz_tag(d)) {
       bz_slab(-1, 1 + tag_t) translate(bz_pk(d)) rrect(tag_pocket, 1.5);                // name tag pocket
+      bz_slab(-1, 1.2) translate(bz_pk(d) - [0.2, 0.2]) rrect(tag_pocket + [0.4, 0.4], 1.7);      // 0.2 mm relief at the face: elephant foot
       translate([bz_pk(d)[0] + tag_pocket[0] - 4, -1, bz_pk(d)[1] + tag_pocket[1] / 2]) rotate([-90, 0, 0]) cylinder(d = 2.5, h = 10, $fn = 16); // push-out hole
     }
     for (x = ear_x, z = face_z) translate([x, -1, z]) rotate([-90, 0, 0]) {
@@ -869,7 +883,7 @@ module keystone_panel() {
       bz_slab(-0.01, 0.51) translate([x, zc]) offset(delta = 0.5) square(ks_cut, center = true);   // 0.5 mm entry chamfer (stepped)
       translate([x - ks_pitch / 2 + 0.6, ks_t, zc - ks_cut[1] / 2 - 3]) cube([ks_pitch - 1.2, plate_t, ks_cut[1] + 6]);   // thinned to ks_t for the clips
     }
-    if (led_strip) { bz_slab(-1, plate_t + 2) lb2d(); bz_slab(led_skin, plate_t) lb2d(0.15, true); }   // light bar: the column runs through every U
+    if (led_strip) { bz_slab(-1, plate_t + 2) lb2d(); bz_slab(-1, 1.2) lb2d(0.2); bz_slab(led_skin, plate_t) lb2d(0.15, true); }   // light bar: the column runs through every U
     led_groove();
     for (x = ear_x, z = face_z) translate([x, -1, z]) rotate([-90, 0, 0]) {
       cylinder(d = bolt_hole, h = plate_t + 2);

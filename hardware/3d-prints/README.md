@@ -64,7 +64,7 @@ magnetic side panels.
 | `side_vents` | `lower` (like R3), `all`, `none` |
 | `filters` | Clip-in retainers that hold a sheet of PC fan filter mesh (~0.5–1 mm) behind each vent |
 | `fan` | `base`: one 140 mm fan in the base plate, a filtered intake (positive pressure) |
-| `feet_h`, `feet_inset` | Feet under the base; 15–18 mm with a base fan. `feet_inset = 6` sets them back for a shadow gap |
+| `feet_h`, `feet_inset` | Feet under the base; 15–18 mm with a base fan. `feet_inset = 6` sets them back for a shadow gap. The feet have no fastening yet, so leave them out for now |
 | `rear` | `cover`: closes the rear. **Not recommended**: the Minis would re-breathe their own exhaust |
 
 **Recommended for dust:** filters plus one base fan, with the rear left open. The fan pushes
@@ -76,9 +76,12 @@ behind the vents still help. Blow the Minis out twice a year.
 - **PETG.** Frame parts in one colour, panels and faceplates in the other.
 - **Faceplates, blanks and rear covers are all 1U** and print on the diagonal: a 2U device gets
   one plate per U. That makes them wide enough that the rack nuts sit inside the posts.
-- **Print the `fit-test` part first** (two splice ends and a 1U cassette): the nuts must press
-  into the cassette and the cassette must slide into the channel. Tune `cas_pocket`, `nut_w`
-  and `bolt_hole` in `rack-lib.scad` if not.
+- **Print the `fit-test` part first**: two post splice ends (one with a strip-carrier window), a
+  1U cassette, the left end of an HP faceplate and a corner cap. The nuts must press into the
+  cassette and the cassette must slide into the channel; an M6 passes the rack hole; a magnet
+  presses into the post pocket; the light bar and name tag press into the faceplate; the cap
+  slides into a beam's counterbore. Tune `cas_pocket`, `nut_w`, `bolt_hole`, `magnet_d` and
+  `insert_fit` in `rack-lib.scad` if not.
 - **Posts** come out of `part="post"` already lying on their inner face, so they need no
   supports and the layers run along the post. Print `right=true` for the right-hand posts.
 - **Logo:** the raised logo and rim are the last 0.6 mm of the top plate. Add a filament change
@@ -98,7 +101,8 @@ each other, and stacking. CI also confirms the checks can catch a real collision
 
 ## Assembly order
 
-1. Press a square nut into every pocket of the nut cassettes and slide each cassette into the
+1. Press a square nut into every pocket of the nut cassettes (one per U in the front cassettes with
+   the default 2 screws per faceplate) and slide each cassette into the
    channel behind its post's rack holes. The first cassette runs 1U past the splice, so slide it
    into the lower piece and let it stand proud. The corner nuts drop into L-shaped pockets
    and slide under their wall: A through the post's end face, B through the extension's bay
@@ -114,6 +118,10 @@ each other, and stacking. CI also confirms the checks can catch a real collision
 4. Top frame: same as the base, with the top plate dropped in last.
 5. Status strip (optional): slide the strip into its carriers, drop each carrier's tabs into
    the windows in the front-left post and push it down to lock, lower piece first.
-6. Side panels: press the magnets in, then set each panel in its recess.
+6. Side panels: press the magnets in with the panel face down on a flat surface, then set each
+   panel in its recess. Keep one rule for polarity: every post magnet with the same pole out, every
+   panel magnet with the other, so any panel fits either side.
 7. Gear: rails and trays, then the faceplates from the front (they also keep the strip
-   carriers in), rear covers from the back. Re-tighten every screw after a week: PETG settles.
+   carriers in), rear covers from the back. Tighten snug plus 1/8 turn: more crushes the PETG under the head.
+   Re-tighten every screw after the first warm week, PETG settles. The corner caps pry out with a
+   knife tip.

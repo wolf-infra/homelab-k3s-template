@@ -46,6 +46,8 @@ else if (part == "top-plate") top_plate();
 else if (part == "base-plate") { if (fan == "base") base_plate_fan(); else base_plate(); }
 else if (part == "side-panel") side_panel(segs[piece], piece);
 else if (part == "device-front") rotate([90, 0, 0]) device_front(device, piece);   // face down
+else if (part == "rail" && device == "keystone")   // keystone row: shelf rails with tray pins for the brick caddy
+  m(right) translate([0, 0, -web_x]) rotate([0, -90, 0]) translate([0, -rail_y0, -z0]) rail(0, pc_lift, undef, true);
 else if (part == "rail") let(d = device == "" ? undef : device(device))   // printed lying on the web's flat outer face
   m(right) translate([0, 0, -web_x]) rotate([0, -90, 0]) translate([0, -rail_y0, -z0]) rail(0, is_undef(d) ? pc_lift : dev_rest(d), is_undef(d) || !dev_wide(d) ? undef : plate_t + gap + d[1] + 0.5, !is_undef(d) && !dev_wide(d), is_undef(d) || !dev_wide(d) ? undef : d[0]);
 else if (part == "device-shelf") translate([0, -rail_y0, 0]) device_shelf(device);
@@ -71,10 +73,13 @@ else if (part == "fit-test") {
     translate([segs[0] * u - 15, -50, -1]) cube([15 + tongue + 1, 150, post_w + 2]);
   }
   translate([0, 50, 0]) intersection() {
-    post_print(segs[min(1, n_seg - 1)], n_seg == 1, n_seg <= 2);
+    post_print(segs[min(1, n_seg - 1)], n_seg == 1, n_seg <= 2, $strip = true);   // with a strip-carrier tab window
     translate([-1, -50, -1]) cube([47, 150, post_w + 2]);
   }
-  translate([0, -60, 0]) cassette_u(1);   // a 1U cassette: three nuts should press in and slide into the channel
+  translate([0, -60, 0]) cassette_u(1);   // a 1U cassette: the nuts should press in and slide into the channel
+  // the left end of an HP faceplate, face down: light bar slot + name tag pocket (insert_fit)
+  translate([0, -80, 0]) intersection() { rotate([90, 0, 0]) device_front("hp-mini", 0); translate([-1, -u - 1, -1]) cube([px + 70, u + 2, 20]); }
+  translate([100, -60, 0]) cap();   // corner cap: tests the counterbore fit with the beam
 }
 // Preview groups for the web configurator (one STL per colour)
 else if (part == "preview-frame") { posts(); frames(); logo_placed(); feet(); layout_logo(); caps_placed(); }

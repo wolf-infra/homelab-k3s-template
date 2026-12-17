@@ -82,6 +82,12 @@ behind the vents still help. Blow the Minis out twice a year.
   supports and the layers run along the post. Print `right=true` for the right-hand posts.
 - **Logo:** the raised logo and rim are the last 0.6 mm of the top plate. Add a filament change
   at that layer for a two-tone logo.
+- **No hardware yet?** Print stand-ins: `screw-kit` (25 M6 button head screws, standing on
+  their heads, 4 mm hex key), `nut-kit` (25 DIN 557 square nuts) and `peg-kit` (pegs that hold
+  the side panels by friction in the magnet pockets). The threads are real ISO M6, so printed
+  and steel parts mix. PETG threads hold faceplates, rails and covers; swap the frame corners
+  to steel when you can. Tune `thr_play` if they bind or wobble. RJ45 plugs pass through the
+  keystone cut-outs until you have couplers.
 - **Before printing a whole set,** print one post piece, one cross beam and one HP faceplate,
   then check the nut slots and the M6 fit with your printer and filament.
 

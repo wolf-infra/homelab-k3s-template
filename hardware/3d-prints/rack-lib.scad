@@ -848,6 +848,44 @@ module brick_caddy(i = 0) {
   }
 }
 
+// --- printed stand-ins for the bought hardware ---------------------------------------------
+// So the rack can be printed and assembled before the steel arrives: M6 screws and DIN 557
+// square nuts with real ISO threads (they also mate with steel ones), and pegs that hold the
+// side panels by friction in the magnet pockets. PETG threads are fine for faceplates, rails
+// and covers; swap the frame corners (A, B) to steel when you can.
+thr_P = 1.0;                // M6 coarse pitch
+thr_play = [0.15, 0.2];     // radial play: printed screw (under size), printed nut (over size)
+kit_n = 25;                 // pieces per kit plate
+peg_fit = 0.05;             // magnet peg: this much under the pocket diameter (a snug push fit)
+// ISO metric thread radius at axial position t (one pitch): crest P/8 at the major diameter,
+// root P/4 at the basic minor, straight flanks between
+function thr_r(t, d, P) = let(rM = d / 2, rm = d / 2 - 5 / 8 * 0.866 * P, c = P / 8, f = 0.3125 * P, t = t - floor(t / P) * P)
+  t < c ? rM : t < c + f ? rM - (t - c) / f * (rM - rm) : t < c + f + P / 4 ? rm : rm + (t - c - f - P / 4) / f * (rM - rm);
+// a helical thread is its cross-section twisted along the axis (right hand)
+module thread(d, P, L, g = 0) linear_extrude(L, twist = -360 * L / P, slices = ceil(L / P * 16), convexity = 4)
+  polygon([for (i = [0 : 59]) let(a = i * 6, r = thr_r(a / 360 * P, d, P) + g) [r * cos(a), r * sin(a)]]);
+// M6 button head screw, printed on its flat head top (the threads come out best standing up)
+module printed_screw(L = bolt_len) {
+  difference() {
+    union() { cylinder(d1 = head_d - 2.1, d2 = head_d - 0.5, h = 0.8); translate([0, 0, 0.8]) cylinder(d = head_d - 0.5, h = 2.5); }
+    translate([0, 0, -1]) cylinder(d = 4 / cos(30) + 0.2, h = 3.6, $fn = 6);   // 4 mm hex key
+  }
+  translate([0, 0, 3.3 - 0.01]) intersection() {
+    thread(6, thr_P, L, -thr_play[0]);
+    union() { cylinder(d = 8, h = L - 1); translate([0, 0, L - 1]) cylinder(d1 = 6.2, d2 = 4.2, h = 1); }   // 1 mm lead-in at the tip
+  }
+}
+// DIN 557 square nut, printed flat
+module printed_nut() difference() {
+  translate([-4.95, -4.95, 0]) cube([9.9, 9.9, 5]);
+  translate([0, 0, -0.01]) thread(6, thr_P, 5.02, thr_play[1]);
+  for (z = [-0.01, 5.01]) translate([0, 0, z]) mirror([0, 0, z > 1 ? 1 : 0]) cylinder(d1 = 7, d2 = 5.2, h = 0.9);   // countersinks
+}
+module magnet_peg() let(d = magnet_d - peg_fit, h = 2 * magnet_h - 0.4) {
+  cylinder(d1 = d - 0.6, d2 = d, h = 0.3); translate([0, 0, 0.3]) cylinder(d = d, h = h - 0.6); translate([0, 0, h - 0.3]) cylinder(d1 = d, d2 = d - 0.6, h = 0.3);
+}
+module kit(pitch) let(c = ceil(sqrt(kit_n))) for (i = [0 : kit_n - 1]) translate([(i % c) * pitch, floor(i / c) * pitch, 0]) children();
+
 // Cable clip: screws into a rear rack hole (its 3 mm foot is the flange, the nut is in the
 // cassette) and holds a vertical bundle of clip_bundle mm. Printed lying on its foot.
 module cable_clip() {

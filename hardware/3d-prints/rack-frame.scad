@@ -62,7 +62,7 @@ else if (part == "light-bar") translate([0, 0, lb_w / 2]) rotate([0, 90, 0]) tra
 else if (part == "name-tag") rotate([90, 0, 0]) name_tag(device(device), name);                                       // face down
 else if (part == "filter-retainer") filter_retainer([plate_in[0] + 6 - 28, plate_in[1] + 6 - 28]);
 else if (part == "foot") foot();
-else if (part == "cap") cap();
+else if (part == "cap") translate([0, 0, cap_h]) mirror([0, 0, 1]) cap();   // top face on the bed
 // Fit test before a full post: the two splice ends cut from the real posts (rack hole + nut slot,
 // rail screw + nut slot, splice counterbores, tongue in socket), lying as the posts print
 else if (part == "fit-test") {

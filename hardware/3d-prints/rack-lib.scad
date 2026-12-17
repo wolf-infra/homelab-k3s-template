@@ -491,7 +491,7 @@ module cross_beam(y, base = false) {
     for (p = corner_pts) if (abs(p[1] - (front ? front_y : rear_y + post_d) ) < cb) {
       translate([p[0], p[1], -1]) cylinder(d = bolt_hole, h = beam_h + 2);
       translate([p[0], p[1], flange]) cylinder(d = head_d, h = beam_h);
-      translate([p[0], p[1], beam_h - 0.6]) cylinder(d1 = head_d, d2 = head_d + 0.8, h = 0.61, $fn = 48);  // chamfered mouth
+      if (!caps) translate([p[0], p[1], beam_h - 0.6]) cylinder(d1 = head_d, d2 = head_d + 0.8, h = 0.61, $fn = 48);  // chamfered mouth (no cap)
     }
     translate([post_w - 3, front ? front_y + cb - 3 : rear_y + post_d - cb - 0.01, rz - (base ? 1 : 0)]) cube([inner_w + 6, 3.01, 4]);
     for (x = [peg[0], W - peg[0]]) translate([x, front ? front_y + peg[1] : rear_y + post_d - peg[1], -1])
@@ -571,8 +571,13 @@ module top_logo(style = top_style) if (style == "minimal" && detail) {
 
 module top_plate(style = top_style) { top_plate_body(style); top_logo(style); }
 
-// Cap over a corner screw: press-fits into the counterbore, 0.6 mm below the chamfered mouth.
-module cap() cylinder(d = head_d - 0.3, h = beam_h - flange - 3.6 - 0.6, $fn = 48);
+// Cap over a corner screw: press-fits into the counterbore, flush with the top of the frame.
+// Printed as it comes out (top face on the bed, for the smoothest face); 0.4 mm lead-in at the bottom.
+cap_h = beam_h - flange - 3.6;
+module cap() let(d = head_d - 0.3) {
+  cylinder(d1 = d - 0.8, d2 = d, h = 0.4 + 0.01, $fn = 48);
+  translate([0, 0, 0.4]) cylinder(d = d, h = cap_h - 0.4, $fn = 48);
+}
 module caps_placed() if (caps) for (p = corner_pts) translate([p[0], p[1], H + flange + 3.6]) cap();
 
 module base_plate() vent_panel([plate_in[0] + 6, plate_in[1] + 6], 3, 14, 2, 14);

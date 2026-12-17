@@ -62,6 +62,7 @@ const SCHEMA = [
   { key: "filters", label: "Dust filter frames", type: "toggle", def: false },
   { key: "feet_h", label: "Feet (mm)", type: "range", def: 0, min: 0, max: 30, step: 1, help: "Use 15–18 mm with a base fan." },
   { key: "rear", label: "Rear", type: "select", def: "open", options: { open: "Open (recommended)", cover: "Covered (fully enclosed)" } },
+  { key: "rear_slots", label: "Rear cable slots (covered rear)", type: "select", def: "pieces", options: { pieces: "Bottom of every post piece", top: "Top U only" } },
 ];
 // What each look sets (mirrors pick() in rack-lib.scad). Choosing a look resets these controls.
 const PRESETS = {
@@ -392,8 +393,11 @@ function partsList() {
   const kitU = kitAt.filter((k) => k >= 0 && k < state.rack_u && !deviceU.includes(k) && !ksU.includes(k));
   if (kitU.length) rails("Frame rail (keeps the empty frame stiff)", kitU.length, "");
   if (state.rear === "cover") {
-    list.push({ name: "Rear cover, 1U with cable slots", qty: s.length, params: { part: "rear-cover", slot: true } });
-    if (state.rack_u > s.length) list.push({ name: "Rear cover, 1U", qty: state.rack_u - s.length, params: { part: "rear-cover", slot: false } });
+    // as rear_covers() in the model: slots at the bottom of each piece and/or in the top U (no switch tray)
+    const total = state.rack_u - (state.switch_tray ? 1 : 0);
+    const slotted = new Set([...(state.rear_slots === "top" ? [] : starts), ...(state.switch_tray ? [] : [state.rack_u - 1])]).size;
+    if (slotted) list.push({ name: "Rear cover, 1U with cable slots", qty: slotted, params: { part: "rear-cover", slot: true } });
+    if (total > slotted) list.push({ name: "Rear cover, 1U", qty: total - slotted, params: { part: "rear-cover", slot: false } });
   }
   return list;
 }

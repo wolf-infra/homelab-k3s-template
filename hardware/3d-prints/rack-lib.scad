@@ -133,6 +133,7 @@ filters = false;       // filter retainers behind the vents (mesh sheet sandwich
 filter_t = 1;          // filter sheet thickness: nylon PC dust mesh ~0.5-1 mm
 fan = "none";          // [none, base] one 140 mm fan in the base plate, filtered intake
 rear = "open";         // [open, cover] rear covers for a fully enclosed rack
+rear_slots = "pieces"; // [pieces, top] cable slots in the bottom cover of every post piece, or only in the top one
 feet_h = 0;            // feet under the base (needed for a base fan: 15 mm)
 
 /* [Gear: TP-Link TL-SG108E switch, rear tray in the top U] */
@@ -304,11 +305,20 @@ module rounded_bar(size) linear_extrude(size[2]) rrect([size[0], size[1]], corne
 
 // Bar rounded only on its front (y = 0) or back edge: where frame pieces butt together the
 // ends stay square, so seams close to a hairline instead of a V-notch.
-module front_round_bar(size, back = false) linear_extrude(size[2]) hull() {
+module front_round_bar(size, back = false) linear_extrude(size[2]) front_round_2d(size, back);
+module front_round_2d(size, back = false) hull() {
   r = max(corner_r, 0.01);
   yr = back ? size[1] - r : r;
   for (x = [r, size[0] - r]) translate([x, yr]) circle(r = r, $fn = 32);
   translate([0, back ? 0 : size[1] - 0.01]) square([size[0], 0.01]);
+}
+// A frame beam: its convex 2D profile extruded size[2] high, with a 45 degree chamfer of edge_c
+// all round the outer face (the top of the top frame, the underside of the base). Where beams
+// butt, the chamfers meet as a small V: the joints read as reveals, not cracks.
+edge_c = 1;
+module chamfered_bar(h, base) hull() {
+  translate([0, 0, base ? edge_c : 0]) linear_extrude(h - edge_c) children();
+  translate([0, 0, base ? 0 : h - edge_c]) linear_extrude(edge_c) offset(delta = -edge_c) children();
 }
 
 // Bar whose x = 0 edges take corner_r and whose x = size[0] edges stay nearly sharp (1 mm):
@@ -437,7 +447,7 @@ module cross_beam(y, base = false) {
   rz = base ? 0 : beam_h - 3;   // plate rebate: on top for the top frame, on the inside face for the base
   difference() {
     union() {
-      translate([0, y0, 0]) front_round_bar([W, d, beam_h], back = !front);
+      translate([0, y0, 0]) chamfered_bar(beam_h, base) front_round_2d([W, d, beam_h], back = !front);
       // a key under each corner fills the post's drop-in pocket: it pushes nut A home and holds it
       for (p = corner_pts) if (abs(p[1] - (front ? front_y : rear_y + post_d)) < cb)
         translate([p[0] + (p[0] < W / 2 ? 1 : -1) * nut_w - nut_w / 2 + 0.2, p[1] - nut_w / 2 + 0.2, -(wall + nut_t - 0.3)])
@@ -469,7 +479,7 @@ module side_beam(x, grip = true, base = false) {
   left = x < W / 2;
   inner = left ? post_w - 3 : 0;          // plate rebate edge, x within the beam
   difference() {
-    translate([x, y0, 0]) cube([post_w, y1 - y0, beam_h]);
+    translate([x, y0, 0]) chamfered_bar(beam_h, base) square([post_w, y1 - y0]);
     translate([x + inner, y0 - 1, rz - (base ? 1 : 0)]) cube([3.01, y1 - y0 + 2, 4]);
     for (end = [0, 1]) {
       yf = end == 0 ? y0 : y1;            // the end face against the extension
@@ -1093,7 +1103,7 @@ module rear_cover1(slot = true) {
   cup_d = 13.6;
   difference() {
     union() {
-      translate([px, 0, z0]) cube([plate_w, 3, h]);
+      bz_face(3) translate([px, z0]) rrect([plate_w, h], bz_corner);   // same rounded, chamfered plate as the fronts
       for (k = [0 : n - 1], x = ear_x) translate([x, 0, k * u + hole_z[1]]) rotate([-90, 0, 0]) cylinder(d = cup_d, h = 3 + flange);
     }
     for (k = [0 : n - 1], x = ear_x) translate([x, 0, k * u + hole_z[1]]) rotate([-90, 0, 0]) {   // middle hole: clear of the beams
@@ -1162,7 +1172,7 @@ module rear_covers() if (rear == "cover") for (i = [0 : n_seg - 1]) {
   top = i == n_seg - 1;
   n = segs[i] - (top && switch_tray ? 1 : 0);  // the top U is the switch tray, if there is one
   // cable slots at the bottom of each piece, and in the top U for the router cable
-  if (n > 0) translate([0, rear_y + post_d + gap + 3 + flange, seg_start[i] * u]) mirror([0, 1, 0]) rear_cover(n, true, top && !switch_tray);
+  if (n > 0) translate([0, rear_y + post_d + gap + 3 + flange, seg_start[i] * u]) mirror([0, 1, 0]) rear_cover(n, rear_slots == "pieces", top && !switch_tray);
 }
 
 module side_panels() if (side != "none") for (i = [0 : n_seg - 1]) {

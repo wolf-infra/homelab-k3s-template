@@ -23,29 +23,42 @@
   </script>
 </head>
 <body>
-
   <aside class="panel left" aria-label="Rack contents">
     <header class="brand">
       <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
       <div><h1>Printable Mini Rack</h1><p>Mini PCs, switch and patch panel in a rack you print yourself.</p></div>
+      <span id="layout-u" class="meta"></span>
     </header>
-    <section class="sect" aria-labelledby="layout-h">
-      <div class="sect-head"><h2 id="layout-h">Layout</h2><span id="layout-u" class="meta"></span></div>
-      <p class="hint">Top to bottom, as it stands on the desk.</p>
-      <ol id="layout" class="slots"></ol>
-      <button id="add-open" type="button" class="btn primary wide"><span aria-hidden="true">+</span> Add a device</button>
+    <section class="contents" aria-labelledby="grid-h">
+      <div class="grid-head"><h2 id="grid-h">Contents · top to bottom</h2></div>
+      <div class="cols" aria-hidden="true"><span></span><span>Front</span><span>Middle</span><span>Back</span></div>
+      <ol id="grid" class="grid" aria-describedby="grid-hint"></ol>
+      <p id="grid-hint" class="hint">Click a U to edit it. Drag a front to move the whole U, or a middle or back to swap just that part. Keys: ↑ ↓ to step, Alt + ↑ ↓ to move, Delete to clear.</p>
     </section>
-    <section class="sect" aria-labelledby="logo-h">
-      <h2 id="logo-h">Logo on the top</h2>
-      <label class="field" for="logo-file"><span>Upload an SVG instead of the text (max 200 KB, not kept in shared links)</span><input id="logo-file" type="file" accept=".svg,image/svg+xml"></label>
-      <button id="logo-clear" type="button" class="btn" hidden>Remove the SVG</button>
-    </section>
-    <footer class="foot"><a href="https://github.com/wolf-infra/homelab-k3s-template/tree/main/hardware/3d-prints">Model source</a> · GPL-3.0</footer>
+    <div class="dock left-dock">
+      <button id="add-open" type="button" class="btn primary"><span aria-hidden="true">+</span> Add a device</button>
+      <button id="add-u" type="button" class="btn" title="Make the rack one U taller">+ 1U</button>
+    </div>
   </aside>
 
+  <dialog id="picker" class="picker" aria-labelledby="picker-h">
+    <header class="picker-head">
+      <div><h2 id="picker-h">Add a device</h2><p class="meta">Click to fill the first empty U, or drag a card onto any U.</p></div>
+      <input id="picker-q" type="search" placeholder="Search devices" aria-label="Search devices">
+      <button id="picker-x" type="button" class="btn" aria-label="Close">✕</button>
+    </header>
+    <div class="picker-main">
+      <nav id="picker-cats" class="picker-cats" aria-label="Categories"></nav>
+      <div id="picker-grid" class="picker-grid"></div>
+    </div>
+  </dialog>
+
   <div class="stage">
-  <canvas id="viewer" role="img" aria-label="3D preview of the rack"></canvas>
-  <div class="toolbar top" role="group" aria-label="Show in the preview">
+  <canvas id="viewer" role="img" aria-label="3D preview of the rack: click a U to select it"></canvas>
+  <div class="toolbar top" role="toolbar" aria-label="Rack tools">
+    <button id="undo" type="button" class="btn" aria-label="Undo" title="Undo (⌘Z)" disabled>↶</button>
+    <button id="redo" type="button" class="btn" aria-label="Redo" title="Redo (⇧⌘Z)" disabled>↷</button>
+    <button id="issue-count" type="button" class="btn issue-btn" hidden></button>
     <details class="menu">
       <summary class="btn">Show parts</summary>
       <div id="show" class="menu-body"></div>
@@ -55,6 +68,7 @@
   </div>
 
   <div id="status" class="pill status" role="status" aria-live="polite">Loading OpenSCAD…</div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <div class="toolbar bottom" role="group" aria-label="Camera">
     <div class="seg" id="views">
       <button type="button" data-view="iso" aria-pressed="true">3D</button>
@@ -67,37 +81,36 @@
   </div>
 
   <aside class="panel right" aria-label="Options">
-    <header class="rack-head">
-      <span class="eyebrow">Your rack</span>
-      <h2 id="rack-title">6U · 230 mm deep</h2>
-      <p id="rack-size" class="meta"></p>
-    </header>
-    <div id="errors" class="errors" role="alert" hidden></div>
-    <div id="controls"></div>
-    <details class="sect" open>
-      <summary><h2>Hardware to buy</h2></summary>
-      <p id="bom" class="bom">–</p>
-    </details>
-    <details class="sect" open>
-      <summary><h2>Parts to print</h2><span id="parts-count" class="meta"></span></summary>
-      <table class="parts"><tbody id="parts"></tbody></table>
-    </details>
+    <div id="inspector" class="inspector" hidden></div>
+    <div id="rack-view">
+      <header class="rack-head">
+        <span class="eyebrow">Your rack</span>
+        <h2 id="rack-title">6U · 230 mm deep</h2>
+        <p id="rack-size" class="meta"></p>
+      </header>
+      <div id="issues" class="issues-wrap" role="alert"></div>
+      <div id="errors" class="errors" role="alert" hidden></div>
+      <div id="controls"></div>
+      <details class="sect">
+        <summary><h2>Logo file</h2><span class="meta">SVG instead of the text</span></summary>
+        <div class="fields">
+          <label class="field" for="logo-file"><span>Upload an SVG (max 200 KB, not kept in shared links)</span><input id="logo-file" type="file" accept=".svg,image/svg+xml"></label>
+          <button id="logo-clear" type="button" class="btn" hidden>Remove the SVG</button>
+        </div>
+      </details>
+      <details class="sect" open>
+        <summary><h2>Hardware to buy</h2></summary>
+        <p id="bom" class="bom">–</p>
+      </details>
+      <details class="sect">
+        <summary><h2>Parts to print</h2><span id="parts-count" class="meta"></span></summary>
+        <table class="parts"><tbody id="parts"></tbody></table>
+      </details>
+    </div>
     <div class="dock">
       <button id="zip" type="button" class="btn primary wide">Download all STLs (zip)</button>
     </div>
   </aside>
-
-  <dialog id="picker" class="picker" aria-labelledby="picker-h">
-    <header class="picker-head">
-      <div><h2 id="picker-h">Add a device</h2><p class="meta">It goes on top of the rack. Heights are in rack units (1U = 44.45 mm).</p></div>
-      <input id="picker-q" type="search" placeholder="Search devices" aria-label="Search devices">
-      <button id="picker-x" type="button" class="btn" aria-label="Close">✕</button>
-    </header>
-    <div class="picker-main">
-      <nav id="picker-cats" class="picker-cats" aria-label="Categories"></nav>
-      <div id="picker-grid" class="picker-grid"></div>
-    </div>
-  </dialog>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
   <script type="module" src="app.js"></script>

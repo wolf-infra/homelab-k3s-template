@@ -1,5 +1,6 @@
 // Rack status LED firmware (TinyGo). Reads status frames from USB serial and
-// drives one WS2812B pixel per rack slot. No radio code is linked at all:
+// drives the strip on the front-left post: each U lights the pixels behind its
+// light bar (about 5), pixels under the plate seams stay dark. No radio code is linked at all:
 // TinyGo ships no Wi-Fi/Bluetooth stack for these boards, so the radios stay off.
 //
 // Build & flash:
@@ -7,7 +8,7 @@
 //	tinygo flash -target=pico .                 # Raspberry Pi Pico (recommended: no radio hardware)
 //	tinygo flash -target=esp32-coreboard-v2 .   # ESP32 dev board
 //
-// Protocol (from hardware/rack-led/controller): "S" + one byte per slot + "\n".
+// Protocol (from hardware/rack-led/controller): "S" + one byte per U, top to bottom, + "\n".
 //
 //	O ok  W warn  D down  L locate  - off
 //
@@ -20,12 +21,16 @@ import (
 	"time"
 
 	"tinygo.org/x/drivers/ws2812"
+
+	"github.com/your-user/homelab/hardware/rack-led/firmware/layout"
 )
 
 const (
-	numPixels = 8                // one per rack slot, top to bottom
-	ledPin    = machine.GPIO16   // DIN of the first pixel (through a 74AHCT125 level shifter ideally)
-	watchdog  = 10 * time.Second // ~5 missed controller ticks
+	rackU    = 6                // U the strip covers, top to bottom
+	ledsPerM = 120              // strip density (pixels per metre)
+	offsetMM = 0.0              // first pixel's edge below the top of the top U: tune until each bar is evenly lit
+	ledPin   = machine.GPIO16   // DIN of the first pixel (RP2040-Zero: GPIO15, its GPIO16 is the onboard LED)
+	watchdog = 10 * time.Second // ~5 missed controller ticks
 )
 
 var (
@@ -42,9 +47,10 @@ func main() {
 	strip := ws2812.NewWS2812(ledPin)
 	serial := machine.Serial
 
-	states := make([]byte, numPixels)
-	pixels := make([]color.RGBA, numPixels)
-	line := make([]byte, 0, numPixels+2)
+	slotOf := layout.Map(rackU, ledsPerM, offsetMM) // pixel -> U (0 = top), -1 = dark
+	states := make([]byte, rackU)
+	pixels := make([]color.RGBA, len(slotOf))
+	line := make([]byte, 0, rackU+2)
 	lastFrame := time.Time{} // zero: start in watchdog mode until the controller talks
 
 	for {
@@ -76,17 +82,19 @@ func main() {
 		slow := now.UnixMilli()/1000%2 == 0 // 0.5 Hz watchdog blink
 		alive := !lastFrame.IsZero() && now.Sub(lastFrame) < watchdog
 
-		for i := range pixels {
+		for i, s := range slotOf {
 			switch {
+			case s < 0:
+				pixels[i] = off
 			case !alive:
 				pixels[i] = pick(slow, stale)
-			case states[i] == 'O':
+			case states[s] == 'O':
 				pixels[i] = ok
-			case states[i] == 'W':
+			case states[s] == 'W':
 				pixels[i] = warn
-			case states[i] == 'D':
+			case states[s] == 'D':
 				pixels[i] = down
-			case states[i] == 'L':
+			case states[s] == 'L':
 				pixels[i] = pick(fast, locate)
 			default:
 				pixels[i] = off

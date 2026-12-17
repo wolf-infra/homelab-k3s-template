@@ -6,6 +6,7 @@ ansible/inventory/group_vars/all/vars.yml
 ansible/inventory/group_vars/all/secrets.sops.yml
 ansible/inventory/group_vars/all/secrets.yml
 bare-metal/preseed.cfg
+.sops.yaml
 
 # --- Never commit, not even in the private repo -------------------------------
 # Rendered OpenWrt config contains plaintext PPPoE + Wi-Fi keys.

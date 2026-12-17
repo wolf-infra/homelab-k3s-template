@@ -18,7 +18,7 @@
 //   openscad rack-frame.scad      # coloured preview of the whole rack
 include <rack-lib.scad>
 
-part = "assembly"; // [assembly, preview-frame, preview-plates, preview-sides, preview-rear, preview-fronts, preview-rails, preview-devices, post, cross-beam, side-beam, top-plate, base-plate, side-panel, device-front, rail, device-shelf, strip-carrier, screw-kit, nut-kit, peg-kit, hp-front, blank, switch-tray, rear-cover, filter-retainer, foot, cassette, light-bar, name-tag, keystone-panel, brick-caddy, cable-clip, fit-test]
+part = "assembly"; // [assembly, preview-frame, preview-plates, preview-sides, preview-rear, preview-fronts, preview-inserts, preview-rails, preview-devices, post, cross-beam, side-beam, top-plate, base-plate, side-panel, device-front, rail, device-shelf, strip-carrier, screw-kit, nut-kit, peg-kit, hp-front, blank, switch-tray, rear-cover, filter-retainer, foot, cassette, light-bar, name-tag, keystone-panel, brick-caddy, cable-clip, fit-test]
 device = "hp-mini"; // device-front / rail / device-shelf: which device ("" = a frame-kit rail)
 piece = 0;         // post / side-panel / cassette: which piece, 0 = bottom; device-front: which U
 right = false;     // post, hp-ledge: right-hand version (mirrored)
@@ -80,7 +80,8 @@ else if (part == "fit-test") {
   translate([0, -60, 0]) cassette_u(1);   // a 1U cassette: three nuts should press in and slide into the channel
 }
 // Preview groups for the web configurator (one STL per colour)
-else if (part == "preview-frame") { posts(); frames(); logo_placed(); feet(); layout_logo(); caps_placed(); layout_items($gear = "inserts"); }
+else if (part == "preview-frame") { posts(); frames(); logo_placed(); feet(); layout_logo(); caps_placed(); }
+else if (part == "preview-inserts") layout_items($gear = "inserts");
 else if (part == "preview-plates") plates();
 else if (part == "preview-sides") side_panels();
 else if (part == "preview-rear") rear_covers();
@@ -88,7 +89,8 @@ else if (part == "preview-fronts") layout_gear($no_logo = true, $gear = "fronts"
 else if (part == "preview-rails") { layout_gear($gear = "rails"); if (switch_tray) translate([0, 0, (rack_u - 1) * u]) switch_tray(); }
 else if (part == "preview-devices") { layout_devices(); layout_bricks(); status_strip(); if (switch_tray) translate([(W - sw[0]) / 2, rear_y + post_d - sw_recess - sw[1], (rack_u - 1) * u + z0 + 2.4]) cube(sw); }
 else {
-  color(cream) { posts(); frames(); logo_placed(); feet(); layout_logo(); caps_placed(); layout_items($gear = "inserts"); }
+  color(cream) { posts(); frames(); logo_placed(); feet(); layout_logo(); caps_placed(); }
+  color("#F2F0EA") render() layout_items($gear = "inserts");   // render(): no z-fighting with the plates in preview
   color(dark) { plates(); if (show_sides) side_panels(); rear_covers(); }
   color(dark) layout_gear($no_logo = true);
   color("#0E0E10") { layout_devices(); layout_bricks(); }

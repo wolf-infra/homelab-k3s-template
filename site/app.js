@@ -29,7 +29,7 @@ const SCHEMA = [
   { key: "rack_d", label: "Depth (mm)", type: "number", def: 230, min: 160, max: 240, step: 5,
     help: "Front of the front posts to the back of the rear posts." },
   { group: "Look" },
-  { key: "colors", label: "Filament colours", type: "colors", def: { frame: "#ECE6D8", panel: "#3E4247" } },
+  { key: "colors", label: "Filament colours", type: "colors", def: { frame: "#ECE6D8", panel: "#3E4247", insert: "#F2F0EA" } },
   { key: "vents", label: "Vent style", type: "select", def: "grade", options: {
     grade: "Grade: openings shrink into dimples", radial: "Radial", fade: "Fade from a corner", band: "Band",
     full: "Full grill", solid: "Solid" } },
@@ -56,7 +56,7 @@ const SCHEMA = [
   { group: "Sides and airflow" },
   { key: "side", label: "Side panels", type: "select", def: "magnet", options: {
     magnet: "Lift-off (magnets)", none: "None (open frame)" } },
-  { key: "side_vents", label: "Side vents", type: "select", def: "lower", options: { lower: "Lower panel only", all: "Every panel", none: "None" },
+  { key: "side_vents", label: "Side vents", type: "select", def: "all", options: { lower: "Lower panel only", all: "Every panel", none: "None" },
     when: (s) => s.side !== "none" },
   { key: "fan", label: "Fan", type: "select", def: "none", options: { none: "No fan", base: "140 mm intake in the base" } },
   { key: "filters", label: "Dust filter frames", type: "toggle", def: false },
@@ -113,10 +113,12 @@ function control(o) {
   if (o.type === "colors") {
     const f = el("input", { type: "color", id: `${id}-frame`, value: v.frame });
     const p = el("input", { type: "color", id: `${id}-panel`, value: v.panel });
+    const n = el("input", { type: "color", id: `${id}-insert`, value: v.insert || "#F2F0EA" });
     f.addEventListener("input", () => { state.colors.frame = f.value; recolor(); saveLink(); });
     p.addEventListener("input", () => { state.colors.panel = p.value; recolor(); saveLink(); });
+    n.addEventListener("input", () => { state.colors.insert = n.value; recolor(); saveLink(); });
     return el("div", { className: "field" }, el("span", {}, o.label),
-      el("div", { className: "colors" }, el("label", {}, f, "Frame"), el("label", {}, p, "Panels")));
+      el("div", { className: "colors" }, el("label", {}, f, "Frame"), el("label", {}, p, "Panels"), el("label", {}, n, "Inserts")));
   }
   let input;
   if (o.type === "select") {
@@ -222,14 +224,15 @@ const meshes = {};
 const loader = new STLLoader();
 let framed = false;
 
-function material(group) {
-  const c = group === "frame" ? state.colors.frame : group === "devices" ? "#1A1B1D" : state.colors.panel;
-  return new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, metalness: 0.05 });
+function colorOf(group) {
+  return group === "frame" ? state.colors.frame : group === "devices" ? "#1A1B1D"
+    : group === "inserts" ? state.colors.insert || "#F2F0EA" : state.colors.panel;
 }
-function recolor() { for (const [g, m] of Object.entries(meshes)) m.material.color.set(g === "frame" ? state.colors.frame : g === "devices" ? "#1A1B1D" : state.colors.panel); }
+function material(group) { return new THREE.MeshStandardMaterial({ color: colorOf(group), roughness: 0.75, metalness: 0.05 }); }
+function recolor() { for (const [g, m] of Object.entries(meshes)) m.material.color.set(colorOf(g)); }
 // What the viewer shows: each group is its own OpenSCAD render, made only while it's shown.
 const GROUPS = [["frame", "Frame"], ["plates", "Top + base"], ["sides", "Side panels"], ["rear", "Rear covers"],
-  ["fronts", "Faceplates"], ["rails", "Rails + trays"], ["devices", "Devices"]];
+  ["fronts", "Faceplates"], ["inserts", "Light bars + tags"], ["rails", "Rails + trays"], ["devices", "Devices"]];
 const shown = new Set(GROUPS.map(([g]) => g));
 const meshKey = {};   // group -> the options its mesh was rendered with
 function setMesh(group, stl) {

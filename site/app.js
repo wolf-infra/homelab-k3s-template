@@ -341,17 +341,7 @@ function seg(label, opts, v, id, onPick) {
 
 // ---- the grid: one row per U, front / middle / back -----------------------------------------
 let selected = null;   // row index, kept out of the saved state
-let zonesOpen = false;  // the stack shows devices only; edit mode shows front, middle and back
-$("edit-zones").addEventListener("click", () => {
-  zonesOpen = !zonesOpen;
-  $("edit-zones").setAttribute("aria-pressed", String(zonesOpen));
-  $("edit-zones").textContent = zonesOpen ? "Done" : "Edit front · middle · back";
-  $("cols").hidden = !zonesOpen;
-  document.documentElement.style.setProperty("--pw-l", zonesOpen ? "420px" : "320px");   // room for three columns
-  resize();
-  $("grid-hint").textContent = zonesOpen ? "Drag a front to move the whole U, or a middle or back to swap just that part." : "Drag a device to move it, click it to edit it. Keys: ↑ ↓ to step, Alt + ↑ ↓ to move, Delete to clear.";
-  renderGrid();
-});
+
 const ZONE_NAMES = ["front", "middle", "back"];
 function hasTag(k) { return state.nameplates && isDevice(k) && !["sg108e", "pi", "nuc"].includes(k) && span([[k]]) === 1; }
 function tagName(i) {
@@ -395,9 +385,9 @@ function renderGrid() {
       handle.addEventListener("click", () => select(i));
       dragSource(handle, { kind: "row", i });
       dropTarget(handle, i, 0);
-      const cells = (zonesOpen ? [0, 1, 2] : [0]).map((z) => {
+      const cells = [0].map((z) => {
         const [t, sub] = cellText(r, z, i);
-        const zIssues = zonesOpen ? flag.filter((x) => x.zone === z) : flag;
+        const zIssues = flag;   // the stack shows a U's problems on its one cell
         const locked = z === 1 && r[1][0] === "none" && (kit.includes(k) || tie.some((u) => u > k && u < k + n));
         const lv = zIssues.some((x) => x.level === "error") ? " error" : zIssues.length ? " warn" : "";
         const dim = r[z][0] === "empty" || (z > 0 && ["none", "open"].includes(r[z][0]) && !locked);
@@ -409,12 +399,11 @@ function renderGrid() {
         dropTarget(c, i, z);
         return c;
       });
-      const row = el("li", { className: `row${zonesOpen ? "" : " stack"}` }, handle, ...cells);
+      const row = el("li", { className: "row stack" }, handle, ...cells);
       row.style.setProperty("--span", n);
       rows.push(row);
     });
     grid.append(...rows.reverse());
-    grid.classList.toggle("stack", !zonesOpen);
     $("layout-u").textContent = `${usedU()} / ${state.rack_u} U`;
     $("layout-u").style.color = usedU() > state.rack_u ? "var(--error)" : "";
   });
@@ -424,8 +413,8 @@ function select(i) {
   renderGrid(); renderInspector(); highlight();
 }
 
-// Drag and drop: a front (or the U label) moves the whole U, back included; a middle or back swaps with the same
-// zone of another U; a catalogue card fills a U with that device and its defaults.
+// Drag and drop: a device (or its U label) moves the whole U, back included; a catalogue card fills a U
+// with that device and its defaults.
 let dragging = null;
 function dragSource(node, data) {
   node.addEventListener("dragstart", (e) => {

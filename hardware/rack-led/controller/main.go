@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -110,10 +111,13 @@ func newKube() (*kube, error) {
 		return nil, err
 	}
 	pool := x509.NewCertPool()
-	pool.AppendCertsFromPEM(ca)
+	if !pool.AppendCertsFromPEM(ca) {
+		return nil, fmt.Errorf("no certificates in %s/ca.crt", saDir)
+	}
+	// 3 s per call: two calls plus the 2 s tick stay inside the firmware's 10 s watchdog
 	return &kube{
-		base: "https://" + os.Getenv("KUBERNETES_SERVICE_HOST") + ":" + os.Getenv("KUBERNETES_SERVICE_PORT"),
-		http: &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}},
+		base: "https://" + net.JoinHostPort(os.Getenv("KUBERNETES_SERVICE_HOST"), os.Getenv("KUBERNETES_SERVICE_PORT")),
+		http: &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}},
 	}, nil
 }
 
@@ -137,11 +141,34 @@ func list[T any](k *kube, path string) ([]T, error) {
 		return nil, fmt.Errorf("GET %s: %s", path, resp.Status)
 	}
 	var out struct{ Items []T }
-	return out.Items, json.NewDecoder(resp.Body).Decode(&out)
+	err = json.NewDecoder(resp.Body).Decode(&out)
+	return out.Items, err
+}
+
+// parseSlots reads RACK_LED_SLOTS: one entry per U, top to bottom, "-" for a U without a node.
+func parseSlots(env string) ([]string, error) {
+	slots := strings.Split(env, ",")
+	named := 0
+	for i := range slots {
+		slots[i] = strings.TrimSpace(slots[i])
+		if slots[i] == "" {
+			slots[i] = "-"
+		}
+		if slots[i] != "-" {
+			named++
+		}
+	}
+	if named == 0 {
+		return nil, fmt.Errorf("SLOTS names no node (set rack_led_slots): %q", env)
+	}
+	return slots, nil
 }
 
 func main() {
-	slots := strings.Split(os.Getenv("SLOTS"), ",")
+	slots, err := parseSlots(os.Getenv("SLOTS"))
+	if err != nil {
+		log.Fatal(err)
+	}
 	dev := os.Getenv("DEVICE")
 	if dev == "" {
 		dev = "/dev/rack-led"
@@ -156,24 +183,25 @@ func main() {
 	}
 	log.Printf("driving %d slots on %s", len(slots), dev)
 
+	lh := map[string]*lhNode{} // last good Longhorn snapshot: a failed call keeps it
 	for ; ; time.Sleep(tick) {
-		ns, err := list[node](k, "/api/v1/nodes")
+		ns, err := list[node](k, "/api/v1/nodes?resourceVersion=0") // served from the API server cache
 		if err != nil {
 			// Skip the frame: the firmware watchdog turns the rack amber if this persists.
 			log.Printf("list nodes: %v", err)
 			continue
 		}
-		lhs, err := list[lhNode](k, "/apis/longhorn.io/v1beta2/namespaces/longhorn-system/nodes")
-		if err != nil {
-			log.Printf("list longhorn nodes: %v", err)
-		}
 		nodes := map[string]*node{}
 		for i := range ns {
 			nodes[ns[i].Metadata.Name] = &ns[i]
 		}
-		lh := map[string]*lhNode{}
-		for i := range lhs {
-			lh[lhs[i].Metadata.Name] = &lhs[i]
+		if lhs, err := list[lhNode](k, "/apis/longhorn.io/v1beta2/namespaces/longhorn-system/nodes?resourceVersion=0"); err != nil {
+			log.Printf("list longhorn nodes (keeping the last state): %v", err)
+		} else {
+			lh = map[string]*lhNode{}
+			for i := range lhs {
+				lh[lhs[i].Metadata.Name] = &lhs[i]
+			}
 		}
 		if _, err := port.Write(frame(slots, nodes, lh)); err != nil {
 			log.Fatalf("write %s: %v", dev, err) // device unplugged: let Kubernetes restart us

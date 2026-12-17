@@ -18,14 +18,26 @@ rules:
   - apiGroups: [""]
     resources: [nodes]
     verbs: [list]
-  - apiGroups: [longhorn.io]
-    resources: [nodes]
-    verbs: [list]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata: { name: rack-led }
 roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: rack-led }
+subjects: [{ kind: ServiceAccount, name: rack-led, namespace: rack-led }]
+---
+# Longhorn nodes are namespaced: read them in longhorn-system only
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: rack-led, namespace: longhorn-system }
+rules:
+  - apiGroups: [longhorn.io]
+    resources: [nodes]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: rack-led, namespace: longhorn-system }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: rack-led }
 subjects: [{ kind: ServiceAccount, name: rack-led, namespace: rack-led }]
 ---
 apiVersion: apps/v1
@@ -40,6 +52,7 @@ spec:
     spec:
       serviceAccountName: rack-led
       securityContext:
+        runAsNonRoot: true         # the image runs as 65534
         supplementalGroups: [20]   # Debian "dialout": owner group of /dev/rack-led (udev rule)
       nodeSelector:
         kubernetes.io/hostname: ${RACK_LED_NODE}

@@ -13,14 +13,14 @@ const barTop, barBottom = 3.6, uMM - 3.6
 // its first pixel's centre offsetMM + half a pitch below the top of the top U.
 func Map(slots int, ledsPerM, offsetMM float64) []int {
 	pitch := 1000 / ledsPerM
-	n := int((float64(slots)*uMM - offsetMM) / pitch)
+	n := max(0, int((float64(slots)*uMM-offsetMM)/pitch))
 	m := make([]int, n)
 	for k := range m {
 		pos := offsetMM + (float64(k)+0.5)*pitch
 		s := int(pos / uMM)
 		in := pos - float64(s)*uMM
 		m[k] = -1
-		if s < slots && in >= barTop && in <= barBottom {
+		if pos >= 0 && s < slots && in >= barTop && in <= barBottom {
 			m[k] = s
 		}
 	}

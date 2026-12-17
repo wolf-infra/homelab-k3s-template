@@ -29,17 +29,17 @@ const (
 	rackU    = 6                // U the strip covers, top to bottom
 	ledsPerM = 120              // strip density (pixels per metre)
 	offsetMM = 0.0              // first pixel's edge below the top of the top U: tune until each bar is evenly lit
-	ledPin   = machine.GPIO16   // DIN of the first pixel (RP2040-Zero: GPIO15, its GPIO16 is the onboard LED)
+	ledPin   = machine.GPIO15   // DIN of the first pixel (RP2040-Zero: its GPIO16 is the onboard LED; ESP32: use GPIO16, 15 is a strapping pin)
 	watchdog = 10 * time.Second // ~5 missed controller ticks
 )
 
 var (
 	off    = color.RGBA{}
-	ok     = color.RGBA{G: 24, B: 8}    // dim emerald: stays out of the way
-	warn   = color.RGBA{R: 64, G: 28}   // amber
-	down   = color.RGBA{R: 96}          // red
-	locate = color.RGBA{R: 140, B: 200} // bright purple
-	stale  = color.RGBA{R: 32, G: 14}   // dim amber for the watchdog blink
+	ok     = color.RGBA{G: 24, B: 8}   // dim emerald: stays out of the way
+	warn   = color.RGBA{R: 64, G: 28}  // amber
+	down   = color.RGBA{R: 96}         // red
+	locate = color.RGBA{R: 80, B: 110} // purple: all U blinking stays under ~300 mA on USB power
+	stale  = color.RGBA{R: 32, G: 14}  // dim amber for the watchdog blink
 )
 
 func main() {
@@ -50,8 +50,11 @@ func main() {
 	slotOf := layout.Map(rackU, ledsPerM, offsetMM) // pixel -> U (0 = top), -1 = dark
 	states := make([]byte, rackU)
 	pixels := make([]color.RGBA, len(slotOf))
-	line := make([]byte, 0, rackU+2)
-	lastFrame := time.Time{} // zero: start in watchdog mode until the controller talks
+	line := make([]byte, 0, rackU+1)                                        // a frame is exactly "S" + one byte per U; anything else is dropped
+	lastFrame := time.Time{}                                                // zero: start in watchdog mode until the controller talks
+	machine.Watchdog.Configure(machine.WatchdogConfig{TimeoutMillis: 2000}) // a hung loop reboots instead of freezing the colours
+	machine.Watchdog.Start()
+	bad := false
 
 	for {
 		for serial.Buffered() > 0 {
@@ -59,22 +62,22 @@ func main() {
 			if err != nil {
 				break
 			}
+			if c == '\r' {
+				continue
+			}
 			if c != '\n' {
-				if len(line) < cap(line) {
+				if len(line) == cap(line) {
+					bad = true
+				} else {
 					line = append(line, c)
 				}
 				continue
 			}
-			if len(line) > 0 && line[0] == 'S' {
-				for i := range states {
-					states[i] = '-'
-					if i+1 < len(line) {
-						states[i] = line[i+1]
-					}
-				}
+			if !bad && len(line) == rackU+1 && line[0] == 'S' {
+				copy(states, line[1:])
 				lastFrame = time.Now()
 			}
-			line = line[:0]
+			line, bad = line[:0], false
 		}
 
 		now := time.Now()
@@ -101,6 +104,7 @@ func main() {
 			}
 		}
 		strip.WriteColors(pixels)
+		machine.Watchdog.Update()
 		time.Sleep(20 * time.Millisecond)
 	}
 }

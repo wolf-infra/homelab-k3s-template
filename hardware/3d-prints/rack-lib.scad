@@ -1115,9 +1115,11 @@ module base_plate_fan() {
 
 // Foot: a pad under each end of the base cross beams (screws to nothing: glued or press-fit
 // over the corner screw head counterbore).
-module foot() if (feet_h > 0) difference() {
+// Foot: a pad with a boss on top that slips into the base corner's counterbore under the screw
+// head, held by the same ribs as the top caps (no glue, no extra screw). Prints pad down.
+module foot() if (feet_h > 0) {
   linear_extrude(feet_h) rrect([30, cb + lip_t], corner_r);
-  translate([a_x, a_y + lip_t, -1]) cylinder(d = head_d + 1, h = feet_h - 2 + 1);
+  translate([a_x - feet_inset, a_y + lip_t - feet_inset, feet_h + cap_h]) mirror([0, 0, 1]) cap();
 }
 
 // Rear cover, n U: sits behind the rear posts on cups at the free hole of each U (38.1 mm;

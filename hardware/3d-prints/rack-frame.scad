@@ -82,9 +82,9 @@ else if (part == "fit-test") {
   translate([100, -60, 0]) cap();   // corner cap: tests the counterbore fit with the beam
 }
 // Preview groups for the web configurator (one STL per colour)
-else if (part == "preview-frame") { posts(); frames(); logo_placed(); feet(); layout_logo(); caps_placed(); }
+else if (part == "preview-frame") { posts(); frames(); logo_placed(); layout_logo(); caps_placed(); }
 else if (part == "preview-inserts") layout_items($gear = "inserts");
-else if (part == "preview-plates") plates();
+else if (part == "preview-plates") { plates(); feet(); }   // feet in the panel colour: the rack floats
 else if (part == "preview-sides") side_panels();
 else if (part == "preview-rear") rear_covers();
 else if (part == "preview-fronts") layout_gear($no_logo = true, $gear = "fronts");

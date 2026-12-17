@@ -60,7 +60,7 @@ const SCHEMA = [
     when: (s) => s.side !== "none" },
   { key: "fan", label: "Fan", type: "select", def: "none", options: { none: "No fan", base: "140 mm intake in the base" } },
   { key: "filters", label: "Dust filter frames", type: "toggle", def: false },
-  { key: "feet_h", label: "Feet (mm)", type: "range", def: 0, min: 0, max: 30, step: 1, help: "Use 15–18 mm with a base fan." },
+  { key: "feet_h", label: "Feet (mm)", type: "range", def: 0, min: 0, max: 30, step: 1, help: "Use 10 mm for looks, 15–18 mm with a base fan. They press into the base corners." },
   { key: "feet_inset", label: "Feet set back (mm)", type: "range", def: 0, min: 0, max: 10, step: 1, help: "6 mm leaves a shadow gap: the rack floats." },
   { key: "rear", label: "Rear", type: "select", def: "open", options: { open: "Open (recommended)", cover: "Covered (fully enclosed)" } },
   { key: "front_screws", label: "Faceplate screws", type: "select", def: "middle", options: { middle: "2 per U (middle holes)", outer: "4 per U" } },
@@ -403,8 +403,8 @@ function partsList() {
 // Which filament each part prints in: the visible frame, the panels and plates, the white
 // inserts, or anything (hidden inside the rack).
 const FILAMENT = {
-  frame: ["post", "cross-beam", "side-beam", "cap", "foot"],
-  panel: ["device-front", "blank", "keystone-panel", "rear-cover", "side-panel", "top-plate", "base-plate", "switch-tray", "hp-front"],
+  frame: ["post", "cross-beam", "side-beam", "cap"],
+  panel: ["device-front", "blank", "keystone-panel", "rear-cover", "side-panel", "top-plate", "base-plate", "switch-tray", "hp-front", "foot"],
   insert: ["light-bar", "name-tag"],
 };
 function filament(p) { return Object.keys(FILAMENT).find((f) => FILAMENT[f].includes(p.params.part)) || "any"; }

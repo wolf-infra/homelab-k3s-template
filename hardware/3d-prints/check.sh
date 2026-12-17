@@ -44,6 +44,7 @@ rail-hp-mini|-D 'part="rail"'
 rail-kit|-D 'part="rail"' -D 'device=""'
 rail-keystone|-D 'part="rail"' -D 'device="keystone"'
 cap|-D 'part="cap"'
+foot|-D 'part="foot"' -D feet_h=10 -D feet_inset=6
 shelf-nuc|-D 'part="device-shelf"' -D 'device="nuc"'
 shelf-switch|-D 'part="device-shelf"' -D 'device="sg108e"'
 blank-1u|-D 'part="blank"'

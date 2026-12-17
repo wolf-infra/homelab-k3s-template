@@ -152,6 +152,15 @@ function rowU(r) {
   const h = r[0] === "custom" ? state.custom_device[2] : DEVICE_H[r[0]];
   return Math.max(1, Math.ceil((h + 9) / 44.45));
 }
+// Devices whose open bezel carries a stencil name tag (1U, wide, nameplates on)
+function hasTag(k) { return state.nameplates && !PANELS.includes(k) && !["sg108e", "pi", "nuc"].includes(k) && rowU([k]) === 1; }
+// the hostname on row i's tag: what was typed, else node-01, node-02, ... in rack order
+function tagName(i) {
+  const r = state.layout[i];
+  if (r && r[2]) return r[2];
+  const n = state.layout.slice(0, i + 1).filter((x) => hasTag(x[0])).length;
+  return `node-${String(n).padStart(2, "0")}`;
+}
 function renderLayout() {
   const ol = $("layout");
   ol.innerHTML = "";
@@ -159,14 +168,17 @@ function renderLayout() {
   state.layout.forEach((r, i) => {
     const sel = el("select", { id: `slot-${i}`, "aria-label": `Slot ${i + 1}` },
       ...Object.entries(DEVICES).map(([k, t]) => el("option", { value: k, selected: k === r[0] }, t)));
-    sel.addEventListener("change", () => { state.layout[i] = [sel.value, rowU([sel.value, 1])]; changed(true); });
+    sel.addEventListener("change", () => { state.layout[i] = [sel.value, rowU([sel.value, 1]), r[2]]; changed(true); });
     const n = el("input", { type: "number", id: `slot-u-${i}`, min: 1, max: 4, value: rowU(r), "aria-label": "Height in U",
       disabled: !(r[0] === "blank" || r[0] === "empty") });
     n.addEventListener("change", () => { state.layout[i][1] = Number(n.value); changed(true); });
     const del = el("button", { type: "button", className: "ghost", "aria-label": `Remove slot ${i + 1}` }, "✕");
     del.addEventListener("click", () => { state.layout.splice(i, 1); changed(true); });
     const span = rowU(r);
-    ol.append(el("li", {}, el("span", { className: "u" }, span > 1 ? `U${u}–${u + span - 1}` : `U${u}`), sel, n, del));
+    const name = el("input", { type: "text", id: `slot-name-${i}`, maxLength: 10, placeholder: tagName(i), value: r[2] || "",
+      "aria-label": "Hostname on the name tag", hidden: !hasTag(r[0]), pattern: "[A-Za-z0-9._\\-]*", className: "hostname" });
+    name.addEventListener("change", () => { state.layout[i][2] = name.value.trim(); saveLink(); renderParts(); });
+    ol.append(el("li", {}, el("span", { className: "u" }, span > 1 ? `U${u}–${u + span - 1}` : `U${u}`), sel, n, name, del));
     u += span;
   });
   const used = state.layout.reduce((a, r) => a + rowU(r), 0);
@@ -339,17 +351,20 @@ function partsList() {
     else if (r[0] !== "empty") { counts[r[0]] = (counts[r[0]] || 0) + 1; devU[r[0]] = rowU(r); }
   });
   for (const [k, q] of Object.entries(counts)) {
-    if (k === "keystone") {   // + a rail pair and the brick caddy (3 power bricks + the ESP32) behind it
+    if (k === "keystone") {   // + a rail pair and the brick caddy (3 power bricks + the controller) behind it
       list.push({ name: "Keystone patch panel, 8 ports", qty: q, params: { part: "keystone-panel" } });
       rails("Keystone row: rail", q, "");
-      list.push({ name: "Brick caddy (3 power bricks + ESP32, behind the keystones)", qty: q, params: { part: "brick-caddy" } });
+      list.push({ name: "Brick caddy (3 power bricks + the status light controller, behind the keystones)", qty: q, params: { part: "brick-caddy" } });
+      if (state.led_strip) list.push({ name: "Keystone patch panel: light bar (white)", qty: q, params: { part: "light-bar" } });
       continue;
     }
     for (let p = 0; p < devU[k]; p++)
       list.push({ name: `${DEVICES[k]}: faceplate${devU[k] > 1 ? `, U ${p + 1} of ${devU[k]}` : ""}`, qty: q, params: { part: "device-front", device: k, piece: p } });
     if (devU[k] === 1) {   // open bezel plates: white inserts, printed separately
       if (state.led_strip) list.push({ name: `${DEVICES[k]}: light bar (white)`, qty: q, params: { part: "light-bar" } });
-      if (state.nameplates && k !== "sg108e" && k !== "pi" && k !== "nuc") list.push({ name: `${DEVICES[k]}: name tag (white, one per hostname: set name=)`, qty: q, params: { part: "name-tag", device: k, name: "node-01" } });
+      if (hasTag(k)) state.layout.forEach((r, i) => {
+        if (r[0] === k) list.push({ name: `${DEVICES[k]}: name tag "${tagName(i)}"`, qty: 1, params: { part: "name-tag", device: k, name: tagName(i) } });
+      });
     }
     rails(`${DEVICES[k]}: rail`, q, k);
     if (!["hp-mini", "lenovo-tiny", "dell-micro"].includes(k)) list.push({ name: `${DEVICES[k]}: drop-in shelf`, qty: q, params: { part: "device-shelf", device: k } });
@@ -382,20 +397,36 @@ function partsList() {
   }
   return list;
 }
+// Which filament each part prints in: the visible frame, the panels and plates, the white
+// inserts, or anything (hidden inside the rack).
+const FILAMENT = {
+  frame: ["post", "cross-beam", "side-beam", "cap", "foot"],
+  panel: ["device-front", "blank", "keystone-panel", "rear-cover", "side-panel", "top-plate", "base-plate", "switch-tray", "hp-front", "screw-kit"],
+  insert: ["light-bar", "name-tag"],
+};
+function filament(p) { return Object.keys(FILAMENT).find((f) => FILAMENT[f].includes(p.params.part)) || "any"; }
+const FILAMENT_LABEL = { frame: "Frame colour", panel: "Panel colour", insert: "Insert colour", any: "Any colour (hidden inside the rack)" };
+function byFilament(list) { return ["frame", "panel", "insert", "any"].map((f) => [f, list.filter((p) => filament(p) === f)]).filter(([, l]) => l.length); }
 function slug(t) { return t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""); }
 function renderParts() {
   const tb = $("parts");
   tb.innerHTML = "";
-  for (const p of partsList()) {
-    const b = el("button", { type: "button", className: "ghost" }, "STL");
-    b.addEventListener("click", async () => {
-      b.disabled = true; b.textContent = "Rendering…";
-      const r = await scad(scadParams({ ...p.params, detail: true }));
-      b.disabled = false; b.textContent = "STL";
-      if (r.ok && r.stl) save(new Blob([r.stl], { type: "model/stl" }), `${slug(p.name)}.stl`);
-      else showErrors(r.errors?.length ? r.errors : [`${p.name}: nothing to print with these options`]);
-    });
-    tb.append(el("tr", {}, el("td", {}, p.name), el("td", { className: "qty" }, `× ${p.qty}`), el("td", {}, b)));
+  for (const [f, group] of byFilament(partsList())) {
+    const sw = el("span", { className: "swatch" });
+    if (f !== "any") sw.style.background = state.colors[f] || "#F2F0EA";
+    const count = group.reduce((a, p) => a + p.qty, 0);
+    tb.append(el("tr", { className: "group" }, el("th", { colSpan: 3, scope: "colgroup" }, sw, `${FILAMENT_LABEL[f]} · ${count} pieces`)));
+    for (const p of group) {
+      const b = el("button", { type: "button", className: "ghost" }, "STL");
+      b.addEventListener("click", async () => {
+        b.disabled = true; b.textContent = "Rendering…";
+        const r = await scad(scadParams({ ...p.params, detail: true }));
+        b.disabled = false; b.textContent = "STL";
+        if (r.ok && r.stl) save(new Blob([r.stl], { type: "model/stl" }), `${slug(p.name)}.stl`);
+        else showErrors(r.errors?.length ? r.errors : [`${p.name}: nothing to print with these options`]);
+      });
+      tb.append(el("tr", {}, el("td", {}, p.name), el("td", { className: "qty" }, `× ${p.qty}`), el("td", {}, b)));
+    }
   }
 }
 $("zip").addEventListener("click", async () => {
@@ -404,12 +435,12 @@ $("zip").addEventListener("click", async () => {
   for (const [i, p] of list.entries()) {
     btn.textContent = `Rendering ${i + 1}/${list.length}…`;
     const r = await scad(scadParams({ ...p.params, detail: true }));
-    if (r.ok && r.stl) zip.file(`${String(i + 1).padStart(2, "0")}-${slug(p.name)}-x${p.qty}.stl`, r.stl);
+    if (r.ok && r.stl) zip.file(`${filament(p)}/${String(i + 1).padStart(2, "0")}-${slug(p.name)}-x${p.qty}.stl`, r.stl);
     else failed.push(`${p.name}: ${(r.errors || ["no output"]).join("; ")}`);
   }
   if (failed.length) showErrors(failed);
   zip.file("config.json", JSON.stringify(state, null, 2));
-  zip.file("README.txt", `Rack parts. Quantities are in the file names (-xN).\nHardware: ${$("bom").textContent}\nConfiguration: config.json\n`);
+  zip.file("README.txt", `Rack parts, one folder per filament (frame, panel, insert, any). Quantities are in the file names (-xN).\nHardware: ${$("bom").textContent}\nConfiguration: config.json\n`);
   save(await zip.generateAsync({ type: "blob" }), "rack-parts.zip");
   btn.disabled = false; btn.textContent = "Download all (zip)";
 });

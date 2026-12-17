@@ -32,9 +32,10 @@ bed_margin = min(bed[0], bed[1]) >= 256 ? 1 : 3; // keep parts this far from eac
 rack_u = 8;            // rack height in U (posts and side panels split by themselves)
 seg_max = 4;           // longest post / side panel piece in U (4U fits a 210 mm bed)
 rack_d = 230;          // outer depth, front of the front posts to back of the rear posts
-standard = "narrow";   // [narrow:Narrow (fits any bed from 210 mm), 10inch:EIA 10-inch (needs a 256 mm bed)]
+standard = "narrow";   // [narrow:Narrow (fits any bed from 210 mm), 10inch:EIA 10-inch (needs a 256 mm bed), custom:Custom opening (custom_w)]
+custom_w = 192;        // custom: opening between the posts (mm); the faceplates must still fit the bed
 narrow_w = 192;        // narrow: opening between the posts (HP Mini 177.8 mm + the status strip carrier)
-inner_w = standard == "10inch" ? 222.25 : narrow_w;
+inner_w = standard == "10inch" ? 222.25 : standard == "custom" ? custom_w : narrow_w;
 post_w = 24;           // post width (x)
 post_d = 30;           // post depth (y)
 cb = 21;               // how far the cross beams cover the post ends (the post extension takes the rest)
@@ -74,7 +75,8 @@ magnet_h = 2.2;
 pattern = pick("hex", "louvre", "circle"); // [hex, circle, slot, louvre, diamond, flute] vent cell shape
 vents = pick("grade", "full", "full"); // [grade, radial, fade, band, full, solid] which cells open
 fade_cut = 0.62;       // grade/radial/fade/band: how far the open area reaches (0..1)
-grade_span = 0.4;      // grade: width of the zone where open hexagons shrink (to 45 %)
+grade_span = 0.4;      // grade: width of the zone where open hexagons shrink
+grade_min = 0.35;      // grade: the smallest open hexagon at the edge of the open area (fraction of hex_d)
 ring = pick(0, 0, 0);  // width of a ring of closed dimples around the open area (e.g. 0.12); 0 = none
 top_style = pick("grill-logo", "minimal", "grill-logo"); // [grill-logo, logo, minimal, honeycomb] top plate
 top_vents = pick("grade", "band", "rings"); // vent style on the top plate ([grade, radial, rings, band, full])
@@ -126,6 +128,7 @@ ledge_arm = 75;        // rear ledge reach under the PC
 
 /* [Power + wiring] */
 brick = [106, 47, 28];        // HP 65 W 4.5 mm smart adapter (6H459AA): length, width, thickness
+keystone_ports = 8;            // jacks in a keystone patch panel (two groups from 8 up)
 caddy_bricks = 3;             // bricks in the caddy behind a keystone panel (lengthwise, between dividers)
 brick_bays = ["sg108e"];      // devices whose shelf gets a crosswise brick bay behind the device
 esp_board = [51, 21];          // status light controller in a cradle at the back of the caddy: Raspberry Pi Pico (ESP32-DevKitC: [55, 28.5])
@@ -208,7 +211,7 @@ function smooth(e0, e1, x) = let(t = max(0, min(1, (x - e0) / (e1 - e0)))) t * t
 function cell_size(u, v) = let(vents = is_undef($vents) ? vents : $vents)
   vents == "full" ? 1 : vents == "solid" ? -1 : vents == "solid_dimples" ? 0 :
   let(t = vents == "fade" ? (u + v) / 2 : vents == "band" ? abs(v - 0.5) * 2 : norm([u - 0.5, v - 0.5]) * 1.41)
-  t < fade_cut ? (vents == "grade" ? 1 - 0.4 * smooth(fade_cut - grade_span, fade_cut, t) : 1)
+  t < fade_cut ? (vents == "grade" ? 1 - (1 - grade_min) * smooth(fade_cut - grade_span, fade_cut, t) : 1)
   : t < fade_cut + ring ? 0 : -1;   // one ring of dimples, then plain
 
 function in_keep(x, y, keep) = len([for (k = keep) if (x > k[0] - hex_d / 2 && x < k[2] + hex_d / 2 && y > k[1] - hex_d / 2 && y < k[3] + hex_d / 2) 1]) > 0;
@@ -865,7 +868,7 @@ module name_tag(d, name) difference() {
 }
 // Keystone patch panel, 1U: 8 standard keystone jacks (14.7 x 16.2 cutouts, 19 mm pitch), the
 // plate thinned to ks_t round each cutout so the jacks clip in. Same rounded face as the bezels.
-ks_n = 8; ks_cut = [14.7, 16.2]; ks_pitch = 19; ks_t = 2.0;
+ks_n = keystone_ports; ks_cut = [14.7, 16.2]; ks_pitch = 19; ks_t = 2.0;
 ks_gap = 8;                           // extra gap between the two groups of four (like the switch's ports)
 function ks_x(k) = W / 2 + (k - (ks_n - 1) / 2) * ks_pitch + (ks_n >= 8 ? (k < ks_n / 2 ? -1 : 1) * ks_gap / 2 : 0);
 module keystone_panel() {

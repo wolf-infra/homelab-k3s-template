@@ -20,8 +20,11 @@ const SCHEMA = [
     "mega-pro": "Anycubic Mega Pro (210 mm)", ender3: "Creality Ender 3 (220 mm)",
     "prusa-mk4": "Prusa MK4 (250 × 210 mm)", bambu: "Bambu Lab A1 / P1S / X1 (256 mm)", custom: "Custom bed" } },
   { key: "custom_bed", label: "Bed x, y, z (mm)", type: "vec3", def: [210, 210, 205], names: ["x", "y", "z"], when: (s) => s.printer === "custom" },
-  { key: "standard", label: "Rack width", type: "seg", def: "narrow", options: { narrow: "Narrow", "10inch": "EIA 10-inch" },
-    help: "Narrow fits any bed from 210 mm; 10-inch needs a 256 mm bed." },
+  { key: "standard", label: "Rack width", type: "seg", def: "narrow", options: { narrow: "Narrow", "10inch": "EIA 10-inch", custom: "Custom" },
+    help: (s) => s.standard === "narrow" ? "192 mm opening: HP, Lenovo and Dell mini PCs, NUCs, a Pi, an 8-port switch. Prints on any bed from 210 mm."
+      : s.standard === "10inch" ? "222 mm opening, standard 10-inch rack holes: fits 10-inch rack gear. Needs a 256 mm bed."
+      : "Any opening: the site warns if the faceplates no longer fit your bed." },
+  { key: "custom_w", label: "Opening between the posts (mm)", type: "number", def: 192, min: 160, max: 260, step: 1, when: (s) => s.standard === "custom" },
   { key: "rack_u", label: "Height", type: "useg", def: 6, choices: [4, 6, 8, 10], min: 2, max: 16 },
   { key: "rack_d", label: "Depth (mm)", type: "number", def: 230, min: 160, max: 240, step: 5,
     help: "Front of the front posts to the back of the rear posts." },
@@ -34,6 +37,10 @@ const SCHEMA = [
   { key: "pattern", label: "Vent shape", type: "select", def: "hex", options: {
     hex: "Hexagon", circle: "Circle", slot: "Slot", louvre: "Louvre", diamond: "Diamond", flute: "Fluted" } },
   { key: "hex_d", label: "Cell size (mm)", type: "range", def: 9, min: 6, max: 14, step: 0.5 },
+  { key: "grade_min", label: "Fade: smallest hexagon", type: "range", def: 0.35, min: 0.2, max: 1, step: 0.05, when: (s) => s.vents === "grade",
+    help: "1 = no fade; lower fades the open hexagons out more." },
+  { key: "ring", label: "Closed dimples around the vents", type: "range", def: 0, min: 0, max: 0.3, step: 0.02, when: (s) => !["full", "solid"].includes(s.vents),
+    help: "0 = none; about 0.2 adds a ring of closed hexagons where the vents end." },
   { key: "fade_cut", label: "Open area", type: "range", def: 0.62, min: 0.3, max: 0.9, step: 0.02, when: (s) => !["full", "solid"].includes(s.vents) },
   { key: "top_style", label: "Top plate", type: "select", def: "grill-logo", options: {
     "grill-logo": "Grill with logo", logo: "Solid with logo", minimal: "Solid, small engraved logo", honeycomb: "Grill, no logo" } },
@@ -51,6 +58,8 @@ const SCHEMA = [
   { key: "front_screws", label: "Screws per faceplate", type: "seg", def: "middle", options: { middle: "2", outer: "4" } },
   { key: "custom_device", label: "Custom device w, d, h (mm)", type: "vec3", def: [150, 150, 40], names: ["width", "depth", "height"],
     when: (s) => s.layout.some((r) => r[0] === "custom") },
+  { key: "keystone_ports", label: "Keystone panel ports", type: "seg", def: 8, options: { 4: "4", 6: "6", 8: "8 (4 + 4)" }, num: true,
+    when: (s) => s.layout.some((r) => r[0] === "keystone") },
   { key: "switch_tray", label: "Switch tray at the back of the top U", type: "toggle", def: false },
   { key: "fill_blanks", label: "Fill unused U with blanks", type: "toggle", def: true },
   { group: "Sides, rear and feet" },
@@ -86,7 +95,7 @@ function loadLink(raw) {
   for (const s of SCHEMA) {
     if (!s.key || !Object.hasOwn(raw, s.key)) continue;
     const v = raw[s.key];
-    if (s.type === "select" || s.type === "seg") { if (Object.hasOwn(s.options, v)) state[s.key] = v; }
+    if (s.type === "select" || s.type === "seg") { if (Object.hasOwn(s.options, v)) state[s.key] = s.num ? Number(v) : v; }
     else if (s.type === "toggle") state[s.key] = v === true;
     else if (s.type === "text") state[s.key] = String(v).slice(0, 40);
     else if (s.type === "vec3") { if (Array.isArray(v) && v.length === 3 && v.every((n) => Number.isFinite(+n))) state[s.key] = v.map(Number); }
@@ -171,7 +180,7 @@ function control(o) {
         const b = el("button", { type: "button", id: `${id}-${i}`, "aria-pressed": String(String(k) === String(v)) }, t);
         b.addEventListener("click", () => {
           if (o.key === "preset") { const p = structuredClone(PRESETS[k]); Object.assign(state, p, { colors: { ...state.colors, ...p.colors } }); recolor(); }
-          set(o.type === "useg" ? Number(k) : k);
+          set(o.type === "useg" || o.num ? Number(k) : k);
         });
         return b;
       }));
@@ -193,7 +202,7 @@ function control(o) {
     input.addEventListener("change", () => set(o.type === "text" ? input.value.slice(0, 40) : Number(input.value), false));
   }
   const f = el(wrap, { className: "field", htmlFor: wrap === "label" ? id : undefined }, label, input);
-  if (o.help) f.append(el("small", {}, o.help));
+  if (o.help) f.append(el("small", {}, typeof o.help === "function" ? o.help(state) : o.help));
   return f;
 }
 
@@ -252,7 +261,28 @@ function renderLayout() {
     $("layout-u").style.color = used > state.rack_u ? "var(--error)" : "";
   });
 }
-$("add-row").addEventListener("click", () => { state.layout.push(["hp-mini"]); changed(true); });
+// The device picker: grouped cards, each with its height. A new device goes on top.
+const CATALOG = [
+  ["Mini PCs", ["hp-mini", "lenovo-tiny", "dell-micro", "nuc", "pi", "custom"]],
+  ["Network", ["sg108e", "keystone"]],
+  ["Panels", ["blank", "empty"]],
+];
+const NOTE = { "hp-mini": "G3 to G9, open bezel + name tag", "lenovo-tiny": "M7x0q / M9x0q, open bezel + name tag", "dell-micro": "OptiPlex Micro, open bezel + name tag",
+  nuc: "on a drop-in shelf", pi: "in its case, on a shelf", custom: "set its size under Faceplates", sg108e: "ports to the front, on a shelf",
+  keystone: "patch panel + power brick caddy behind", blank: "vented filler plate", empty: "an open gap" };
+function renderAdd() {
+  const body = $("add-body");
+  body.innerHTML = "";
+  for (const [title, keys] of CATALOG) {
+    body.append(el("h3", {}, title), el("div", { className: "add-grid" }, ...keys.map((k) => {
+      const b = el("button", { type: "button", className: "card", id: `add-${k}` },
+        el("strong", {}, DEVICES[k]), el("span", {}, `${rowU([k, 1])}U · ${NOTE[k]}`));
+      b.addEventListener("click", () => { state.layout.push(PANELS.includes(k) && k !== "keystone" ? [k, 1] : [k]); $("add").open = false; changed(true); });
+      return b;
+    })));
+  }
+}
+renderAdd();
 
 $("logo-file").addEventListener("change", async (e) => {
   const f = e.target.files[0];
@@ -412,7 +442,7 @@ function report(errors, bom) {
   $("zip").disabled = blocked;
   $("zip").title = blocked ? "Fix the problems listed above first" : "";
   renderParts();
-  setStatus(blocked ? "This setup has problems: see the list on the right" : ($("fast").checked ? "Fast preview: vents hidden" : "Ready to print"), blocked ? "bad" : "");
+  setStatus(blocked ? "Won’t print: see the list" : ($("fast").checked ? "Fast preview" : "Ready to print"), blocked ? "bad" : "");
 }
 function setStatus(t, cls = "") { const s = $("status"); s.textContent = t; s.className = `pill status ${cls}`; }
 function showErrors(list) {
@@ -587,7 +617,7 @@ $("share").addEventListener("click", async () => {
 // ---- wiring ---------------------------------------------------------------------------
 let timer;
 function changed(rebuildControls = false, first = false) {
-  if (rebuildControls) renderControls();
+  if (rebuildControls) { renderControls(); renderAdd(); }
   renderLayout();
   renderParts();
   updateSize(bounds());

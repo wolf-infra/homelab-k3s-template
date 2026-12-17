@@ -490,8 +490,9 @@ module side_beam(x, grip = true, base = false) {
       // B hole through the 3 mm floor
       translate([left ? x + b_x : x + post_w - b_x, yf - dirn, b_z]) rotate([end == 0 ? -90 : 90, 0, 0]) cylinder(d = bolt_hole, h = flange + 2);
     }
-    if (grip) translate([left ? x - 1 : x + post_w - 3, (y0 + y1) / 2, beam_h / 2]) hull()   // rounded finger grip
-      for (dy = [-31.5, 31.5]) translate([0, dy, 0]) rotate([0, 90, 0]) cylinder(d = 7, h = 4, $fn = 32);
+    // finger grip, 8 mm deep: enough to lift the loaded rack by the top frame (it prints facing up)
+    if (grip) translate([left ? x - 1 : x + post_w - 8, (y0 + y1) / 2, beam_h / 2]) hull()
+      for (dy = [-31, 31]) translate([0, dy, 0]) rotate([0, 90, 0]) cylinder(d = 8, h = 9, $fn = 32);
   }
 }
 

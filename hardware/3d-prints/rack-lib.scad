@@ -230,7 +230,7 @@ module hex_field(size, t, r = 8, keep = [], margin = 2) {
   vv = is_undef($vents) ? vents : $vents;
   if (vv == "rings") ring_field(size, t, keep, margin);
   else if (pattern == "louvre") louvre_field(size, t, r, keep, margin);
-  else if (pattern == "flute") flute_field(size, t, keep, margin);
+  else if (pattern == "flute") flute_field(size, t, r, keep, margin);
   else grid_field(size, t, r, keep, margin);
 }
 
@@ -249,17 +249,27 @@ module louvre_field(size, t, r, keep, margin) {
   }
 }
 
-// Flutes: shallow vertical grooves (0.8 mm, 4 mm pitch) over the whole field; where the vent
-// pattern is open, a slot runs through the groove floor in short segments.
-module flute_field(size, t, keep, margin) {
+// Flutes: shallow vertical grooves (0.8 mm, 4 mm pitch) over the whole field, clipped to its
+// rounded corners and kept out of `keep`; where the vent pattern is open, a slot runs through the
+// groove floor in short segments. $flute_open = [y0, y1] limits the slots to that band.
+module flute_field(size, t, r, keep, margin) {
   p = 4; g = 2.4; seg = 14; web = 3;
   cols = floor((size[0] - 2 * margin - g) / p) + 1; x0 = (size[0] - (cols - 1) * p) / 2;
   rows = floor((size[1] - 2 * margin + web) / (seg + web)); y0 = (size[1] - rows * (seg + web) + web) / 2;
-  for (i = [0 : cols - 1]) let(x = x0 + i * p) {
-    translate([x, 0, t - 0.8]) linear_extrude(1.01) hull() for (y = [margin + g / 2, size[1] - margin - g / 2]) translate([0, y]) circle(d = g, $fn = 16);
-    for (j = [0 : rows - 1]) let(y = y0 + j * (seg + web))
-      if (!in_keep(x, y + seg / 2, keep) && cell_size(x / size[0], (y + seg / 2) / size[1]) > 0)
-        translate([x, 0, -1]) linear_extrude(t + 2) hull() for (yy = [y + 0.8, y + seg - 0.8]) translate([0, yy]) circle(d = 1.6, $fn = 12);
+  band = is_undef($flute_open) ? [-1, size[1] + 1] : $flute_open;
+  module clip() difference() {
+    translate([margin, margin]) rrect(size - [2, 2] * margin, max(r - margin, 0.5));
+    for (k = keep) translate([k[0] - 1, k[1] - 1]) square([k[2] - k[0] + 2, k[3] - k[1] + 2]);
+  }
+  translate([0, 0, t - 0.8]) linear_extrude(1.01) intersection() {
+    clip();
+    for (i = [0 : cols - 1]) hull() for (y = [margin, size[1] - margin]) translate([x0 + i * p, y]) circle(d = g, $fn = 16);
+  }
+  translate([0, 0, -1]) linear_extrude(t + 2) intersection() {
+    offset(-0.8) clip();
+    for (i = [0 : cols - 1], j = [0 : rows - 1]) let(x = x0 + i * p, y = y0 + j * (seg + web))
+      if (y >= band[0] && y + seg <= band[1] && cell_size(x / size[0], (y + seg / 2) / size[1]) > 0)
+        hull() for (yy = [y + 0.8, y + seg - 0.8]) translate([x, yy]) circle(d = 1.6, $fn = 12);
   }
 }
 
@@ -541,7 +551,7 @@ module top_plate_body(style = top_style) {
     linear_extrude(t) rrect(top_size, 3);
     if (detail) translate([14, 14, 0]) hex_field(top_size - [28, 28], t, 14, [for (k = keep) k - [14, 14, 14, 14]], $vents = "solid_dimples");
   }
-  else vent_panel(top_size, t, 14, 3, 14, keep, $vents = top_vents);
+  else vent_panel(top_size, t, 14, 3, 14, keep, $vents = pattern == "flute" ? "full" : top_vents);   // flutes: one even field
 }
 
 module top_logo(style = top_style) if (style == "minimal" && detail) {
@@ -569,7 +579,9 @@ module side_panel(n = seg_max, idx = 0) {  // flat, outer face at z = 0, magnet 
   difference() {
     linear_extrude(side_t) rrect(size, 2);
     by = (size[1] - band[1]) / 2;   // vent band centred on the panel
-    if (detail && vented) translate([rim, by, side_t]) mirror([0, 0, 1]) hex_field(band, side_t, band[1] / 2);
+    if (detail && pattern == "flute") translate([rim, 0, side_t]) mirror([0, 0, 1])   // fluted: the whole panel, slots in the band
+      hex_field([band[0], size[1]], side_t, 4, [], 10, $flute_open = vented ? [by, by + band[1]] : [0, 0], $vents = "full");
+    else if (detail && vented) translate([rim, by, side_t]) mirror([0, 0, 1]) hex_field(band, side_t, band[1] / 2);
     if (vented) translate([rim, by, 0]) retainer_holes(band, 0, side_t);
     // fingernail relief at the seam between pieces (top edge of the lowest piece, bottom edge of the
     // others): a 45 degree chamfer on the outer face, no hole through the panel

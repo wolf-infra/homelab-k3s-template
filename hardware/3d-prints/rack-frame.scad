@@ -60,7 +60,7 @@ else if (part == "keystone-panel") rotate([90, 0, 0]) keystone_panel();         
 else if (part == "brick-caddy") translate([0, -rail_y0, -pc_lift]) brick_caddy(0);
 else if (part == "cable-clip") cable_clip();
 else if (part == "strip-carrier") rotate([90, 0, 0]) translate([0, -front_y - 0.1, -0.2]) strip_carrier(segs[piece]);   // on its lips: no supports
-else if (part == "light-bar") translate([0, 0, lb_w / 2]) rotate([0, 90, 0]) translate([-lb_x, 0, 0]) light_bar();   // on its side: no supports
+else if (part == "light-bar") translate([0, 0, lb_w / 2 - insert_fit]) rotate([0, 90, 0]) translate([-lb_x, 0, 0]) light_bar();   // on its side: no supports
 else if (part == "name-tag") rotate([90, 0, 0]) name_tag(device(device), name);                                       // face down
 else if (part == "filter-retainer") filter_retainer([plate_in[0] + 6 - 28, plate_in[1] + 6 - 28]);
 else if (part == "foot") foot();

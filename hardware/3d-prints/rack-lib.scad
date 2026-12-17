@@ -1122,26 +1122,23 @@ module foot() if (feet_h > 0) {
   translate([a_x - feet_inset, a_y + lip_t - feet_inset, feet_h + cap_h]) mirror([0, 0, 1]) cap();
 }
 
-// Rear cover, n U: sits behind the rear posts on cups at the free hole of each U (38.1 mm;
-// the HP ledges use the other two). The cup floor is the 3 mm flange, so an M6 x 12 still
-// clamps 6 mm. Cable slot with flexible comb fingers along the bottom edge.
+// Rear cover, n U: a plate_t plate straight on the back of the rear posts, flush with the frame
+// beams like the faceplates in front; one button head each side at the middle hole of the U.
 // n U of rear covers = n 1U plates; the bottom one gets the cable slots
 module rear_cover(n = 1, slot = true, top_slot = false) for (k = [0 : n - 1]) translate([0, 0, k * u]) rear_cover1((slot && k == 0) || (top_slot && k == n - 1));
 module rear_cover1(slot = true) {
   n = 1;
   h = n * u - 0.8;
-  cup_d = 13.6;
   difference() {
     union() {
-      bz_face(3) translate([px, z0]) rrect([plate_w, h], bz_corner);   // same rounded, chamfered plate as the fronts
-      for (k = [0 : n - 1], x = ear_x) translate([x, 0, k * u + hole_z[1]]) rotate([-90, 0, 0]) cylinder(d = cup_d, h = 3 + flange);
+      bz_face(plate_t) translate([px, z0]) rrect([plate_w, h], bz_corner);   // same rounded, chamfered plate as the fronts
     }
-    for (k = [0 : n - 1], x = ear_x) translate([x, 0, k * u + hole_z[1]]) rotate([-90, 0, 0]) {   // middle hole: clear of the beams
-      translate([0, 0, -1]) cylinder(d = bolt_hole, h = 10);
-      translate([0, 0, -1]) cylinder(d = head_d, h = 1 + 3);  // head sits in the cup
+    for (k = [0 : n - 1], x = ear_x) translate([x, -1, k * u + hole_z[1]]) rotate([-90, 0, 0]) {   // middle hole, as the fronts
+      cylinder(d = bolt_hole, h = plate_t + 2);
+      translate([0, 0, 0.99]) cylinder(d1 = bolt_hole + 1.2, d2 = bolt_hole, h = 0.6);
     }
     if (slot) for (i = [0 : 2]) translate([W / 2 - 66 + i * 46, 4, z0 + 7]) rotate([90, 0, 0]) linear_extrude(6) rrect([40, 14], 6.99); // cable slots
-    if (detail && !slot) translate([px + 30, 0, z0 + 8]) rotate([90, 0, 0]) mirror([0, 0, 1]) hex_field([plate_w - 60, h - 16], 3, 8, $vents = "full");   // full vents: the servers exhaust here
+    if (detail && !slot) translate([px + 30, 0, z0 + 8]) rotate([90, 0, 0]) mirror([0, 0, 1]) hex_field([plate_w - 60, h - 16], plate_t, 8, $vents = "full");   // full vents: the servers exhaust here
   }
 }
 
@@ -1202,7 +1199,7 @@ module rear_covers() if (rear == "cover") for (i = [0 : n_seg - 1]) {
   top = i == n_seg - 1;
   n = segs[i] - (top && switch_tray ? 1 : 0);  // the top U is the switch tray, if there is one
   // cable slots at the bottom of each piece, and in the top U for the router cable
-  if (n > 0) translate([0, rear_y + post_d + gap + 3 + flange, seg_start[i] * u]) mirror([0, 1, 0]) rear_cover(n, rear_slots == "pieces" || (rear_slots == "bottom" && i == 0), top && !switch_tray);
+  if (n > 0) translate([0, rear_y + post_d + gap + plate_t, seg_start[i] * u]) mirror([0, 1, 0]) rear_cover(n, rear_slots == "pieces" || (rear_slots == "bottom" && i == 0), top && !switch_tray);
 }
 
 module side_panels() if (side != "none") for (i = [0 : n_seg - 1]) {

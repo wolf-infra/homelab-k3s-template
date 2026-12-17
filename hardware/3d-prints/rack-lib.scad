@@ -708,7 +708,7 @@ web_x = hole_x - head_d / 2 - 0.5 - 2.4;  // web outer face: the web clears the 
 rail_t = 2.4;                       // rail wall
 rail_h = 18;                        // rail web height
 
-module rail(i, rest = pc_lift, stop_y = undef, shelf = false, dev_w = undef) {
+module rail(i, rest = pc_lift, stop_y = undef, shelf = false, dev_w = undef, tie = false) {
   zb = i * u;
   L = rail_y1 - rail_y0;
   difference() {
@@ -716,7 +716,7 @@ module rail(i, rest = pc_lift, stop_y = undef, shelf = false, dev_w = undef) {
       // a slim L: the load is ~1.25 kg, the stiffness comes from the bolted ends
       translate([web_x, rail_y0, zb + rest - rail_t]) cube([rail_t, L, rail_h]);           // web (outside the opening)
       // flange the device rests on, stopping short of the end plates so the screw heads clear it
-      translate([web_x, rail_y0 + flange + 4.5, zb + rest - rail_t]) cube([flange_x - web_x, L - 2 * (flange + 4.5), rail_t]);
+      if (!tie) translate([web_x, rail_y0 + flange + 4.5, zb + rest - rail_t]) cube([flange_x - web_x, L - 2 * (flange + 4.5), rail_t]);
       // guide lip beside a wide device: it can't slide off the flange sideways
       if (!is_undef(dev_w)) translate([W / 2 - dev_w / 2 - 2, rail_y0 + flange + 4.5, zb + rest - 0.01]) {
         cube([1.5, L - 2 * (flange + 4.5), 3]);
@@ -741,22 +741,25 @@ module chamfer_block(size, c) hull() {
   translate([c, 0, c]) cube([size[0] - 2 * c, size[1], size[2] - 2 * c]);
   translate([0, c, c]) cube([size[0], size[1] - 2 * c, size[2] - 2 * c]);
 }
-module rail_pair(i, rest = pc_lift, stop_y = undef, shelf = false, dev_w = undef) {
-  rail(i, rest, stop_y, shelf, dev_w);
-  translate([W, 0, 0]) mirror([1, 0, 0]) rail(i, rest, stop_y, shelf, dev_w);
+module rail_pair(i, rest = pc_lift, stop_y = undef, shelf = false, dev_w = undef, tie = false) {
+  rail(i, rest, stop_y, shelf, dev_w, tie);
+  translate([W, 0, 0]) mirror([1, 0, 0]) rail(i, rest, stop_y, shelf, dev_w, tie);
 }
 
 // Drop-in shelf for narrow devices: rests on the rail flanges, two pins per side locate it.
-module device_shelf(name, i = 0) {
+module device_shelf(name, i = 0, bay, cradle = false) {
   d = device(name);
   zb = i * u + dev_rest(d);
   gx = [(W - d[0]) / 2 - 3.5, (W + d[0]) / 2 + 0.5];
   translate([0, 0, zb]) {
-    bay = len([for (b = brick_bays) if (b == name) 1]) > 0;
+    bay = is_undef(bay) ? len([for (b = brick_bays) if (b == name) 1]) > 0 : bay;
     dy = plate_t + gap + d[1];                 // back of the device
     by = dy + 4 + 25;                          // brick bay (if any)
+    cx = post_w + 4;                           // controller cradle: beside the bay, clear of the rail flange's pins
     tray_floor(concat([for (x = gx) [x, rail_y0, x + 3, dy + 4]], [[gx[0], dy + 1, gx[1] + 3, dy + 4]],
-      bay ? [for (y = [by - 2.4, by + brick[1] + 1]) [W / 2 - (brick[0] + 1) / 2, y, W / 2 + (brick[0] + 1) / 2, y + 2.4]] : []));
+      bay ? [for (y = [by - 2.4, by + brick[1] + 1]) [W / 2 - (brick[0] + 1) / 2, y, W / 2 + (brick[0] + 1) / 2, y + 2.4]] : [],
+      cradle ? [[cx, by, cx + esp_board[0] + 4, by + esp_board[1] + 4]] : []));
+    if (cradle) translate([cx, by, 0]) esp_cradle();
     for (x = gx) fin_y([x, rail_y0, 0], dy + 4 - rail_y0, 8, 3);    // guides, 0.5 mm clearance
     fin_x([gx[0], dy + 1, 0], gx[1] - gx[0] + 3, 8, 3);             // stop behind the device
     // brick bay behind the device (25 mm for its cables first): a crosswise pocket, open at the
@@ -873,7 +876,8 @@ module name_tag(d, name) difference() {
 // plate thinned to ks_t round each cutout so the jacks clip in. Same rounded face as the bezels.
 ks_n = keystone_ports; ks_cut = [14.7, 16.2]; ks_pitch = 19; ks_t = 2.0;
 ks_gap = 8;                           // extra gap between the two groups of four (like the switch's ports)
-function ks_x(k) = W / 2 + (k - (ks_n - 1) / 2) * ks_pitch + (ks_n >= 8 ? (k < ks_n / 2 ? -1 : 1) * ks_gap / 2 : 0);
+function ks_m() = is_undef($ks) ? ks_n : $ks;   // jacks on this panel (a row can set its own)
+function ks_x(k) = let(n = ks_m()) W / 2 + (k - (n - 1) / 2) * ks_pitch + (n >= 8 ? (k < n / 2 ? -1 : 1) * ks_gap / 2 : 0);
 module keystone_panel() {
   zc = z0 + panel_h / 2;
   module prof() difference() {
@@ -884,7 +888,7 @@ module keystone_panel() {
     union() {
       bz_face(plate_t) prof();
     }
-    for (k = [0 : ks_n - 1]) let(x = ks_x(k)) {
+    for (k = [0 : ks_m() - 1]) let(x = ks_x(k)) {
       translate([x - ks_cut[0] / 2, -1, zc - ks_cut[1] / 2]) cube([ks_cut[0], plate_t + 2, ks_cut[1]]);
       bz_slab(-0.01, 0.51) translate([x, zc]) offset(delta = 0.5) square(ks_cut, center = true);   // 0.5 mm entry chamfer (stepped)
       translate([x - ks_pitch / 2 + 0.6, ks_t, zc - ks_cut[1] / 2 - 3]) cube([ks_pitch - 1.2, plate_t, ks_cut[1] + 6]);   // thinned to ks_t for the clips
@@ -926,25 +930,26 @@ module fin2d(l, h, dip = 0) difference() {
 }
 module fin_y(pos, l, h, t, dip = 0) translate(pos) rotate([90, 0, 90]) linear_extrude(t) fin2d(l, h, dip);
 module fin_x(pos, l, h, t, dip = 0) translate(pos + [0, t, 0]) rotate([90, 0, 0]) linear_extrude(t) fin2d(l, h, dip);
-module brick_caddy(i = 0) {
+module brick_caddy(i = 0, n = caddy_bricks, cradle = true) {
   bw = brick[1] + 1; dt = 2.4;
-  tw = caddy_bricks * bw + (caddy_bricks + 1) * dt;
+  tw = n * bw + (n + 1) * dt;
   ey = rail_y1 - esp_board[1] - 5;              // ESP32 cradle at the back
   by = ey - 2 - (brick[0] + 1);                 // bricks in front of it
   assert(by >= rail_y0 + 25, "brick caddy: no room behind the keystone jacks");
-  assert(tw <= inner_w - 4, "brick caddy: too many bricks for the opening");
+  assert(tw <= inner_w - 4, str("brick caddy: ", n, " bricks don't fit the opening (max ", floor((inner_w - 6.4) / (brick[1] + 3.4)), ")"));
   translate([0, 0, i * u + pc_lift]) {
-    dx = [for (k = [0 : caddy_bricks]) W / 2 - tw / 2 + k * (bw + dt)];
-    tray_floor(concat([for (x = dx) [x, by, x + dt, by + brick[0] + 1]], [[W / 2 - esp_board[0] / 2 - 2, ey, W / 2 + esp_board[0] / 2 + 2, ey + esp_board[1] + 4]]));
-    for (x = dx) fin_y([x, by, 0], brick[0] + 1, 14, dt, 6);  // dividers
-    // controller cradle: low rounded walls, open on the left end for the USB lead
-    translate([W / 2 - esp_board[0] / 2 - 2, ey, 0]) difference() {
-      linear_extrude(tray_t + 3.6) rrect([esp_board[0] + 4, esp_board[1] + 4], 2);
-      translate([1.75, 1.75, tray_t - 0.01]) linear_extrude(6) rrect([esp_board[0] + 0.5, esp_board[1] + 0.5], 0.5);   // 0.25 mm play round the board
-      translate([8, 8, -1]) cube([esp_board[0] - 12, esp_board[1] - 12, 4]);   // open floor under the board
-      translate([-1, 2 + esp_board[1] / 2 - 6, tray_t - 0.01]) cube([4, 12, 6]);
-    }
+    dx = [for (k = [0 : n]) W / 2 - tw / 2 + k * (bw + dt)];
+    tray_floor(concat(n > 0 ? [for (x = dx) [x, by, x + dt, by + brick[0] + 1]] : [], cradle ? [[W / 2 - esp_board[0] / 2 - 2, ey, W / 2 + esp_board[0] / 2 + 2, ey + esp_board[1] + 4]] : []));
+    if (n > 0) for (x = dx) fin_y([x, by, 0], brick[0] + 1, 14, dt, 6);  // dividers
+    if (cradle) translate([W / 2 - esp_board[0] / 2 - 2, ey, 0]) esp_cradle();
   }
+}
+// controller cradle: low rounded walls, open on the left end for the USB lead (stands on a tray floor)
+module esp_cradle() difference() {
+  linear_extrude(tray_t + 3.6) rrect([esp_board[0] + 4, esp_board[1] + 4], 2);
+  translate([1.75, 1.75, tray_t - 0.01]) linear_extrude(6) rrect([esp_board[0] + 0.5, esp_board[1] + 0.5], 0.5);   // 0.25 mm play round the board
+  if (esp_board[0] > 16 && esp_board[1] > 16) translate([8, 8, -1]) cube([esp_board[0] - 12, esp_board[1] - 12, 4]);   // open floor under the board
+  translate([-1, 2 + esp_board[1] / 2 - 6, tray_t - 0.01]) cube([4, 12, 6]);
 }
 
 // Cable clip: screws into a rear rack hole (its 3 mm foot is the flange, the nut is in the
@@ -978,84 +983,130 @@ module device_set(name, i = 3) {
 // Backwards-compatible name (HP Mini faceplate)
 module hp_front() device_front("hp-mini");
 
-// Layout helpers
+// --- rows: what each U holds, front / middle / back -----------------------------------
+// slots = [[front, middle, back], ...] bottom to top, each zone [kind, args...]:
+//   front   [device, tag] | ["keystone", ports] | ["blank"] | ["none"]
+//   middle  ["rails"] (wide device) | ["shelf", bay, cradle] (narrow device) | ["caddy", bricks, cradle]
+//           | ["tray"] (a vented cable tray) | ["none"]
+//   back    ["vent"] | ["slots"] | ["solid"] (rear covers) | ["switch"] (switch tray) | ["open"]
+// A device row spans its height in U; every other row is 1U. Left empty, the rows come from
+// `layout` (the older list) with the defaults below, so old configurations stay as they were.
+slots = [];
 function is_panel(k) = k == "blank" || k == "empty" || k == "keystone";   // layout items without a device
 function item_u(it) = is_panel(it[0]) ? (len(it) > 1 ? it[1] : 1) : dev_u(device(it[0]));
-function layout_at(i) = i <= 0 ? 0 : item_u(layout[i - 1]) + layout_at(i - 1);
-layout_u = layout_at(len(layout));
+function has(list, x) = len([for (v = list) if (v == x) 1]) > 0;
+// the older rear options, per U
+function back_legacy(k) = switch_tray && k == rack_u - 1 ? ["switch"] : rear != "cover" ? ["open"]
+  : (rear_slots == "bottom" && k == 0) || (rear_slots == "pieces" && has(seg_start, k)) || (!switch_tray && k == rack_u - 1) ? ["slots"] : ["vent"];
+function legacy_fm() = len(layout) == 0 ? [] : [for (i = [0 : len(layout) - 1]) let(it = layout[i], n = it[0]) for (k = [0 : (is_panel(n) ? item_u(it) : 1) - 1])
+  [n == "empty" ? ["none"] : n == "blank" ? ["blank"] : n == "keystone" ? ["keystone", keystone_ports] : [n, i < len(tags) ? tags[i] : ""],
+   n == "keystone" ? ["caddy", caddy_bricks, true] : is_panel(n) ? ["none"] : dev_wide(device(n)) ? ["rails"] : ["shelf", has(brick_bays, n), false]]];
+function span(r) = has(["blank", "none", "keystone"], r[0][0]) ? 1 : dev_u(device(r[0][0]));
+function spans(R, i) = i <= 0 ? 0 : span(R[i - 1]) + spans(R, i - 1);
+fm_ = legacy_fm();
+base_ = len(slots) > 0 ? slots : [for (i = [0 : max(len(fm_) - 1, 0)]) if (len(fm_) > 0) concat(fm_[i], [back_legacy(spans(fm_, i))])];
+layout_u = spans(base_, len(base_));
 assert(layout_u <= rack_u, str("the layout needs ", layout_u, " U but the rack has ", rack_u, ": raise rack_u"));
+rows = concat(base_, fill_blanks ? [for (k = [layout_u : rack_u - 1]) [["blank"], ["none"], back_legacy(k)]] : []);
+function row_at(i) = spans(rows, i);
+function row_dev(r) = is_panel(r[0][0]) || r[0][0] == "none" ? undef : device(r[0][0]);
+function row_front_u(r) = r[0][0] == "none" ? 0 : span(r);   // U of faceplate in this row
+function u_back(k) = let(b = [for (i = [0 : max(len(rows) - 1, 0)]) if (len(rows) > 0 && k >= row_at(i) && k < row_at(i) + span(rows[i])) rows[i][2]]) len(b) > 0 ? b[0] : back_legacy(k);
 
-// Rails: one pair under every device (its first U) + the frame's own kit pairs in the middle.
-device_us = [for (i = [0 : max(len(layout) - 1, 0)]) if (len(layout) > 0 && !is_panel(layout[i][0])) layout_at(i)];
-// frame kit rails: the U either side of every splice (they tie the joint), or the middle two
+// Rails: one pair under every row with a middle (its first U), plus the frame's own pairs either
+// side of each splice (they tie the joint). Where a splice U already has a middle, that one does it;
+// inside a taller device it becomes a tie: web and end plates only, outside the device.
 kit_at = n_seg > 1 ? [for (j = [1 : n_seg - 1], k = [seg_start[j] - 1, seg_start[j]]) k] : [floor(rack_u / 2) - 1, floor(rack_u / 2)];
-ks_us = [for (i = [0 : max(len(layout) - 1, 0)]) if (len(layout) > 0 && layout[i][0] == "keystone") layout_at(i)];   // rails under the brick caddy
-kit_us = [for (k = kit_at) if (k >= 0 && k < rack_u && len([for (d = concat(device_us, ks_us)) if (d == k) 1]) == 0) k];
-rail_us = concat(device_us, kit_us, ks_us);
+mid_us = [for (i = [0 : max(len(rows) - 1, 0)]) if (len(rows) > 0 && rows[i][1][0] != "none") row_at(i)];
+inside_us = [for (i = [0 : max(len(rows) - 1, 0)]) if (len(rows) > 0 && span(rows[i]) > 1) for (k = [1 : span(rows[i]) - 1]) row_at(i) + k];
+kit_us = [for (k = kit_at) if (k >= 0 && k < rack_u && !has(mid_us, k) && !has(inside_us, k)) k];
+tie_us = [for (k = kit_at) if (k >= 0 && k < rack_u && has(inside_us, k)) k];
+rail_us = concat(mid_us, kit_us, tie_us);
+device_us = [for (i = [0 : max(len(rows) - 1, 0)]) if (len(rows) > 0 && !is_undef(row_dev(rows[i]))) row_at(i)];
+logo_row = front_logo ? max([-1, for (i = [0 : max(len(base_) - 1, 0)]) if (len(base_) > 0 && rows[i][0][0] == "blank") i]) : -1;   // the topmost blank you placed (not the fill)
+logo_blank = logo_row;
 
 // Preview only: the button heads that show (faceplates in front, rear covers at the back).
 module button_head() rotate([90, 0, 0]) intersection() { scale([1, 1, 3.3 / 5.25]) sphere(d = 10.5, $fn = 32); cylinder(d = 10.5, h = 3.3, $fn = 32); }
 module visible_heads() {
-  if (len(layout) > 0) for (i = [0 : len(layout) - 1]) let(it = layout[i], n = item_u(it))
-    if (it[0] != "empty") for (k = [0 : n - 1], x = ear_x, z = face_z) translate([x, 0, (layout_at(i) + k) * u + z]) button_head();
-  if (fill_blanks) for (k = [layout_u : rack_u - 1], x = ear_x, z = face_z) translate([x, 0, k * u + z]) button_head();
-  if (rear == "cover") for (k = [0 : rack_u - 1 - (switch_tray ? 1 : 0)], x = ear_x)
+  for (i = [0 : len(rows) - 1]) if (row_front_u(rows[i]) > 0) for (k = [0 : row_front_u(rows[i]) - 1], x = ear_x, z = face_z)
+    translate([x, 0, (row_at(i) + k) * u + z]) button_head();
+  for (k = [0 : rack_u - 1]) if (has(["vent", "slots", "solid"], u_back(k)[0])) for (x = ear_x)
     translate([x, rear_y + post_d + gap + plate_t, k * u + hole_z[1]]) mirror([0, 1, 0]) button_head();
 }
 
 // Every gear screw: faceplates from the front, rail ends from the bay faces.
 module layout_screws() {
-  if (len(layout) > 0) for (i = [0 : len(layout) - 1]) let(it = layout[i], n = item_u(it))
-    if (it[0] != "empty") translate([0, 0, layout_at(i) * u])
-      for (k = [0 : n - 1], x = ear_x, z = face_z) translate([x, 0, k * u + z]) {
-        rotate([-90, 0, 0]) cylinder(d = 6, h = bolt_len);
-        rotate([90, 0, 0]) cylinder(d = 10.5, h = 3.3);
-      }
+  for (i = [0 : len(rows) - 1]) if (row_front_u(rows[i]) > 0) for (k = [0 : row_front_u(rows[i]) - 1], x = ear_x, z = face_z)
+    translate([x, 0, (row_at(i) + k) * u + z]) {
+      rotate([-90, 0, 0]) cylinder(d = 6, h = bolt_len);
+      rotate([90, 0, 0]) cylinder(d = 10.5, h = 3.3);
+    }
   for (i = rail_us, z = [rail_z], x = [hole_x, W - hole_x]) {
     translate([x, rail_y0 + flange, i * u + z]) { rotate([90, 0, 0]) cylinder(d = 6, h = bolt_len); rotate([-90, 0, 0]) cylinder(d = 10.5, h = 3.3); }
     translate([x, rail_y1 - flange, i * u + z]) { rotate([-90, 0, 0]) cylinder(d = 6, h = bolt_len); rotate([90, 0, 0]) cylinder(d = 10.5, h = 3.3); }
   }
 }
 
-fill_u = fill_blanks ? rack_u - layout_u : 0;
-
-// $gear = "fronts" (faceplates and blanks) or "rails" (rails and shelves) draws one kind only
+// $gear = "fronts" (faceplates and blanks), "inserts" (light bars, tags) or "rails" (rails, shelves,
+// caddies) draws one kind only; undefined draws fronts and rails.
 module layout_gear() {
-  fronts = is_undef($gear) || $gear == "fronts";
-  if (fronts && fill_u > 0) translate([0, 0, layout_u * u]) blank(fill_u);   // filler: 1U blanks
   layout_items();
-  if (is_undef($gear) || $gear == "rails") for (k = kit_us) rail_pair(k);
+  if (is_undef($gear) || $gear == "rails") { for (k = kit_us) rail_pair(k); for (k = tie_us) rail_pair(k, tie = true); }
 }
-logo_blank = front_logo ? max([-1, for (i = [0 : max(len(layout) - 1, 0)]) if (len(layout) > 0 && layout[i][0] == "blank") i]) : -1;
 
-module layout_items() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {
-  it = layout[i];
-  translate([0, 0, layout_at(i) * u]) {
-    if (it[0] == "blank") { if (is_undef($gear) || $gear == "fronts") blank(item_u(it), i == logo_blank); }
-    else if (it[0] == "keystone") {
-      if (is_undef($gear) || $gear == "fronts") keystone_panel();
-      if (is_undef($gear) || $gear == "rails") translate([0, 0, -layout_at(i) * u]) { rail_pair(layout_at(i), pc_lift, undef, true); brick_caddy(layout_at(i)); }
-    }
-    else if (it[0] != "empty") translate([0, 0, -layout_at(i) * u]) device_set(it[0], layout_at(i), $tag = i < len(tags) ? tags[i] : "");
+module row_front(r, i) let(f = r[0], k = row_at(i), d = row_dev(r)) translate([0, 0, k * u]) {
+  fronts = is_undef($gear) || $gear == "fronts";
+  if (f[0] == "blank") { if (fronts) blank(1, i == logo_row); }
+  else if (f[0] == "keystone") { if (fronts) keystone_panel($ks = len(f) > 1 ? f[1] : ks_n); if (!is_undef($gear) && $gear == "inserts" && led_strip) light_bar(); }
+  else if (!is_undef(d)) {
+    assert(!led_strip || W / 2 - d[0] / 2 >= post_w + sc_w + 0.5, str(f[0], " leaves no room for the status strip carrier beside it: widen the opening"));
+    assert(!led_strip || !dev_bezel(d) || bz_win_p(d)[0] - (lb_x + lb_w / 2) >= 1.2, str(f[0], ": light bar too close to the window"));
+    if (fronts) device_front(f[0]);
+    if (!is_undef($gear) && $gear == "inserts" && dev_bezel(d)) { if (led_strip) light_bar(); if (bz_tag(d)) name_tag(d, len(f) > 1 ? f[1] : ""); }
+  }
+}
+module row_middle(r, i) let(m = r[1], k = row_at(i), d = row_dev(r)) if (is_undef($gear) || $gear == "rails") {
+  if (m[0] == "rails") {
+    assert(!is_undef(d) && dev_wide(d), str("U", k + 1, ": rails carry a wide device (", r[0][0], " needs a shelf)"));
+    rail_pair(k, dev_rest(d), plate_t + gap + d[1] + 0.5, false, d[0]);
+  } else if (m[0] == "shelf") {
+    assert(!is_undef(d), str("U", k + 1, ": a shelf needs a device in front"));
+    rail_pair(k, dev_rest(d), undef, true);
+    device_shelf(r[0][0], k, len(m) > 1 ? m[1] : undef, len(m) > 2 && m[2]);
+  } else if (m[0] == "caddy") {
+    assert(is_undef(d), str("U", k + 1, ": a brick caddy can't sit behind ", r[0][0]));
+    rail_pair(k, pc_lift, undef, true);
+    brick_caddy(k, len(m) > 1 ? m[1] : caddy_bricks, len(m) > 2 ? m[2] : true);
+  } else if (m[0] == "tray") {
+    assert(is_undef(d), str("U", k + 1, ": a cable tray can't sit behind ", r[0][0]));
+    rail_pair(k, pc_lift, undef, true);
+    translate([0, 0, k * u + pc_lift]) tray_floor();
+  }
+}
+module layout_items() if (len(rows) > 0) for (i = [0 : len(rows) - 1]) { row_front(rows[i], i); row_middle(rows[i], i); }
+
+module layout_logo() if (logo_row >= 0) translate([0, 0, row_at(logo_row) * u]) blank_logo(1);
+
+// power bricks and the controller board, for pictures and checks
+module layout_bricks() if (len(rows) > 0) for (i = [0 : len(rows) - 1]) let(r = rows[i], m = r[1], z = row_at(i) * u) {
+  if (m[0] == "caddy") let(n = len(m) > 1 ? m[1] : caddy_bricks, bw = brick[1] + 1, tw = n * bw + (n + 1) * 2.4, ey = rail_y1 - esp_board[1] - 5, by = ey - 2 - (brick[0] + 1)) {
+    if (n > 0) for (k = [0 : n - 1]) translate([W / 2 - tw / 2 + 2.4 + k * (bw + 2.4) + 0.5, by + 0.5, z + pc_lift + tray_t]) cube([brick[1], brick[0], brick[2]]);
+    if (len(m) <= 2 || m[2]) translate([W / 2 - esp_board[0] / 2, ey + 2, z + pc_lift + tray_t]) cube([esp_board[0], esp_board[1], 12]);
+  }
+  if (m[0] == "shelf") let(d = row_dev(r), by = plate_t + gap + d[1] + 4 + 25) {
+    if (len(m) > 1 ? m[1] : has(brick_bays, r[0][0])) translate([W / 2 - brick[0] / 2, by + 0.5, z + dev_rest(d) + tray_t]) cube([brick[0], brick[1], brick[2]]);
+    if (len(m) > 2 && m[2]) translate([post_w + 6, by + 2, z + dev_rest(d) + tray_t]) cube([esp_board[0], esp_board[1], 12]);
   }
 }
 
-module layout_logo() if (logo_blank >= 0) translate([0, 0, (layout_at(logo_blank) + item_u(layout[logo_blank]) - 1) * u]) blank_logo(1);
+module layout_devices() if (len(rows) > 0) for (i = [0 : len(rows) - 1]) let(d = row_dev(rows[i]))  // the devices themselves, for pictures
+  if (!is_undef(d)) translate([(W - d[0]) / 2, plate_t + gap, row_at(i) * u + dev_floor(d)]) cube(d);
 
-module layout_bricks() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) let(it = layout[i], z = layout_at(i) * u) {  // power bricks + ESP32, for pictures and checks
-  if (it[0] == "keystone") let(bw = brick[1] + 1, tw = caddy_bricks * bw + (caddy_bricks + 1) * 2.4, ey = rail_y1 - esp_board[1] - 5, by = ey - 2 - (brick[0] + 1)) {
-    for (k = [0 : caddy_bricks - 1]) translate([W / 2 - tw / 2 + 2.4 + k * (bw + 2.4) + 0.5, by + 0.5, z + pc_lift + tray_t]) cube([brick[1], brick[0], brick[2]]);
-    translate([W / 2 - esp_board[0] / 2, ey + 2, z + pc_lift + tray_t]) cube([esp_board[0], esp_board[1], 12]);
-  }
-  if (len([for (b = brick_bays) if (b == it[0]) 1]) > 0) let(d = device(it[0]), by = plate_t + gap + d[1] + 4 + 25)
-    translate([W / 2 - brick[0] / 2, by + 0.5, z + dev_rest(d) + tray_t]) cube([brick[0], brick[1], brick[2]]);
-}
-
-module layout_devices() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {  // the devices themselves, for pictures
-  it = layout[i];
-  if (!is_panel(it[0])) let(d = device(it[0]))
-    translate([(W - d[0]) / 2, plate_t + gap, layout_at(i) * u + dev_floor(d)]) cube(d);
-}
+// switch trays at the back (a U whose back is "switch"), and the switch in each, for pictures
+module layout_switch_trays() for (k = [0 : rack_u - 1]) if (u_back(k)[0] == "switch") translate([0, 0, k * u]) switch_tray();
+module layout_switch_boxes() for (k = [0 : rack_u - 1]) if (u_back(k)[0] == "switch")
+  translate([(W - sw[0]) / 2, rear_y + post_d - sw_recess - sw[1], k * u + z0 + 2.4]) cube(sw);
 
 // Blank faceplate, n U, with the vent pattern. With logo = true the vents leave room for a
 // medallion and blank_logo() adds the raised logo (print face up, change filament at 3 mm).
@@ -1142,7 +1193,7 @@ module foot() if (feet_h > 0) {
 // beams like the faceplates in front; one button head each side at the middle hole of the U.
 // n U of rear covers = n 1U plates; the bottom one gets the cable slots
 module rear_cover(n = 1, slot = true, top_slot = false) for (k = [0 : n - 1]) translate([0, 0, k * u]) rear_cover1((slot && k == 0) || (top_slot && k == n - 1));
-module rear_cover1(slot = true) {
+module rear_cover1(slot = true, solid = false) {
   n = 1;
   h = n * u - 0.8;
   difference() {
@@ -1154,7 +1205,7 @@ module rear_cover1(slot = true) {
       translate([0, 0, 0.99]) cylinder(d1 = bolt_hole + 1.2, d2 = bolt_hole, h = 0.6);
     }
     if (slot) for (i = [0 : 2]) translate([W / 2 - 66 + i * 46, 4, z0 + 7]) rotate([90, 0, 0]) linear_extrude(6) rrect([40, 14], 6.99); // cable slots
-    if (detail && !slot) translate([px + 30, 0, z0 + 8]) rotate([90, 0, 0]) mirror([0, 0, 1]) hex_field([plate_w - 60, h - 16], plate_t, 8, $vents = "full");   // full vents: the servers exhaust here
+    if (detail && !slot && !solid) translate([px + 30, 0, z0 + 8]) rotate([90, 0, 0]) mirror([0, 0, 1]) hex_field([plate_w - 60, h - 16], plate_t, 8, $vents = "full");   // full vents: the servers exhaust here
   }
 }
 
@@ -1211,12 +1262,9 @@ module logo_placed() translate([post_w - 2.5, front_y + cb - 2.5, H + beam_h - 3
 module feet() if (feet_h > 0) for (x = [0, 1], y = [0, 1])
   translate([x * W + (1 - 2 * x) * feet_inset, y * (rack_d + 2 * lip_t) + (1 - 2 * y) * feet_inset, -beam_h - feet_h]) mirror([x, 0, 0]) mirror([0, y, 0]) foot();
 
-module rear_covers() if (rear == "cover") for (i = [0 : n_seg - 1]) {
-  top = i == n_seg - 1;
-  n = segs[i] - (top && switch_tray ? 1 : 0);  // the top U is the switch tray, if there is one
-  // cable slots at the bottom of each piece, and in the top U for the router cable
-  if (n > 0) translate([0, rear_y + post_d + gap + plate_t, seg_start[i] * u]) mirror([0, 1, 0]) rear_cover(n, rear_slots == "pieces" || (rear_slots == "bottom" && i == 0), top && !switch_tray);
-}
+// rear covers: one 1U plate per U whose back is a cover
+module rear_covers() for (k = [0 : rack_u - 1]) let(b = u_back(k)[0]) if (has(["vent", "slots", "solid"], b))
+  translate([0, rear_y + post_d + gap + plate_t, k * u]) mirror([0, 1, 0]) rear_cover1(b == "slots", b == "solid");
 
 module side_panels() if (side != "none") for (i = [0 : n_seg - 1]) {
   z = seg_start[i] * u + gap;
@@ -1251,12 +1299,13 @@ module frame_screws() for (i = [0 : n_seg - 1], r = [false, true], rear = [false
 module bom() {
   corner = 16;
   panels = side == "none" ? 0 : 2 * n_seg;
-  plates = sum_to([for (it = layout) it[0] == "empty" ? 0 : 2 * len(face_z) * item_u(it)], len(layout));
+  plates = 2 * len(face_z) * sum_to([for (r = rows) row_front_u(r)], len(rows));
   rails = 4 * len(rail_us);
   gear = plates + rails;
-  covers = rear == "cover" ? 2 * (rack_u - (switch_tray ? 1 : 0)) : 0;   // rear covers: 2 per U
-  clips = rear == "cover" ? 0 : 6;                                       // cable clips (as on the site; they clash with rear covers)
-  screws = corner + gear + covers + clips + (switch_tray ? 4 : 0) + 2 * len(face_z) * max(fill_u, 0);
+  backs = [for (k = [0 : rack_u - 1]) u_back(k)[0]];
+  covers = 2 * len([for (b = backs) if (has(["vent", "slots", "solid"], b)) 1]);   // rear covers: 2 per U
+  clips = covers == 0 ? 6 : 0;                                                       // cable clips (they clash with rear covers)
+  screws = corner + gear + covers + clips + 4 * len([for (b = backs) if (b == "switch") 1]);
   echo(str("BOM ", rack_u, "U: ", screws, " x M6x12 button head + ", screws, " x M6 square nut",
            panels > 0 ? str(", ", panels * 4 * 2, " x 6x2 mm magnets (4 per panel + 4 facing them in the posts)") : "",
            fan == "base" ? ", 1 x 140 mm fan" : ""));

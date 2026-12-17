@@ -29,6 +29,11 @@ slot = true;       // rear-cover: with the cable slots (one per post piece)
 name = "node-01";  // name-tag: the hostname, cut through as stencil letters
 front = true;      // post (left): the front one, with the status strip carrier slot
 back = false;      // cassette: the back one (rail and side beam nuts) instead of the front one (rack nuts)
+bricks = 3;        // brick-caddy: power bricks
+cradle = true;     // brick-caddy / device-shelf: with the controller cradle
+bay = false;       // device-shelf: with a brick bay behind the device
+solid = false;     // rear-cover: no vents
+tie = false;       // rail: a tie only (web and end plates; frame rail behind a taller device)
 show_sides = true; // assembly: show the side panels
 
 colors = pick("classic", "graphite", "studio"); // [classic, inverse, stealth, graphite, studio] preview colours
@@ -46,18 +51,21 @@ else if (part == "top-plate") top_plate();
 else if (part == "base-plate") { if (fan == "base") base_plate_fan(); else base_plate(); }
 else if (part == "side-panel") side_panel(segs[piece], piece);
 else if (part == "device-front") rotate([90, 0, 0]) device_front(device, piece);   // face down
-else if (part == "rail" && device == "keystone")   // keystone row: shelf rails with tray pins for the brick caddy
+else if (part == "rail" && tie)   // a tie: the frame rail behind a taller device, web and end plates only
+  m(right) translate([0, 0, -web_x]) rotate([0, -90, 0]) translate([0, -rail_y0, -z0]) rail(0, pc_lift, tie = true);
+else if (part == "cable-tray") translate([0, -rail_y0, 0]) tray_floor();   // on keystone rails (device="keystone")
+else if (part == "rail" && device == "keystone")   // shelf rails with tray pins: brick caddy, cable tray
   m(right) translate([0, 0, -web_x]) rotate([0, -90, 0]) translate([0, -rail_y0, -z0]) rail(0, pc_lift, undef, true);
 else if (part == "rail") let(d = device == "" ? undef : device(device))   // printed lying on the web's flat outer face
   m(right) translate([0, 0, -web_x]) rotate([0, -90, 0]) translate([0, -rail_y0, -z0]) rail(0, is_undef(d) ? pc_lift : dev_rest(d), is_undef(d) || !dev_wide(d) ? undef : plate_t + gap + d[1] + 0.5, !is_undef(d) && !dev_wide(d), is_undef(d) || !dev_wide(d) ? undef : d[0]);
-else if (part == "device-shelf") translate([0, -rail_y0, 0]) device_shelf(device);
+else if (part == "device-shelf") translate([0, -rail_y0, 0]) device_shelf(device, 0, bay, cradle);
 else if (part == "hp-front") hp_front();
 else if (part == "blank") blank(1, logo);
 else if (part == "switch-tray") switch_tray();
-else if (part == "rear-cover") rotate([90, 0, 0]) rear_cover(1, slot);            // face down
+else if (part == "rear-cover") rotate([90, 0, 0]) rear_cover1(slot, solid);            // face down
 else if (part == "cassette") cassette(piece, back);
 else if (part == "keystone-panel") rotate([90, 0, 0]) keystone_panel();          // face down
-else if (part == "brick-caddy") translate([0, -rail_y0, -pc_lift]) brick_caddy(0);
+else if (part == "brick-caddy") translate([0, -rail_y0, -pc_lift]) brick_caddy(0, bricks, cradle);
 else if (part == "cable-clip") cable_clip();
 else if (part == "strip-carrier") rotate([90, 0, 0]) translate([0, -front_y - 0.1, -0.2]) strip_carrier(segs[piece]);   // on its lips: no supports
 else if (part == "light-bar") translate([0, 0, lb_w / 2 - insert_fit]) rotate([0, 90, 0]) translate([-lb_x, 0, 0]) light_bar();   // on its side: no supports
@@ -88,17 +96,15 @@ else if (part == "preview-plates") { plates(); feet(); }   // feet in the panel 
 else if (part == "preview-sides") side_panels();
 else if (part == "preview-rear") rear_covers();
 else if (part == "preview-fronts") layout_gear($no_logo = true, $gear = "fronts");
-else if (part == "preview-rails") { layout_gear($gear = "rails"); if (switch_tray) translate([0, 0, (rack_u - 1) * u]) switch_tray(); }
+else if (part == "preview-rails") { layout_gear($gear = "rails"); layout_switch_trays(); }
 else if (part == "preview-hardware") visible_heads();
-else if (part == "preview-devices") { layout_devices(); layout_bricks(); status_strip(); if (switch_tray) translate([(W - sw[0]) / 2, rear_y + post_d - sw_recess - sw[1], (rack_u - 1) * u + z0 + 2.4]) cube(sw); }
+else if (part == "preview-devices") { layout_devices(); layout_bricks(); status_strip(); layout_switch_boxes(); }
 else {
   color(cream) { posts(); frames(); logo_placed(); layout_logo(); caps_placed(); }
   color("#F2F0EA") render() layout_items($gear = "inserts");   // render(): no z-fighting with the plates in preview
   color(dark) { plates(); feet(); if (show_sides) side_panels(); rear_covers(); }
   color(dark) layout_gear($no_logo = true);
   color("#0E0E10") { layout_devices(); layout_bricks(); }
-  if (switch_tray) {
-    color(dark) translate([0, 0, (rack_u - 1) * u]) switch_tray();
-    color("#1C1D1F") translate([(W - sw[0]) / 2, rear_y + post_d - sw_recess - sw[1], (rack_u - 1) * u + z0 + 2.4]) cube(sw);
-  }
+  color(dark) layout_switch_trays();
+  color("#1C1D1F") layout_switch_boxes();
 }

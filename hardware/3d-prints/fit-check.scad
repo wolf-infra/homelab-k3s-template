@@ -10,12 +10,12 @@
 //   control gear vs a copy shifted 5 mm down: must NOT be empty (proves the checks can fail)
 include <rack-lib.scad>
 
-check = "frame"; // [frame, screws, joints, parts, stack, control]
+check = "frame"; // [frame, screws, joints, parts, stack, devices, bricks, control]
 side = "magnet";
 detail = false;
 
 // Gear: the layout, plus the switch tray. A second run with an all-HP layout covers every slot.
-module gear() { layout_gear(); if (switch_tray) translate([0, 0, (rack_u - 1) * u]) switch_tray(); }
+module gear() { layout_gear(); layout_switch_trays(); }
 module screws_all() layout_screws();
 
 if (check == "frame") intersection() { gear(); frame(); }
@@ -28,6 +28,7 @@ else if (check == "parts") union() {
   intersection() { strip_carriers(); post_pieces(); }                                            // locked
   intersection() { translate([0, 0, sc_travel]) strip_carriers(); union() { post_pieces(); frames(); } }   // lifted, tabs in the windows
 }
+else if (check == "devices") intersection() { layout_devices(); union() { layout_gear($gear = "rails"); layout_switch_trays(); } }   // devices vs rails, shelves, ties
 else if (check == "bricks") intersection() { layout_bricks(); union() { frame(); gear(); layout_devices(); } }
 else if (check == "stack") intersection() { device_set("hp-mini", 3); device_set("hp-mini", 4); }
 else if (check == "control") intersection() { device_set("hp-mini", 3); translate([0, 0, u - 5]) device_set("hp-mini", 3); }

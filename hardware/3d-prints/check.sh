@@ -50,6 +50,8 @@ cassette-front|-D 'part="cassette"'
 cassette-back|-D 'part="cassette"' -D 'back=true' -D 'piece=1'
 fit-test|-D 'part="fit-test"'
 light-bar|-D 'part="light-bar"'
+keystone-panel|-D 'part="keystone-panel"'
+switch-front|-D 'part="device-front"' -D 'device="sg108e"'
 name-tag|-D 'part="name-tag"' -D 'name="node-01"'
 EOF
   scad -D 'part="post"' -o "$OUT/bom.stl" rack-frame.scad 2>&1 | grep BOM || true

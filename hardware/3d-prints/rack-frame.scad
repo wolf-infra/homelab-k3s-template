@@ -18,7 +18,7 @@
 //   openscad rack-frame.scad      # coloured preview of the whole rack
 include <rack-lib.scad>
 
-part = "assembly"; // [assembly, preview-frame, preview-plates, preview-sides, preview-rear, preview-fronts, preview-rails, preview-devices, post, cross-beam, side-beam, top-plate, base-plate, side-panel, device-front, rail, device-shelf, hp-front, blank, switch-tray, rear-cover, filter-retainer, foot, cassette, light-bar, name-tag, fit-test]
+part = "assembly"; // [assembly, preview-frame, preview-plates, preview-sides, preview-rear, preview-fronts, preview-rails, preview-devices, post, cross-beam, side-beam, top-plate, base-plate, side-panel, device-front, rail, device-shelf, hp-front, blank, switch-tray, rear-cover, filter-retainer, foot, cassette, light-bar, name-tag, keystone-panel, fit-test]
 device = "hp-mini"; // device-front / rail / device-shelf: which device ("" = a frame-kit rail)
 piece = 0;         // post / side-panel / cassette: which piece, 0 = bottom; device-front: which U
 right = false;     // post, hp-ledge: right-hand version (mirrored)
@@ -53,6 +53,7 @@ else if (part == "blank") blank(1, logo);
 else if (part == "switch-tray") switch_tray();
 else if (part == "rear-cover") rear_cover(1, slot);
 else if (part == "cassette") cassette(piece, back);
+else if (part == "keystone-panel") keystone_panel();
 else if (part == "light-bar") translate([0, 0, lb_w / 2]) rotate([0, 90, 0]) translate([-lb_x, 0, 0]) light_bar();   // on its side: no supports
 else if (part == "name-tag") rotate([90, 0, 0]) name_tag(device(device), name);                                       // face down
 else if (part == "filter-retainer") filter_retainer([plate_in[0] + 6 - 28, plate_in[1] + 6 - 28]);

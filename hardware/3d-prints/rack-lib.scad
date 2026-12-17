@@ -89,7 +89,7 @@ detail = true;         // false skips vents and logos (fast collision checks)
 
 /* [Layout] */
 // Bottom to top. Devices: hp-mini, lenovo-tiny, dell-micro, nuc, pi, custom.
-// ["blank", n] = honeycomb blank, ["empty", n] = leave n U free.
+// ["blank", n] = honeycomb blank, ["empty", n] = leave n U free, ["keystone"] = 8-port keystone patch panel (1U).
 layout = [["blank", 2], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["blank", 1]];
 custom_device = [150, 150, 40]; // custom: w, d, h in mm
 switch_tray = true;    // TL-SG108E tray at the back of the top U
@@ -112,6 +112,7 @@ function device(name) =
   name == "dell-micro" ? [182, 178, 36] :
   name == "nuc" ? [117, 112, 54] :
   name == "pi" ? [92, 63, 30] :                // one Raspberry Pi 4/5 in a case, on a shelf
+  name == "sg108e" ? [158, 101, 25] :          // TP-Link TL-SG108E, ports to the front, on a shelf
   name == "custom" ? custom_device : undef;
 pc_lift = 5;           // device bottom above the bottom of its U
 pc_w = device("hp-mini")[0]; pc_d = device("hp-mini")[1]; pc_h = device("hp-mini")[2]; // HP Mini, used by checks
@@ -684,6 +685,7 @@ bz_r = 1.5; bz_corner = 3;
 
 module led_groove() if (led_strip) translate([strip_groove[0], led_skin, -100]) cube([strip_groove[1] - strip_groove[0], 20, H + 300]);
 
+function bz_tag(d) = nameplates && dev_wide(d);   // narrow devices (a switch) have ports where the tag would go
 function bz_win(d) = [d[0] - 2, d[2] - 2];
 function bz_win_p(d) = [W / 2 - d[0] / 2 + 1, dev_floor(d) + 1];
 function bz_pk(d) = [W / 2 - d[0] / 2 + tag_at[0] + (tag[0] - tag_pocket[0]) / 2, dev_floor(d) + tag_at[1] + (tag[1] - tag_pocket[1]) / 2];
@@ -692,7 +694,7 @@ function bz_has(s, c) = len([for (k = s) if (k == c) 1]) > 0;
 module bz_slab(d, t) translate([0, d + t, 0]) rotate([90, 0, 0]) linear_extrude(t) children();
 module bz_profile(d) let(tx = W / 2 - d[0] / 2 + tag_at[0], tz = dev_floor(d) + tag_at[1]) offset(r = -2) offset(delta = 2) difference() {
   translate([px, z0]) rrect([plate_w, panel_h], bz_corner);
-  difference() { translate(bz_win_p(d)) rrect(bz_win(d), bz_corner); if (nameplates) translate([tx - 10, tz - 10]) rrect([tag[0] + 10, tag[1] + 10], bz_corner); }
+  difference() { translate(bz_win_p(d)) rrect(bz_win(d), bz_corner); if (bz_tag(d)) translate([tx - 10, tz - 10]) rrect([tag[0] + 10, tag[1] + 10], bz_corner); }
   for (x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, z]) circle(d = bolt_hole, $fn = 40);
 }
 module lb2d(grow = 0, tab = false) hull() for (z = tab ? [lb_z[0] - lb_tab[0], lb_z[1] + lb_tab[0]] : lb_z) translate([lb_x, z]) circle(d = lb_w + 2 * grow, $fn = 24);
@@ -710,7 +712,7 @@ module bezel_plate(d) {
     }
     if (led_strip) bz_slab(-1, plate_t + 2) lb2d();                                     // light bar slot
     led_groove();
-    if (nameplates) {
+    if (bz_tag(d)) {
       bz_slab(-1, 1 + tag_t) translate(bz_pk(d)) rrect(tag_pocket, 1.5);                // name tag pocket
       translate([bz_pk(d)[0] + tag_pocket[0] - 4, -1, bz_pk(d)[1] + tag_pocket[1] / 2]) rotate([-90, 0, 0]) cylinder(d = 2.5, h = 10, $fn = 16); // push-out hole
     }
@@ -731,12 +733,39 @@ module name_tag(d, name) difference() {
   bz_slab(0, tag_t) translate(bz_pk(d)) offset(delta = -insert_fit) rrect(tag_pocket, 1.5);
   if (name != "") bz_slab(-1, tag_t + 2) translate(bz_pk(d)) tag_stencil2d(name);
 }
+// Keystone patch panel, 1U: 8 standard keystone jacks (14.7 x 16.2 cutouts, 19 mm pitch), the
+// plate thinned to ks_t round each cutout so the jacks clip in. Same rounded face as the bezels.
+ks_n = 8; ks_cut = [14.7, 16.2]; ks_pitch = 19; ks_t = 2.0;
+module keystone_panel() {
+  n = ceil(bz_r / 0.1);
+  zc = z0 + panel_h / 2;
+  module prof() difference() {
+    translate([px, z0]) rrect([plate_w, panel_h], bz_corner);
+    for (x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, z]) circle(d = bolt_hole, $fn = 40);
+  }
+  difference() {
+    union() {
+      for (i = [0 : n - 1]) bz_slab(i * 0.1, 0.101) offset(delta = -bz_inset((i + 0.5) * 0.1)) prof();
+      bz_slab(n * 0.1, plate_t - n * 0.1) prof();
+    }
+    for (k = [0 : ks_n - 1]) let(x = W / 2 + (k - (ks_n - 1) / 2) * ks_pitch) {
+      translate([x - ks_cut[0] / 2, -1, zc - ks_cut[1] / 2]) cube([ks_cut[0], plate_t + 2, ks_cut[1]]);
+      translate([x - ks_pitch / 2 + 0.6, ks_t, zc - ks_cut[1] / 2 - 3]) cube([ks_pitch - 1.2, plate_t, ks_cut[1] + 6]);   // thinned to ks_t for the clips
+    }
+    led_groove();
+    for (x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, -1, z]) rotate([-90, 0, 0]) {
+      cylinder(d = bolt_hole, h = plate_t + 2);
+      translate([0, 0, 0.99]) cylinder(d1 = bolt_hole + 1.2, d2 = bolt_hole, h = 0.6);
+    }
+  }
+}
+assert(ks_n * ks_pitch <= inner_w - 2, "keystone panel: too many jacks for the opening");
 assert(!led_strip || strip_groove[0] - (ear_x[0] + bolt_hole / 2) >= 1.2 - 1e-6, "status strip groove needs 1.2 mm to the screw hole");
 
 module device_set(name, i = 3) {
   d = device(name);
   if (is_undef($gear) || $gear == "fronts") translate([0, 0, i * u]) device_front(name);
-  if (!is_undef($gear) && $gear == "inserts" && dev_bezel(d)) translate([0, 0, i * u]) { if (led_strip) light_bar(); if (nameplates) name_tag(d, ""); }
+  if (!is_undef($gear) && $gear == "inserts" && dev_bezel(d)) translate([0, 0, i * u]) { if (led_strip) light_bar(); if (bz_tag(d)) name_tag(d, ""); }
   if (is_undef($gear) || $gear == "rails") {
     rail_pair(i, dev_rest(d), dev_wide(d) ? plate_t + gap + d[1] + 0.5 : undef, !dev_wide(d));
     if (!dev_wide(d)) device_shelf(name, i);
@@ -747,13 +776,14 @@ module device_set(name, i = 3) {
 module hp_front() device_front("hp-mini");
 
 // Layout helpers
-function item_u(it) = it[0] == "blank" || it[0] == "empty" ? (len(it) > 1 ? it[1] : 1) : dev_u(device(it[0]));
+function is_panel(k) = k == "blank" || k == "empty" || k == "keystone";   // layout items without a device
+function item_u(it) = is_panel(it[0]) ? (len(it) > 1 ? it[1] : 1) : dev_u(device(it[0]));
 function layout_at(i) = i <= 0 ? 0 : item_u(layout[i - 1]) + layout_at(i - 1);
 layout_u = layout_at(len(layout));
 assert(layout_u <= rack_u, str("the layout needs ", layout_u, " U but the rack has ", rack_u, ": raise rack_u"));
 
 // Rails: one pair under every device (its first U) + the frame's own kit pairs in the middle.
-device_us = [for (i = [0 : max(len(layout) - 1, 0)]) if (len(layout) > 0 && layout[i][0] != "blank" && layout[i][0] != "empty") layout_at(i)];
+device_us = [for (i = [0 : max(len(layout) - 1, 0)]) if (len(layout) > 0 && !is_panel(layout[i][0])) layout_at(i)];
 // frame kit rails: the U either side of every splice (they tie the joint), or the middle two
 kit_at = n_seg > 1 ? [for (j = [1 : n_seg - 1], k = [seg_start[j] - 1, seg_start[j]]) k] : [floor(rack_u / 2) - 1, floor(rack_u / 2)];
 kit_us = [for (k = kit_at) if (k >= 0 && k < rack_u && len([for (d = device_us) if (d == k) 1]) == 0) k];
@@ -788,6 +818,7 @@ module layout_items() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {
   it = layout[i];
   translate([0, 0, layout_at(i) * u]) {
     if (it[0] == "blank") { if (is_undef($gear) || $gear == "fronts") blank(item_u(it), i == logo_blank); }
+    else if (it[0] == "keystone") { if (is_undef($gear) || $gear == "fronts") keystone_panel(); }
     else if (it[0] != "empty") translate([0, 0, -layout_at(i) * u]) device_set(it[0], layout_at(i));
   }
 }
@@ -796,7 +827,7 @@ module layout_logo() if (logo_blank >= 0) translate([0, 0, (layout_at(logo_blank
 
 module layout_devices() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {  // the devices themselves, for pictures
   it = layout[i];
-  if (it[0] != "blank" && it[0] != "empty") let(d = device(it[0]))
+  if (!is_panel(it[0])) let(d = device(it[0]))
     translate([(W - d[0]) / 2, plate_t + gap, layout_at(i) * u + dev_floor(d)]) cube(d);
 }
 

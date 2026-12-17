@@ -7,9 +7,11 @@ import { STLLoader } from "three/addons/loaders/STLLoader.js";
 const DEVICES = {
   "hp-mini": "HP EliteDesk / ProDesk Mini", "lenovo-tiny": "Lenovo ThinkCentre Tiny",
   "dell-micro": "Dell OptiPlex Micro", nuc: "Intel / ASUS NUC", pi: "Raspberry Pi 4 / 5 (case)",
-  custom: "Custom size", blank: "Honeycomb blank", empty: "Leave free",
+  sg108e: "TP-Link TL-SG108E switch (ports front)", custom: "Custom size",
+  keystone: "Keystone patch panel (8 ports)", blank: "Honeycomb blank", empty: "Leave free",
 };
-const DEVICE_H = { "hp-mini": 34, "lenovo-tiny": 34.5, "dell-micro": 36, nuc: 54, pi: 30 }; // heights, as in rack-lib.scad
+const PANELS = ["blank", "empty", "keystone"];   // layout items without a device (is_panel in rack-lib.scad)
+const DEVICE_H = { "hp-mini": 34, "lenovo-tiny": 34.5, "dell-micro": 36, nuc: 54, pi: 30, sg108e: 25 }; // heights, as in rack-lib.scad
 
 const SCHEMA = [
   { group: "Design" },
@@ -81,7 +83,7 @@ try {
 function scadParams(extra = {}) {
   const p = {};
   for (const o of SCHEMA) if (o.key && o.key !== "colors") p[o.key] = state[o.key];
-  p.layout = state.layout.map((r) => (r[0] === "blank" || r[0] === "empty") ? [r[0], r[1] || 1] : [r[0]]);
+  p.layout = state.layout.map((r) => (r[0] === "blank" || r[0] === "empty") ? [r[0], r[1] || 1] : [r[0]]);   // keystone: [k]
   p.show_sides = true;
   return { ...p, ...extra };
 }
@@ -144,7 +146,7 @@ function control(o) {
 // ---- layout editor -------------------------------------------------------------
 // Same rule as dev_u() in rack-lib.scad
 function rowU(r) {
-  if (r[0] === "blank" || r[0] === "empty") return r[1] || 1;
+  if (PANELS.includes(r[0])) return r[0] === "keystone" ? 1 : r[1] || 1;
   const h = r[0] === "custom" ? state.custom_device[2] : DEVICE_H[r[0]];
   return Math.max(1, Math.ceil((h + 9) / 44.45));
 }
@@ -326,14 +328,16 @@ function partsList() {
   let blanks = 0;
   state.layout.forEach((r) => {
     if (r[0] === "blank") blanks += r[1] || 1;
+    else if (r[0] === "keystone") counts.keystone = (counts.keystone || 0) + 1;
     else if (r[0] !== "empty") { counts[r[0]] = (counts[r[0]] || 0) + 1; devU[r[0]] = rowU(r); }
   });
   for (const [k, q] of Object.entries(counts)) {
+    if (k === "keystone") { list.push({ name: "Keystone patch panel, 8 ports", qty: q, params: { part: "keystone-panel" } }); continue; }
     for (let p = 0; p < devU[k]; p++)
       list.push({ name: `${DEVICES[k]}: faceplate${devU[k] > 1 ? `, U ${p + 1} of ${devU[k]}` : ""}`, qty: q, params: { part: "device-front", device: k, piece: p } });
     if (devU[k] === 1) {   // open bezel plates: white inserts, printed separately
       if (state.led_strip) list.push({ name: `${DEVICES[k]}: light bar (white)`, qty: q, params: { part: "light-bar" } });
-      if (state.nameplates) list.push({ name: `${DEVICES[k]}: name tag (white, one per hostname: set name=)`, qty: q, params: { part: "name-tag", device: k, name: "node-01" } });
+      if (state.nameplates && k !== "sg108e" && k !== "pi" && k !== "nuc") list.push({ name: `${DEVICES[k]}: name tag (white, one per hostname: set name=)`, qty: q, params: { part: "name-tag", device: k, name: "node-01" } });
     }
     rails(`${DEVICES[k]}: rail`, q, k);
     if (!["hp-mini", "lenovo-tiny", "dell-micro"].includes(k)) list.push({ name: `${DEVICES[k]}: drop-in shelf`, qty: q, params: { part: "device-shelf", device: k } });
@@ -349,7 +353,7 @@ function partsList() {
   list.push({ name: "Corner screw cap (top frame)", qty: 4, params: { part: "cap" } });
   // Frame rail pairs in the U either side of every splice, or the middle two; devices there bring their own (kit_us).
   let at = 0; const deviceU = [];
-  state.layout.forEach((r) => { if (r[0] !== "blank" && r[0] !== "empty") deviceU.push(at); at += rowU(r); });
+  state.layout.forEach((r) => { if (!PANELS.includes(r[0])) deviceU.push(at); at += rowU(r); });
   const mid = Math.floor(state.rack_u / 2);
   const kitAt = s.length > 1 ? starts.slice(1).flatMap((j) => [j - 1, j]) : [mid - 1, mid];
   const kitU = kitAt.filter((k) => k >= 0 && k < state.rack_u && !deviceU.includes(k));

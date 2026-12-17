@@ -115,6 +115,7 @@ function scadParams(extra = {}) {
   for (const o of SCHEMA) if (o.key && o.key !== "colors") p[o.key] = state[o.key];
   p.layout = state.layout.map((r) => (r[0] === "blank" || r[0] === "empty") ? [r[0], r[1] || 1] : [r[0]]);   // keystone: [k]
   p.show_sides = true;
+  p.tags = state.layout.map((r, i) => hasTag(r[0]) ? tagName(i) : "");   // stencil names in the preview
   return { ...p, ...extra };
 }
 
@@ -245,7 +246,7 @@ function renderLayout() {
       if (hasTag(r[0])) {
         const name = el("input", { type: "text", id: `slot-name-${i}`, maxLength: 10, placeholder: tagName(i), value: r[2] || "",
           "aria-label": "Hostname on the name tag", pattern: "[A-Za-z0-9._\\-]*", className: "hostname" });
-        name.addEventListener("change", () => { state.layout[i][2] = name.value = hostname(name.value); saveLink(); renderParts(); });
+        name.addEventListener("change", () => { state.layout[i][2] = name.value = hostname(name.value); changed(); });
         extra.push(name);
       }
       const li = el("li", { className: `slot${u + span - 1 > state.rack_u ? " over" : ""}` },
@@ -606,21 +607,26 @@ function renderParts() {
     }
   }
 }
+let zipping = false, cancelZip = false;
 $("zip").addEventListener("click", async () => {
-  const btn = $("zip"), list = partsList(), zip = new JSZip(), failed = [];
-  btn.disabled = true;
+  const btn = $("zip");
+  if (zipping) { cancelZip = true; btn.textContent = "Stopping…"; return; }   // the button cancels while it runs
+  const list = partsList(), zip = new JSZip(), failed = [];
+  zipping = true; cancelZip = false;
   for (const [i, p] of list.entries()) {
-    btn.textContent = `Rendering ${i + 1} of ${list.length}…`;
+    if (cancelZip) break;
+    btn.textContent = `Rendering ${i + 1} of ${list.length}… (click to stop)`;
     const r = await scad(scadParams({ ...p.params, detail: true }));
     if (r.ok && r.stl) zip.file(`${filament(p)}/${String(i + 1).padStart(2, "0")}-${slug(p.name)}-x${p.qty}.stl`, r.stl);
     else failed.push(`${p.name}: ${(r.errors || ["no output"]).join("; ")}`);
   }
+  if (cancelZip) { zipping = false; btn.textContent = "Download all STLs (zip)"; setStatus("Download stopped"); return; }
   if (failed.length) { showErrors(failed); zip.file("FAILED.txt", `These parts did not render and are missing:\n${failed.join("\n")}\n`); }
   if (logoSvg) zip.file("logo.svg", logoSvg);
   zip.file("config.json", JSON.stringify(state, null, 2));
   zip.file("README.txt", `Rack parts, one folder per filament (frame, panel, insert, any). Quantities are in the file names (-xN).\nHardware: ${$("bom").textContent}\nConfiguration: config.json${failed.length ? "\nSome parts are missing: see FAILED.txt" : ""}\n`);
   save(await zip.generateAsync({ type: "blob" }), "rack-parts.zip");
-  btn.disabled = blocked; btn.textContent = "Download all STLs (zip)";
+  zipping = false; btn.disabled = blocked; btn.textContent = "Download all STLs (zip)";
 });
 function save(blob, name) {
   const a = el("a", { href: URL.createObjectURL(blob), download: name });

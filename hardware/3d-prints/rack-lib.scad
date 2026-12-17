@@ -128,10 +128,11 @@ ledge_arm = 75;        // rear ledge reach under the PC
 
 /* [Power + wiring] */
 brick = [106, 47, 28];        // HP 65 W 4.5 mm smart adapter (6H459AA): length, width, thickness
+tags = [];                    // preview: the hostname on each layout item's name tag ("" = blank)
 keystone_ports = 8;            // jacks in a keystone patch panel (two groups from 8 up)
 caddy_bricks = 3;             // bricks in the caddy behind a keystone panel (lengthwise, between dividers)
 brick_bays = ["sg108e"];      // devices whose shelf gets a crosswise brick bay behind the device
-esp_board = [51, 21];          // status light controller in a cradle at the back of the caddy: Raspberry Pi Pico (ESP32-DevKitC: [55, 28.5])
+esp_board = [23.5, 18];        // status light controller in a cradle at the back of the caddy: RP2040-Zero (Pico: [51, 21], ESP32-DevKitC: [55, 28.5])
 clip_bundle = 12;             // cable clip: bundle diameter
 
 /* [Enclosure + airflow] */
@@ -967,7 +968,7 @@ module device_set(name, i = 3) {
   assert(!led_strip || W / 2 - d[0] / 2 >= post_w + sc_w + 0.5, str(name, " leaves no room for the status strip carrier beside it: widen narrow_w"));
   assert(!led_strip || !dev_bezel(d) || bz_win_p(d)[0] - (lb_x + lb_w / 2) >= 1.2, str(name, ": light bar too close to the window"));
   if (is_undef($gear) || $gear == "fronts") translate([0, 0, i * u]) device_front(name);
-  if (!is_undef($gear) && $gear == "inserts" && dev_bezel(d)) translate([0, 0, i * u]) { if (led_strip) light_bar(); if (bz_tag(d)) name_tag(d, ""); }
+  if (!is_undef($gear) && $gear == "inserts" && dev_bezel(d)) translate([0, 0, i * u]) { if (led_strip) light_bar(); if (bz_tag(d)) name_tag(d, is_undef($tag) ? "" : $tag); }
   if (is_undef($gear) || $gear == "rails") {
     rail_pair(i, dev_rest(d), dev_wide(d) ? plate_t + gap + d[1] + 0.5 : undef, !dev_wide(d), dev_wide(d) ? d[0] : undef);
     if (!dev_wide(d)) device_shelf(name, i);
@@ -1035,7 +1036,7 @@ module layout_items() if (len(layout) > 0) for (i = [0 : len(layout) - 1]) {
       if (is_undef($gear) || $gear == "fronts") keystone_panel();
       if (is_undef($gear) || $gear == "rails") translate([0, 0, -layout_at(i) * u]) { rail_pair(layout_at(i), pc_lift, undef, true); brick_caddy(layout_at(i)); }
     }
-    else if (it[0] != "empty") translate([0, 0, -layout_at(i) * u]) device_set(it[0], layout_at(i));
+    else if (it[0] != "empty") translate([0, 0, -layout_at(i) * u]) device_set(it[0], layout_at(i), $tag = i < len(tags) ? tags[i] : "");
   }
 }
 

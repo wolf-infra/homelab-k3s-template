@@ -203,8 +203,9 @@ func main() {
 				lh[lhs[i].Metadata.Name] = &lhs[i]
 			}
 		}
+		port.SetWriteDeadline(time.Now().Add(2 * time.Second)) // a hung board must not stall the loop
 		if _, err := port.Write(frame(slots, nodes, lh)); err != nil {
-			log.Fatalf("write %s: %v", dev, err) // device unplugged: let Kubernetes restart us
+			log.Fatalf("write %s: %v", dev, err) // unplugged or stuck: let Kubernetes restart us
 		}
 	}
 }

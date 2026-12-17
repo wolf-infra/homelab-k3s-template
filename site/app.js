@@ -37,10 +37,10 @@ const SCHEMA = [
   { key: "pattern", label: "Vent shape", type: "select", def: "hex", options: {
     hex: "Hexagon", circle: "Circle", slot: "Slot", louvre: "Louvre", diamond: "Diamond", flute: "Fluted" } },
   { key: "hex_d", label: "Cell size (mm)", type: "range", def: 9, min: 6, max: 14, step: 0.5 },
-  { key: "grade_min", label: "Fade: smallest hexagon", type: "range", def: 0.35, min: 0.2, max: 1, step: 0.05, when: (s) => s.vents === "grade",
+  { key: "grade_min", label: "Fade: smallest hexagon", type: "range", def: 0.6, min: 0.2, max: 1, step: 0.05, when: (s) => s.vents === "grade",
     help: "1 = no fade; lower fades the open hexagons out more." },
-  { key: "ring", label: "Closed dimples around the vents", type: "range", def: 0, min: 0, max: 0.3, step: 0.02, when: (s) => !["full", "solid"].includes(s.vents),
-    help: "0 = none; about 0.2 adds a ring of closed hexagons where the vents end." },
+  { key: "ring", label: "Closed dimples around the vents", type: "range", def: 0.2, min: 0, max: 0.3, step: 0.02, when: (s) => !["full", "solid"].includes(s.vents),
+    help: "Closed hexagons where the open ones end; 0 = none." },
   { key: "fade_cut", label: "Open area", type: "range", def: 0.62, min: 0.3, max: 0.9, step: 0.02, when: (s) => !["full", "solid"].includes(s.vents) },
   { key: "top_style", label: "Top plate", type: "select", def: "grill-logo", options: {
     "grill-logo": "Grill with logo", logo: "Solid with logo", minimal: "Solid, small engraved logo", honeycomb: "Grill, no logo" } },
@@ -76,9 +76,9 @@ const SCHEMA = [
 ];
 // What each style sets (mirrors pick() in rack-lib.scad). Choosing a style resets these controls.
 const PRESETS = {
-  classic: { pattern: "hex", vents: "grade", top_style: "grill-logo", medallion: "pill", hex_d: 9, side_vents: "all", colors: { frame: "#F3F1EC", panel: "#232427", insert: "#F7F7F4" } },
-  monolith: { pattern: "louvre", vents: "full", top_style: "minimal", medallion: "none", hex_d: 9, side_vents: "all", colors: { frame: "#5A5E65", panel: "#1E2023", insert: "#F7F7F4" } },
-  studio: { pattern: "circle", vents: "full", top_style: "grill-logo", medallion: "rounded", hex_d: 7, side_vents: "all", colors: { frame: "#F3F1EC", panel: "#56626E", insert: "#F7F7F4" } },
+  classic: { pattern: "hex", vents: "grade", ring: 0.2, grade_min: 0.6, top_style: "grill-logo", medallion: "pill", hex_d: 9, side_vents: "all", colors: { frame: "#F3F1EC", panel: "#232427", insert: "#F7F7F4" } },
+  monolith: { pattern: "louvre", vents: "full", ring: 0, top_style: "minimal", medallion: "none", hex_d: 9, side_vents: "all", colors: { frame: "#5A5E65", panel: "#1E2023", insert: "#F7F7F4" } },
+  studio: { pattern: "circle", vents: "full", ring: 0, top_style: "grill-logo", medallion: "rounded", hex_d: 7, side_vents: "all", colors: { frame: "#F3F1EC", panel: "#56626E", insert: "#F7F7F4" } },
 };
 // The reference build: four mini PCs, the switch, a keystone patch panel (bottom to top)
 const DEFAULT_LAYOUT = [["hp-mini"], ["hp-mini"], ["hp-mini"], ["hp-mini"], ["sg108e"], ["keystone"]];
@@ -261,28 +261,54 @@ function renderLayout() {
     $("layout-u").style.color = used > state.rack_u ? "var(--error)" : "";
   });
 }
-// The device picker: grouped cards, each with its height. A new device goes on top.
-const CATALOG = [
-  ["Mini PCs", ["hp-mini", "lenovo-tiny", "dell-micro", "nuc", "pi", "custom"]],
-  ["Network", ["sg108e", "keystone"]],
-  ["Panels", ["blank", "empty"]],
+// The device picker: a dialog with categories, search and one card per device. A new device goes on top.
+const CATEGORIES = [
+  ["mini", "Mini PCs", ["hp-mini", "lenovo-tiny", "dell-micro", "nuc"]],
+  ["sbc", "Single-board computers", ["pi"]],
+  ["network", "Switches", ["sg108e"]],
+  ["patch", "Patch panels", ["keystone"]],
+  ["panels", "Blanks and gaps", ["blank", "empty"]],
+  ["custom", "Custom", ["custom"]],
 ];
-const NOTE = { "hp-mini": "G3 to G9, open bezel + name tag", "lenovo-tiny": "M7x0q / M9x0q, open bezel + name tag", "dell-micro": "OptiPlex Micro, open bezel + name tag",
-  nuc: "on a drop-in shelf", pi: "in its case, on a shelf", custom: "set its size under Faceplates", sg108e: "ports to the front, on a shelf",
-  keystone: "patch panel + power brick caddy behind", blank: "vented filler plate", empty: "an open gap" };
-function renderAdd() {
-  const body = $("add-body");
-  body.innerHTML = "";
-  for (const [title, keys] of CATALOG) {
-    body.append(el("h3", {}, title), el("div", { className: "add-grid" }, ...keys.map((k) => {
-      const b = el("button", { type: "button", className: "card", id: `add-${k}` },
-        el("strong", {}, DEVICES[k]), el("span", {}, `${rowU([k, 1])}U · ${NOTE[k]}`));
-      b.addEventListener("click", () => { state.layout.push(PANELS.includes(k) && k !== "keystone" ? [k, 1] : [k]); $("add").open = false; changed(true); });
+const NOTE = { "hp-mini": "EliteDesk / ProDesk G3 to G9 Mini. Open bezel, light bar, name tag.", "lenovo-tiny": "ThinkCentre M7x0q / M9x0q. Open bezel, light bar, name tag.",
+  "dell-micro": "OptiPlex Micro. Open bezel, light bar, name tag.", nuc: "Intel / ASUS NUC on a drop-in shelf.", pi: "Raspberry Pi 4 / 5 in its case, on a shelf.",
+  custom: "Any box: set its width, depth and height under Faceplates.", sg108e: "TP-Link TL-SG108E, ports to the front, on a shelf.",
+  keystone: "Keystone jacks (4, 6 or 8) with a caddy for the power bricks behind.", blank: "A vented filler plate.", empty: "Leave the space open." };
+let pickerCat = "all";
+function deviceIcon(k) {   // a small front view: the plate, its window or jacks, its height in U
+  const n = rowU([k, 1]), h = 12 * n + 4;
+  const inner = k === "keystone" ? [0, 1, 2, 3, 5, 6, 7, 8].map((i) => `<rect x="${9 + i * 5.2}" y="5" width="4" height="6" rx="0.6"/>`).join("")
+    : k === "blank" ? Array.from({ length: 9 }, (_, i) => `<circle cx="${12 + i * 5}" cy="${h / 2}" r="1.3"/>`).join("")
+    : k === "empty" ? "" : `<rect x="8" y="4" width="${k === "pi" ? 22 : k === "sg108e" ? 34 : 44}" height="${h - 8}" rx="1.5"/>`;
+  return `<svg viewBox="0 0 60 ${h}" width="60" height="${h}" aria-hidden="true"><rect x="1" y="1" width="58" height="${h - 2}" rx="3" class="plate${k === "empty" ? " ghost" : ""}"/><g class="cut">${inner}</g></svg>`;
+}
+function renderPicker() {
+  const q = $("picker-q").value.trim().toLowerCase();
+  $("picker-cats").replaceChildren(...[["all", "All devices", CATEGORIES.flatMap((c) => c[2])], ...CATEGORIES].map(([id, title, keys]) => {
+    const b = el("button", { type: "button", "aria-pressed": String(id === pickerCat) }, title, el("span", { className: "meta" }, String(keys.length)));
+    b.addEventListener("click", () => { pickerCat = id; renderPicker(); });
+    return b;
+  }));
+  const cats = CATEGORIES.filter(([id]) => pickerCat === "all" || id === pickerCat);
+  const grid = $("picker-grid");
+  grid.innerHTML = "";
+  for (const [, title, keys] of cats) {
+    const match = keys.filter((k) => !q || `${DEVICES[k]} ${NOTE[k]} ${title}`.toLowerCase().includes(q));
+    if (!match.length) continue;
+    grid.append(el("h3", {}, title), el("div", { className: "cards" }, ...match.map((k) => {
+      const icon = el("span", { className: "icon" }); icon.innerHTML = deviceIcon(k);
+      const b = el("button", { type: "button", className: "card", id: `add-${k}` }, icon,
+        el("span", { className: "txt" }, el("strong", {}, DEVICES[k]), el("span", {}, NOTE[k])), el("span", { className: "u-tag" }, `${rowU([k, 1])}U`));
+      b.addEventListener("click", () => { state.layout.push(PANELS.includes(k) && k !== "keystone" ? [k, 1] : [k]); $("picker").close(); changed(true); });
       return b;
     })));
   }
+  if (!grid.children.length) grid.append(el("p", { className: "meta" }, `No device matches “${q}”. Try “Custom” for any box.`));
 }
-renderAdd();
+$("add-open").addEventListener("click", () => { $("picker-q").value = ""; renderPicker(); $("picker").showModal(); $("picker-q").focus(); });
+$("picker-x").addEventListener("click", () => $("picker").close());
+$("picker").addEventListener("click", (e) => { if (e.target === $("picker")) $("picker").close(); });   // click on the backdrop
+$("picker-q").addEventListener("input", renderPicker);
 
 $("logo-file").addEventListener("change", async (e) => {
   const f = e.target.files[0];
@@ -617,7 +643,7 @@ $("share").addEventListener("click", async () => {
 // ---- wiring ---------------------------------------------------------------------------
 let timer;
 function changed(rebuildControls = false, first = false) {
-  if (rebuildControls) { renderControls(); renderAdd(); }
+  if (rebuildControls) renderControls();
   renderLayout();
   renderParts();
   updateSize(bounds());

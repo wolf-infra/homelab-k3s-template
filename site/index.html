@@ -27,10 +27,7 @@
       <div class="sect-head"><h2 id="layout-h">Layout</h2><span id="layout-u" class="meta"></span></div>
       <p class="hint">Top to bottom, as it stands on the desk.</p>
       <ol id="layout" class="slots"></ol>
-      <details class="add" id="add">
-        <summary class="btn primary wide"><span aria-hidden="true">+</span> Add a device</summary>
-        <div class="add-body" id="add-body"></div>
-      </details>
+      <button id="add-open" type="button" class="btn primary wide"><span aria-hidden="true">+</span> Add a device</button>
     </section>
     <section class="sect" aria-labelledby="logo-h">
       <h2 id="logo-h">Logo on the top</h2>
@@ -83,6 +80,18 @@
       <button id="zip" type="button" class="btn primary wide">Download all STLs (zip)</button>
     </div>
   </aside>
+
+  <dialog id="picker" class="picker" aria-labelledby="picker-h">
+    <header class="picker-head">
+      <div><h2 id="picker-h">Add a device</h2><p class="meta">It goes on top of the rack. Heights are in rack units (1U = 44.45 mm).</p></div>
+      <input id="picker-q" type="search" placeholder="Search devices" aria-label="Search devices">
+      <button id="picker-x" type="button" class="btn" aria-label="Close">✕</button>
+    </header>
+    <div class="picker-main">
+      <nav id="picker-cats" class="picker-cats" aria-label="Categories"></nav>
+      <div id="picker-grid" class="picker-grid"></div>
+    </div>
+  </dialog>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script type="module" src="app.js"></script>

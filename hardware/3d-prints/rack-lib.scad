@@ -76,8 +76,8 @@ pattern = pick("hex", "louvre", "circle"); // [hex, circle, slot, louvre, diamon
 vents = pick("grade", "full", "full"); // [grade, radial, fade, band, full, solid] which cells open
 fade_cut = 0.62;       // grade/radial/fade/band: how far the open area reaches (0..1)
 grade_span = 0.4;      // grade: width of the zone where open hexagons shrink
-grade_min = 0.35;      // grade: the smallest open hexagon at the edge of the open area (fraction of hex_d)
-ring = pick(0, 0, 0);  // width of a ring of closed dimples around the open area (e.g. 0.12); 0 = none
+grade_min = 0.6;       // grade: the smallest open hexagon at the edge of the open area (fraction of hex_d)
+ring = pick(0.2, 0, 0); // width of a ring of closed dimples around the open area (0 = none)
 top_style = pick("grill-logo", "minimal", "grill-logo"); // [grill-logo, logo, minimal, honeycomb] top plate
 top_vents = pick("grade", "band", "rings"); // vent style on the top plate ([grade, radial, rings, band, full])
 plate_r = pick(2, 1, 4);   // faceplate corner radius

@@ -65,7 +65,7 @@ magnetic side panels.
 | `filters` | Clip-in retainers that hold a sheet of PC fan filter mesh (~0.5–1 mm) behind each vent |
 | `fan` | `base`: one 140 mm fan in the base plate, a filtered intake (positive pressure) |
 | `feet_h`, `feet_inset` | Feet under the base; 15–18 mm with a base fan. `feet_inset = 6` sets them back for a shadow gap. Each foot has a ribbed boss that presses into the base corner counterbore under the screw head (no glue). Print them in the panel colour |
-| `rear` | `cover`: closes the rear. **Not recommended**: the Minis would re-breathe their own exhaust |
+| `rear` | `cover`: vented 1U covers on the rear posts, flush with the frame (the Minis exhaust through the vents; cable slots per `rear_slots`), or open |
 
 **Recommended for dust:** filters plus one base fan, with the rear left open. The fan pushes
 filtered air in, so every gap leaks air *out* and dust stays outside. Without a fan, filters

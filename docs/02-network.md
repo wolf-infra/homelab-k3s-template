@@ -62,6 +62,9 @@ others   ──► router dnsmasq ──► AdGuard ──(no answer)──► 1
 - `rebind_domain` lets `*.your-domain` resolve to private IPs.
 - In AdGuard, add one **DNS rewrite**: `*.your-domain → 10.10.20.200` (Traefik). That makes
   every service reachable by name on the LAN.
+- **Names hosted elsewhere** (a GitHub Pages site such as `me.your-domain`, a public website, mail):
+  the wildcard would send them to Traefik too. Add one rewrite per name with the answer `A`
+  (and one with `AAAA`): AdGuard then keeps the real records from upstream for that name.
 
 ## Optional
 

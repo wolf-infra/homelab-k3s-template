@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Rack Configurator</title>
-  <meta name="description" content="Configure and download a 3D-printable homelab cabinet rack: one fastener, every part fits your printer.">
+  <title>Printable Mini Rack</title>
+  <meta name="description" content="A 3D-printable homelab rack for mini PCs. Pick your printer and devices, then download every STL.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='3' width='22' height='26' rx='4' fill='%23F3F1EC' stroke='%23232427' stroke-width='2'/%3E%3Crect x='9' y='8' width='14' height='4' rx='1' fill='%23232427'/%3E%3Crect x='9' y='14' width='14' height='4' rx='1' fill='%23232427'/%3E%3Crect x='9' y='20' width='14' height='4' rx='1' fill='%23232427'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
     { "imports": {
@@ -16,56 +17,69 @@
   </script>
 </head>
 <body>
-  <header class="bar">
-    <div class="brand"><span class="led" aria-hidden="true"></span><h1>Rack Configurator</h1></div>
-    <p class="tag">Every part prints in one piece on your printer. One fastener: M6&nbsp;×&nbsp;12 + square nut.</p>
-    <div class="bar-actions">
-      <button id="share" class="ghost" type="button">Copy link</button>
-      <a class="ghost" href="https://github.com/wolf-infra/homelab-k3s-template/tree/main/hardware/3d-prints">Source</a>
-    </div>
-  </header>
 
-  <main class="app">
-    <aside class="panel" aria-label="Options">
-      <div id="controls"></div>
-      <section class="group" aria-labelledby="layout-h">
-        <h2 id="layout-h">Layout <span class="hint">bottom to top</span></h2>
-        <ol id="layout" class="layout"></ol>
-        <div class="row">
-          <button id="add-row" type="button" class="ghost">Add a slot</button>
-          <span id="layout-u" class="mono"></span>
-        </div>
-      </section>
-      <section class="group" aria-labelledby="logo-h">
-        <h2 id="logo-h">Logo</h2>
-        <label class="field"><span>Upload an SVG (replaces the text)</span><input id="logo-file" type="file" accept=".svg,image/svg+xml"></label>
-        <button id="logo-clear" type="button" class="ghost" hidden>Remove the SVG</button>
-      </section>
-    </aside>
-
-    <section class="stage" aria-label="Preview">
-      <div class="viewer-wrap">
-        <canvas id="viewer" aria-label="3D preview of the rack"></canvas>
-        <div id="status" class="status" role="status" aria-live="polite">Loading OpenSCAD…</div>
-        <div class="view-tools">
-          <label class="chip"><input id="fast" type="checkbox" checked> Fast preview</label>
-          <span id="show" class="show" role="group" aria-label="Show in the preview"></span>
-          <button id="rerender" type="button" class="chip">Render again</button>
-        </div>
-      </div>
-      <div id="errors" class="errors" hidden></div>
-      <div class="cards">
-        <section class="card" aria-labelledby="bom-h">
-          <h2 id="bom-h">Hardware</h2>
-          <p id="bom" class="bom mono">–</p>
-        </section>
-        <section class="card parts" aria-labelledby="parts-h">
-          <div class="row"><h2 id="parts-h">Parts to print</h2><button id="zip" type="button">Download all (zip)</button></div>
-          <table><thead><tr><th>Part</th><th>Qty</th><th></th></tr></thead><tbody id="parts"></tbody></table>
-        </section>
-      </div>
+  <aside class="panel left" aria-label="Rack contents">
+    <header class="brand">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div><h1>Printable Mini Rack</h1><p>Mini PCs, switch and patch panel in a rack you print yourself.</p></div>
+    </header>
+    <section class="sect" aria-labelledby="layout-h">
+      <div class="sect-head"><h2 id="layout-h">Layout</h2><span id="layout-u" class="meta"></span></div>
+      <p class="hint">Top to bottom, as it stands on the desk.</p>
+      <ol id="layout" class="slots"></ol>
+      <button id="add-row" type="button" class="btn primary wide"><span aria-hidden="true">+</span> Add a device</button>
     </section>
-  </main>
+    <section class="sect" aria-labelledby="logo-h">
+      <h2 id="logo-h">Logo on the top</h2>
+      <label class="field" for="logo-file"><span>Upload an SVG instead of the text (max 200 KB, not kept in shared links)</span><input id="logo-file" type="file" accept=".svg,image/svg+xml"></label>
+      <button id="logo-clear" type="button" class="btn" hidden>Remove the SVG</button>
+    </section>
+    <footer class="foot"><a href="https://github.com/wolf-infra/homelab-k3s-template/tree/main/hardware/3d-prints">Model source</a> · GPL-3.0</footer>
+  </aside>
+
+  <div class="stage">
+  <canvas id="viewer" role="img" aria-label="3D preview of the rack"></canvas>
+  <div class="toolbar top" role="group" aria-label="Show in the preview">
+    <details class="menu">
+      <summary class="btn">Show parts</summary>
+      <div id="show" class="menu-body"></div>
+    </details>
+    <label class="btn check"><input id="fast" type="checkbox"> Fast preview</label>
+    <button id="share" class="btn" type="button">Copy link</button>
+  </div>
+
+  <div id="status" class="pill status" role="status" aria-live="polite">Loading OpenSCAD…</div>
+  <div class="toolbar bottom" role="group" aria-label="Camera">
+    <div class="seg" id="views">
+      <button type="button" data-view="iso" aria-pressed="true">3D</button>
+      <button type="button" data-view="front">Front</button>
+      <button type="button" data-view="side">Side</button>
+      <button type="button" data-view="top">Top</button>
+      <button type="button" data-view="back">Back</button>
+    </div>
+  </div>
+  </div>
+
+  <aside class="panel right" aria-label="Options">
+    <header class="rack-head">
+      <span class="eyebrow">Your rack</span>
+      <h2 id="rack-title">6U · 230 mm deep</h2>
+      <p id="rack-size" class="meta"></p>
+    </header>
+    <div id="errors" class="errors" role="alert" hidden></div>
+    <div id="controls"></div>
+    <details class="sect" open>
+      <summary><h2>Hardware to buy</h2></summary>
+      <p id="bom" class="bom">–</p>
+    </details>
+    <details class="sect" open>
+      <summary><h2>Parts to print</h2><span id="parts-count" class="meta"></span></summary>
+      <table class="parts"><tbody id="parts"></tbody></table>
+    </details>
+    <div class="dock">
+      <button id="zip" type="button" class="btn primary wide">Download all STLs (zip)</button>
+    </div>
+  </aside>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script type="module" src="app.js"></script>

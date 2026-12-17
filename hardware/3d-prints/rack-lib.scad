@@ -987,6 +987,16 @@ ks_us = [for (i = [0 : max(len(layout) - 1, 0)]) if (len(layout) > 0 && layout[i
 kit_us = [for (k = kit_at) if (k >= 0 && k < rack_u && len([for (d = concat(device_us, ks_us)) if (d == k) 1]) == 0) k];
 rail_us = concat(device_us, kit_us, ks_us);
 
+// Preview only: the button heads that show (faceplates in front, rear covers at the back).
+module button_head() rotate([90, 0, 0]) intersection() { scale([1, 1, 3.3 / 5.25]) sphere(d = 10.5, $fn = 32); cylinder(d = 10.5, h = 3.3, $fn = 32); }
+module visible_heads() {
+  if (len(layout) > 0) for (i = [0 : len(layout) - 1]) let(it = layout[i], n = item_u(it))
+    if (it[0] != "empty") for (k = [0 : n - 1], x = ear_x, z = face_z) translate([x, 0, (layout_at(i) + k) * u + z]) button_head();
+  if (fill_blanks) for (k = [layout_u : rack_u - 1], x = ear_x, z = face_z) translate([x, 0, k * u + z]) button_head();
+  if (rear == "cover") for (k = [0 : rack_u - 1 - (switch_tray ? 1 : 0)], x = ear_x)
+    translate([x, rear_y + post_d + gap + plate_t, k * u + hole_z[1]]) mirror([0, 1, 0]) button_head();
+}
+
 // Every gear screw: faceplates from the front, rail ends from the bay faces.
 module layout_screws() {
   if (len(layout) > 0) for (i = [0 : len(layout) - 1]) let(it = layout[i], n = item_u(it))

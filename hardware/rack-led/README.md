@@ -1,7 +1,10 @@
 # Rack status LED
 
-One microcontroller drives a daisy-chained WS2812B strip with **one pixel per rack slot**,
-each behind its tray's 5 mm lens. A small controller in K3s tells it what each pixel should show.
+One microcontroller drives a single **4 mm SK6812/WS2812B-2020 strip** stuck down the front face
+of the front-left post. Every faceplate is grooved over it, and each server's bezel carries a
+white light bar that glows the colour of the pixels behind it, so a plate or server comes out
+without unplugging anything. Map each slot to the strip's LEDs behind its light bar (about 5 per
+U at 144–160 LED/m). A small controller in K3s tells it what each slot should show.
 
 ```
 K3s API ──► rack-led controller (pod on the host node) ──USB serial──► Pico/ESP32 ──DIN──► pixel 1 ─► pixel 2 ─► …

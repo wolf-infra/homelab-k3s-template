@@ -11,13 +11,14 @@
 //   device-shelf  1 per narrow device (NUC, Pi, custom)
 //   blank         1U (every plate is 1U)               switch-tray, rear-cover (slot), filter-retainer, foot
 //   cassette      4 front + 4 back per post piece (piece, back): the nuts ride inside the posts
+//   light-bar     1 per bezel faceplate (white)          name-tag  1 per bezel faceplate (white, name=...)
 // The BOM line in the console lists screws, nuts, magnets and the fan for the chosen options.
 //
 //   openscad -D 'part="device-front"' -D 'device="lenovo-tiny"' -o tiny-front.stl rack-frame.scad
 //   openscad rack-frame.scad      # coloured preview of the whole rack
 include <rack-lib.scad>
 
-part = "assembly"; // [assembly, preview-frame, preview-plates, preview-sides, preview-rear, preview-fronts, preview-rails, preview-devices, post, cross-beam, side-beam, top-plate, base-plate, side-panel, device-front, rail, device-shelf, hp-front, blank, switch-tray, rear-cover, filter-retainer, foot, cassette, fit-test]
+part = "assembly"; // [assembly, preview-frame, preview-plates, preview-sides, preview-rear, preview-fronts, preview-rails, preview-devices, post, cross-beam, side-beam, top-plate, base-plate, side-panel, device-front, rail, device-shelf, hp-front, blank, switch-tray, rear-cover, filter-retainer, foot, cassette, light-bar, name-tag, fit-test]
 device = "hp-mini"; // device-front / rail / device-shelf: which device ("" = a frame-kit rail)
 piece = 0;         // post / side-panel / cassette: which piece, 0 = bottom; device-front: which U
 right = false;     // post, hp-ledge: right-hand version (mirrored)
@@ -25,6 +26,7 @@ grip = true;       // side-beam: finger grip (top frame) or plain (base)
 base = false;      // cross-beam: base version (plate rebate on the inner face, pull groove)
 logo = false;      // blank: with the front logo
 slot = true;       // rear-cover: with the cable slots (one per post piece)
+name = "node-01";  // name-tag: the hostname, cut through as stencil letters
 back = false;      // cassette: the back one (rail and side beam nuts) instead of the front one (rack nuts)
 show_sides = true; // assembly: show the side panels
 
@@ -51,6 +53,8 @@ else if (part == "blank") blank(1, logo);
 else if (part == "switch-tray") switch_tray();
 else if (part == "rear-cover") rear_cover(1, slot);
 else if (part == "cassette") cassette(piece, back);
+else if (part == "light-bar") translate([0, 0, lb_w / 2]) rotate([0, 90, 0]) translate([-lb_x, 0, 0]) light_bar();   // on its side: no supports
+else if (part == "name-tag") rotate([90, 0, 0]) name_tag(device(device), name);                                       // face down
 else if (part == "filter-retainer") filter_retainer([plate_in[0] + 6 - 28, plate_in[1] + 6 - 28]);
 else if (part == "foot") foot();
 else if (part == "cap") cap();
@@ -68,7 +72,7 @@ else if (part == "fit-test") {
   translate([0, -60, 0]) cassette_u(1);   // a 1U cassette: three nuts should press in and slide into the channel
 }
 // Preview groups for the web configurator (one STL per colour)
-else if (part == "preview-frame") { posts(); frames(); logo_placed(); feet(); layout_logo(); caps_placed(); }
+else if (part == "preview-frame") { posts(); frames(); logo_placed(); feet(); layout_logo(); caps_placed(); layout_items($gear = "inserts"); }
 else if (part == "preview-plates") plates();
 else if (part == "preview-sides") side_panels();
 else if (part == "preview-rear") rear_covers();
@@ -76,7 +80,7 @@ else if (part == "preview-fronts") layout_gear($no_logo = true, $gear = "fronts"
 else if (part == "preview-rails") { layout_gear($gear = "rails"); if (switch_tray) translate([0, 0, (rack_u - 1) * u]) switch_tray(); }
 else if (part == "preview-devices") { layout_devices(); if (switch_tray) translate([(W - sw[0]) / 2, rear_y + post_d - sw_recess - sw[1], (rack_u - 1) * u + z0 + 2.4]) cube(sw); }
 else {
-  color(cream) { posts(); frames(); logo_placed(); feet(); layout_logo(); caps_placed(); }
+  color(cream) { posts(); frames(); logo_placed(); feet(); layout_logo(); caps_placed(); layout_items($gear = "inserts"); }
   color(dark) { plates(); if (show_sides) side_panels(); rear_covers(); }
   color(dark) layout_gear($no_logo = true);
   color("#0E0E10") layout_devices();

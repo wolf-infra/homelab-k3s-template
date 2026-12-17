@@ -97,7 +97,10 @@ fill_blanks = true;    // fill U left over by the layout with one blank at the t
 
 /* [Faceplates] */
 window_style = "open"; // [open, grill] open window over the device, or a honeycomb grill
-nameplates = false;    // nameplate pocket + status LED lens beside each device window
+nameplates = true;     // name tags: bezel style = a white stencil tag; window style = nameplate pocket + LED lens
+front_style = "bezel"; // [bezel, window] 1U devices: an open bezel (light bar + name tag) or the older window plate
+led_strip = true;      // status light: a 4 mm SK6812/WS2812B-2020 strip down the front-left post, every plate grooved over it
+insert_fit = 0.10;     // press-fit clearance per side for the light bar and name tag (print the fit test: 0.05 / 0.10 / 0.15)
 window_align = "right";// [left, right] where the window sits when nameplates are on
 u_numbers = true;      // engrave U numbers on the left post lip
 front_text = "";       // engraved on the front of the top frame (e.g. a hostname)
@@ -565,7 +568,10 @@ module device_front(name, piece) {
 }
 module plate_edge(z) translate([px - 1, -0.01, z]) rotate([0, 90, 0]) linear_extrude(plate_w + 2) polygon([[-0.8, 0], [0.8, 0], [0, 0.8]]);
 
-module device_front_whole(name) {
+function dev_bezel(d) = front_style == "bezel" && dev_u(d) == 1;
+module device_front_whole(name) if (dev_bezel(device(name))) bezel_plate(device(name)); else window_front(name);
+
+module window_front(name) {
   d = device(name);
   n = dev_u(d);
   h = n * u - 0.8;
@@ -598,6 +604,7 @@ module device_front_whole(name) {
       translate([0, 0, 0.99]) cylinder(d1 = bolt_hole + 1.2, d2 = bolt_hole, h = 0.6);   // 0.6 mm countersink highlight
     }
     for (z = [z0, z0 + h]) translate([px - 1, -0.01, z]) rotate([0, 90, 0]) linear_extrude(plate_w + 2) polygon([[-0.8, 0], [0.8, 0], [0, 0.8]]);
+    led_groove();
   }
 }
 
@@ -659,9 +666,77 @@ module device_shelf(name, i = 0) {
 }
 
 // A device at rack U i: faceplate, rails (+ shelf for narrow devices).
+// --- open bezel front (1U devices) -------------------------------------------------------
+// Black plate: a slim frame round the whole device front (vents, ports and power button open),
+// a white light bar pressed in from the back over the status strip, and a white name tag in a
+// front pocket with the hostname cut through as stencil letters (the black floor is the text).
+// Three single-colour prints. The face edges are rounded (1.5 mm, printed as 0.1 mm terraces).
+strip_groove = [ear_x[0] + bolt_hole / 2 + 1.2, ear_x[0] + bolt_hole / 2 + 1.2 + 4.6];  // 1.2 mm to the screw hole, 4 mm strip
+led_skin = 0.8;                       // plate (or light bar) in front of the strip: white over the LEDs
+lb_x = (strip_groove[0] + strip_groove[1]) / 2;
+lb_w = 2.2; lb_z = [3.6, 40.9];       // light bar slot, 3.2 mm clear of the plate seams
+lb_tab = [1.6, 0.6];                  // end tabs behind the skin: stop the bar and the light at the seams
+tag = [48, 10]; tag_at = [2, 1];      // name tag area, device-local (lower left: no ports there on HP Minis)
+tag_pocket = [44, 8]; tag_t = 1.6;
+tag_size = 5.6; tag_pitch = 4.4; tag_bridge = 0.8;   // fixed pitch: each stencil bridge sits on its character
+tag_counters = "04689abdegopqABDOPQR&";
+bz_r = 1.5; bz_corner = 3;
+
+module led_groove() if (led_strip) translate([strip_groove[0], led_skin, -100]) cube([strip_groove[1] - strip_groove[0], 20, H + 300]);
+
+function bz_win(d) = [d[0] - 2, d[2] - 2];
+function bz_win_p(d) = [W / 2 - d[0] / 2 + 1, dev_floor(d) + 1];
+function bz_pk(d) = [W / 2 - d[0] / 2 + tag_at[0] + (tag[0] - tag_pocket[0]) / 2, dev_floor(d) + tag_at[1] + (tag[1] - tag_pocket[1]) / 2];
+function bz_inset(t) = t >= bz_r ? 0 : bz_r - sqrt(bz_r * bz_r - (bz_r - t) * (bz_r - t));
+function bz_has(s, c) = len([for (k = s) if (k == c) 1]) > 0;
+module bz_slab(d, t) translate([0, d + t, 0]) rotate([90, 0, 0]) linear_extrude(t) children();
+module bz_profile(d) let(tx = W / 2 - d[0] / 2 + tag_at[0], tz = dev_floor(d) + tag_at[1]) offset(r = -2) offset(delta = 2) difference() {
+  translate([px, z0]) rrect([plate_w, panel_h], bz_corner);
+  difference() { translate(bz_win_p(d)) rrect(bz_win(d), bz_corner); if (nameplates) translate([tx - 10, tz - 10]) rrect([tag[0] + 10, tag[1] + 10], bz_corner); }
+  for (x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, z]) circle(d = bolt_hole, $fn = 40);
+}
+module lb2d(grow = 0, tab = false) hull() for (z = tab ? [lb_z[0] - lb_tab[0], lb_z[1] + lb_tab[0]] : lb_z) translate([lb_x, z]) circle(d = lb_w + 2 * grow, $fn = 24);
+
+module bezel_plate(d) {
+  n = ceil(bz_r / 0.1);
+  fz = dev_floor(d);
+  difference() {
+    union() {
+      for (i = [0 : n - 1]) bz_slab(i * 0.1, 0.101) offset(delta = -bz_inset((i + 0.5) * 0.1)) bz_profile(d);
+      bz_slab(n * 0.1, plate_t - n * 0.1) bz_profile(d);
+      // ribs behind the bars above and below the device
+      translate([post_w + 0.5, plate_t - 0.01, z0]) cube([inner_w - 1, 8, fz - 0.6 - z0]);
+      translate([post_w + 0.5, plate_t - 0.01, fz + d[2] + 0.6]) cube([inner_w - 1, 8, z0 + panel_h - (fz + d[2] + 0.6)]);
+    }
+    if (led_strip) bz_slab(-1, plate_t + 2) lb2d();                                     // light bar slot
+    led_groove();
+    if (nameplates) {
+      bz_slab(-1, 1 + tag_t) translate(bz_pk(d)) rrect(tag_pocket, 1.5);                // name tag pocket
+      translate([bz_pk(d)[0] + tag_pocket[0] - 4, -1, bz_pk(d)[1] + tag_pocket[1] / 2]) rotate([-90, 0, 0]) cylinder(d = 2.5, h = 10, $fn = 16); // push-out hole
+    }
+    for (x = ear_x, z = [hole_z[0], hole_z[2]]) translate([x, -1, z]) rotate([-90, 0, 0]) {
+      cylinder(d = bolt_hole, h = plate_t + 2);
+      translate([0, 0, 0.99]) cylinder(d1 = bolt_hole + 1.2, d2 = bolt_hole, h = 0.6);
+    }
+  }
+}
+// white light bar, in place (face flush at y = 0)
+module light_bar() { bz_slab(0, led_skin) lb2d(-insert_fit); bz_slab(led_skin, lb_tab[1]) lb2d(-insert_fit, true); }
+// white name tag for a device's plate, in place; the hostname is cut through as stencil letters
+module tag_stencil2d(name) let(n = len(name), x0 = tag_pocket[0] / 2 - (n - 1) * tag_pitch / 2) for (i = [0 : n - 1]) difference() {
+  translate([x0 + i * tag_pitch, tag_pocket[1] / 2]) text(name[i], size = tag_size, font = "Liberation Sans:style=Bold", halign = "center", valign = "center");
+  if (bz_has(tag_counters, name[i])) translate([x0 + i * tag_pitch - tag_bridge / 2, -1]) square([tag_bridge, tag_pocket[1] + 2]);
+}
+module name_tag(d, name) difference() {
+  bz_slab(0, tag_t) translate(bz_pk(d)) offset(delta = -insert_fit) rrect(tag_pocket, 1.5);
+  if (name != "") bz_slab(-1, tag_t + 2) translate(bz_pk(d)) tag_stencil2d(name);
+}
+assert(!led_strip || strip_groove[0] - (ear_x[0] + bolt_hole / 2) >= 1.2 - 1e-6, "status strip groove needs 1.2 mm to the screw hole");
+
 module device_set(name, i = 3) {
   d = device(name);
   if (is_undef($gear) || $gear == "fronts") translate([0, 0, i * u]) device_front(name);
+  if (!is_undef($gear) && $gear == "inserts" && dev_bezel(d)) translate([0, 0, i * u]) { if (led_strip) light_bar(); if (nameplates) name_tag(d, ""); }
   if (is_undef($gear) || $gear == "rails") {
     rail_pair(i, dev_rest(d), dev_wide(d) ? plate_t + gap + d[1] + 0.5 : undef, !dev_wide(d));
     if (!dev_wide(d)) device_shelf(name, i);
@@ -741,6 +816,7 @@ module blank1(logo = false) {
     translate([px, plate_t, z0]) rotate([90, 0, 0])
       vent_panel([plate_w, h], plate_t, 15, plate_r, 5, keep, n == 1 ? 5 : 8, $hex_d = n == 1 ? 6.5 : hex_d);
     for (z = [z0, z0 + h]) translate([px - 1, -0.01, z]) rotate([0, 90, 0]) linear_extrude(plate_w + 2) polygon([[-0.8, 0], [0.8, 0], [0, 0.8]]); // edge chamfers
+    led_groove();
     for (k = [0 : n - 1], x = ear_x, z = [hole_z[0], hole_z[2]])
       translate([x, -1, k * u + z]) rotate([-90, 0, 0]) {
         cylinder(d = bolt_hole, h = plate_t + 2);

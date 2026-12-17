@@ -44,7 +44,8 @@ const SCHEMA = [
   { key: "u_numbers", label: "U numbers on the post", type: "toggle", def: true },
   { group: "Faceplates" },
   { key: "window_style", label: "Device window", type: "select", def: "open", options: { open: "Open", grill: "Honeycomb grill" } },
-  { key: "nameplates", label: "Nameplate + status LED", type: "toggle", def: false },
+  { key: "nameplates", label: "Name tags (white stencil inserts)", type: "toggle", def: true },
+  { key: "led_strip", label: "Status light strip (light bars)", type: "toggle", def: true },
   { key: "window_align", label: "Window side", type: "select", def: "right", options: { right: "Right", left: "Left" }, when: (s) => s.nameplates },
   { key: "custom_device", label: "Custom device w, d, h (mm)", type: "vec3", def: [150, 150, 40],
     when: (s) => s.layout.some((r) => r[0] === "custom") },
@@ -330,6 +331,10 @@ function partsList() {
   for (const [k, q] of Object.entries(counts)) {
     for (let p = 0; p < devU[k]; p++)
       list.push({ name: `${DEVICES[k]}: faceplate${devU[k] > 1 ? `, U ${p + 1} of ${devU[k]}` : ""}`, qty: q, params: { part: "device-front", device: k, piece: p } });
+    if (devU[k] === 1) {   // open bezel plates: white inserts, printed separately
+      if (state.led_strip) list.push({ name: `${DEVICES[k]}: light bar (white)`, qty: q, params: { part: "light-bar" } });
+      if (state.nameplates) list.push({ name: `${DEVICES[k]}: name tag (white, one per hostname: set name=)`, qty: q, params: { part: "name-tag", device: k, name: "node-01" } });
+    }
     rails(`${DEVICES[k]}: rail`, q, k);
     if (!["hp-mini", "lenovo-tiny", "dell-micro"].includes(k)) list.push({ name: `${DEVICES[k]}: drop-in shelf`, qty: q, params: { part: "device-shelf", device: k } });
   }

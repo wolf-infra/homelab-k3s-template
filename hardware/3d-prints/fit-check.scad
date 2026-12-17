@@ -29,6 +29,5 @@ else if (check == "parts") union() {
   intersection() { translate([0, 0, sc_travel]) strip_carriers(); union() { post_pieces(); frames(); } }   // lifted, tabs in the windows
 }
 else if (check == "bricks") intersection() { layout_bricks(); union() { frame(); gear(); layout_devices(); } }
-else if (check == "threads") intersection() { translate([0, 0, -3.29 - 1.01]) printed_screw(); printed_nut(); }   // in phase: a printed screw turns into a printed nut
 else if (check == "stack") intersection() { device_set("hp-mini", 3); device_set("hp-mini", 4); }
 else if (check == "control") intersection() { device_set("hp-mini", 3); translate([0, 0, u - 5]) device_set("hp-mini", 3); }

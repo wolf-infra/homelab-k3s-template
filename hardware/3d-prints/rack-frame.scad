@@ -18,7 +18,7 @@
 //   openscad rack-frame.scad      # coloured preview of the whole rack
 include <rack-lib.scad>
 
-part = "assembly"; // [assembly, preview-frame, preview-plates, preview-sides, preview-rear, preview-fronts, preview-inserts, preview-rails, preview-devices, post, cross-beam, side-beam, top-plate, base-plate, side-panel, device-front, rail, device-shelf, strip-carrier, screw-kit, nut-kit, peg-kit, hp-front, blank, switch-tray, rear-cover, filter-retainer, foot, cassette, light-bar, name-tag, keystone-panel, brick-caddy, cable-clip, fit-test]
+part = "assembly"; // [assembly, preview-frame, preview-plates, preview-sides, preview-rear, preview-fronts, preview-inserts, preview-rails, preview-devices, post, cross-beam, side-beam, top-plate, base-plate, side-panel, device-front, rail, device-shelf, strip-carrier, hp-front, blank, switch-tray, rear-cover, filter-retainer, foot, cassette, light-bar, name-tag, keystone-panel, brick-caddy, cable-clip, fit-test]
 device = "hp-mini"; // device-front / rail / device-shelf: which device ("" = a frame-kit rail)
 piece = 0;         // post / side-panel / cassette: which piece, 0 = bottom; device-front: which U
 right = false;     // post, hp-ledge: right-hand version (mirrored)
@@ -57,9 +57,6 @@ else if (part == "cassette") cassette(piece, back);
 else if (part == "keystone-panel") rotate([90, 0, 0]) keystone_panel();          // face down
 else if (part == "brick-caddy") translate([0, -rail_y0, -pc_lift]) brick_caddy(0);
 else if (part == "cable-clip") cable_clip();
-else if (part == "screw-kit") kit(head_d + 3) printed_screw();
-else if (part == "nut-kit") kit(13) printed_nut();
-else if (part == "peg-kit") kit(10) magnet_peg();
 else if (part == "strip-carrier") rotate([90, 0, 0]) translate([0, -front_y - 0.1, -0.2]) strip_carrier(segs[piece]);   // on its lips: no supports
 else if (part == "light-bar") translate([0, 0, lb_w / 2]) rotate([0, 90, 0]) translate([-lb_x, 0, 0]) light_bar();   // on its side: no supports
 else if (part == "name-tag") rotate([90, 0, 0]) name_tag(device(device), name);                                       // face down

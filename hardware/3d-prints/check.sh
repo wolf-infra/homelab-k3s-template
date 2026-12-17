@@ -55,9 +55,6 @@ keystone-panel|-D 'part="keystone-panel"'
 brick-caddy|-D 'part="brick-caddy"'
 cable-clip|-D 'part="cable-clip"'
 strip-carrier|-D 'part="strip-carrier"'
-screw-kit|-D 'part="screw-kit"' -D kit_n=1
-nut-kit|-D 'part="nut-kit"' -D kit_n=1
-peg-kit|-D 'part="peg-kit"'
 switch-front|-D 'part="device-front"' -D 'device="sg108e"'
 name-tag|-D 'part="name-tag"' -D 'name="node-01"'
 EOF
@@ -69,7 +66,7 @@ for h in 4 5 6 10; do   # other heights pass the fit checks too
   scad --hardwarnings -D "rack_u=$h" -D 'layout=[["blank",1]]' -D 'part="side-panel"' -D 'detail=false' -o "$OUT/side.stl" rack-frame.scad >"$OUT/r.log" 2>&1 || { cat "$OUT/r.log"; fail "${h}U"; }
   echo "ok: ${h}U"
 done
-for c in frame screws joints parts stack threads; do check "$c" -D "check=\"$c\""; done
+for c in frame screws joints parts stack; do check "$c" -D "check=\"$c\""; done
 mix='layout=[["blank",1],["nuc"],["pi"],["lenovo-tiny"],["hp-mini"],["custom"]]'
 for c in frame screws; do check "mixed $c" -D 'rack_u=10' -D "$mix" -D "check=\"$c\""; done
 six='layout=[["hp-mini"],["hp-mini"],["hp-mini"],["hp-mini"],["sg108e"],["keystone"]]'   # the reference 6U build

@@ -382,9 +382,6 @@ function partsList() {
   if (state.feet_h > 0) list.push({ name: "Foot", qty: 4, params: { part: "foot" } });
   list.push({ name: "Corner screw cap (top frame)", qty: 4, params: { part: "cap" } });
   if (state.rear !== "cover") list.push({ name: "Cable clip (rear rack holes)", qty: 6, params: { part: "cable-clip" } });
-  list.push({ name: "Optional, until you buy hardware: printed M6 screws (25)", qty: 1, params: { part: "screw-kit" } });
-  list.push({ name: "Optional, until you buy hardware: printed M6 square nuts (25)", qty: 1, params: { part: "nut-kit" } });
-  if (state.side === "magnet") list.push({ name: "Optional, until you buy magnets: panel pegs (25)", qty: 2, params: { part: "peg-kit" } });
   // Frame rail pairs in the U either side of every splice, or the middle two; devices there bring their own (kit_us).
   let at = 0; const deviceU = [];
   state.layout.forEach((r) => { if (!PANELS.includes(r[0])) deviceU.push(at); at += rowU(r); });
@@ -407,7 +404,7 @@ function partsList() {
 // inserts, or anything (hidden inside the rack).
 const FILAMENT = {
   frame: ["post", "cross-beam", "side-beam", "cap", "foot"],
-  panel: ["device-front", "blank", "keystone-panel", "rear-cover", "side-panel", "top-plate", "base-plate", "switch-tray", "hp-front", "screw-kit"],
+  panel: ["device-front", "blank", "keystone-panel", "rear-cover", "side-panel", "top-plate", "base-plate", "switch-tray", "hp-front"],
   insert: ["light-bar", "name-tag"],
 };
 function filament(p) { return Object.keys(FILAMENT).find((f) => FILAMENT[f].includes(p.params.part)) || "any"; }

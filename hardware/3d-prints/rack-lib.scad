@@ -302,6 +302,8 @@ module grid_field(size, t, r, keep, margin) {
   x0 = (size[0] - (cols - 1) * dx) / 2;
   y0 = (size[1] - ((rows - 1) * dy + hex_d)) / 2 + hex_d / 2;
   rc = r - margin - hex_d / 2;   // rounded corners: centre distance limit
+  vv = is_undef($vents) ? vents : $vents;
+  dimple_d = vv == "grade" ? max(hex_d * grade_min, 3) : hex_d;   // a dimple ring continues the fade
   for (j = [0 : rows - 1], i = [0 : cols - 1 - (j % 2)]) {
     x = x0 + i * dx + (j % 2) * dx / 2;
     y = y0 + j * dy;
@@ -311,7 +313,7 @@ module grid_field(size, t, r, keep, margin) {
       k = cell_size(x / size[0], y / size[1]);
       if (k >= 0) translate([x, y, 0])
         if (k > 0) { if (hex_d * k >= 2.5) translate([0, 0, -1]) hex_prism(hex_d * k, t + 2); }
-        else translate([0, 0, t - 1]) hex_prism(hex_d - 2, 1.01, 1);  // 1 mm deep, 45 degree chamfer
+        else translate([0, 0, t - 1]) hex_prism(dimple_d - 2, 1.01, 1);  // 1 mm deep, 45 degree chamfer, as wide as the last open hexagon
     }
   }
 }

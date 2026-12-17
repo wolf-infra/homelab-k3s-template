@@ -135,7 +135,7 @@ filters = false;       // filter retainers behind the vents (mesh sheet sandwich
 filter_t = 1;          // filter sheet thickness: nylon PC dust mesh ~0.5-1 mm
 fan = "none";          // [none, base] one 140 mm fan in the base plate, filtered intake
 rear = "open";         // [open, cover] rear covers for a fully enclosed rack
-rear_slots = "pieces"; // [pieces, top] cable slots in the bottom cover of every post piece, or only in the top one
+rear_slots = "bottom"; // [bottom, pieces, top] cable slots in the bottom U (+ the top U), the bottom of every post piece, or only the top U
 feet_h = 0;            // feet under the base (needed for a base fan: 15 mm)
 feet_inset = 0;        // set the feet back under the base: 6 mm leaves a shadow gap, the rack floats
 
@@ -380,7 +380,11 @@ module post_piece(n = seg_max, bottom = true, top = true) {
       post_bar([post_w, post_d, n * u]);
       // extensions into the frame band at the rack ends: the side beams butt against them and
       // screw into them (B), so nothing of the corner joint reaches into a U
-      for (e = [if (top) n * u, if (bottom) -beam_h]) translate([0, cb, e]) cube([post_w, post_d - cb, beam_h]);
+      // (their outer edge takes the frame's edge_c chamfer, so the frame band reads as one piece)
+      for (e = [if (top) n * u, if (bottom) -beam_h]) difference() {
+        translate([0, cb, e]) cube([post_w, post_d - cb, beam_h]);
+        translate([0, (cb + post_d) / 2, e > 0 ? e + beam_h : e]) rotate([0, 45, 0]) cube([edge_c * sqrt(2), post_d - cb + 2, edge_c * sqrt(2)], center = true);
+      }
       // registration pegs at the post ends: locate the beams (sockets in the cross beams)
       for (e = [if (top) n * u, if (bottom) -2]) translate([peg[0], peg[1], e])
         cylinder(d1 = e < 0 ? 4 : 5, d2 = e < 0 ? 5 : 4, h = 2, $fn = 24);   // 0.5 mm lead-in chamfer
@@ -528,6 +532,8 @@ module side_beam(x, grip = true, base = false) {
     // finger grip, 8 mm deep: enough to lift the loaded rack by the top frame (it prints facing up)
     if (grip) translate([left ? x - 1 : x + post_w - 8, (y0 + y1) / 2, beam_h / 2]) hull()
       for (dy = [-31, 31]) translate([0, dy, 0]) rotate([0, 90, 0]) cylinder(d = 8, h = 9, $fn = 32);
+    if (grip) hull() for (dy = [-31, 31])   // 1 mm chamfered mouth: the edge the hands carry the rack by
+      translate([left ? x - 0.01 : x + post_w + 0.01, (y0 + y1) / 2 + dy, beam_h / 2]) rotate([0, left ? 90 : -90, 0]) cylinder(d1 = 10, d2 = 8, h = 1.01, $fn = 32);
   }
 }
 
@@ -589,7 +595,10 @@ module side_panel(n = seg_max, idx = 0) {  // flat, outer face at z = 0, magnet 
   band = [size[0] - 2 * rim, min(56, size[1] * 0.36)];
   vented = side_vents == "all" || (side_vents == "lower" && idx == 0);
   difference() {
-    linear_extrude(side_t) rrect(size, 2);
+    union() {   // outer face (z = 0) chamfered in 0.2 mm steps like the plates (bz_face)
+      for (i = [0 : ceil(bz_c / 0.2) - 1]) translate([0, 0, i * 0.2]) linear_extrude(0.201) offset(delta = -bz_inset((i + 0.5) * 0.2)) rrect(size, bz_corner);
+      translate([0, 0, ceil(bz_c / 0.2) * 0.2]) linear_extrude(side_t - ceil(bz_c / 0.2) * 0.2) rrect(size, bz_corner);
+    }
     by = (size[1] - band[1]) / 2;   // vent band centred on the panel
     if (detail && pattern == "flute") translate([rim, 0, side_t]) mirror([0, 0, 1])   // fluted: the whole panel, slots in the band
       hex_field([band[0], size[1]], side_t, 4, [], 10, $flute_open = vented ? [by, by + band[1]] : [0, 0], $vents = "full");
@@ -1177,7 +1186,7 @@ module rear_covers() if (rear == "cover") for (i = [0 : n_seg - 1]) {
   top = i == n_seg - 1;
   n = segs[i] - (top && switch_tray ? 1 : 0);  // the top U is the switch tray, if there is one
   // cable slots at the bottom of each piece, and in the top U for the router cable
-  if (n > 0) translate([0, rear_y + post_d + gap + 3 + flange, seg_start[i] * u]) mirror([0, 1, 0]) rear_cover(n, rear_slots == "pieces", top && !switch_tray);
+  if (n > 0) translate([0, rear_y + post_d + gap + 3 + flange, seg_start[i] * u]) mirror([0, 1, 0]) rear_cover(n, rear_slots == "pieces" || (rear_slots == "bottom" && i == 0), top && !switch_tray);
 }
 
 module side_panels() if (side != "none") for (i = [0 : n_seg - 1]) {

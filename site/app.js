@@ -29,7 +29,7 @@ const SCHEMA = [
   { key: "rack_d", label: "Depth (mm)", type: "number", def: 230, min: 160, max: 240, step: 5,
     help: "Front of the front posts to the back of the rear posts." },
   { group: "Look" },
-  { key: "colors", label: "Filament colours", type: "colors", def: { frame: "#ECE6D8", panel: "#3E4247", insert: "#F2F0EA" } },
+  { key: "colors", label: "Filament colours", type: "colors", def: { frame: "#F3F1EC", panel: "#232427", insert: "#F7F7F4" } },
   { key: "vents", label: "Vent style", type: "select", def: "grade", options: {
     grade: "Grade: openings shrink into dimples", radial: "Radial", fade: "Fade from a corner", band: "Band",
     full: "Full grill", solid: "Solid" } },
@@ -64,11 +64,11 @@ const SCHEMA = [
   { key: "feet_inset", label: "Feet set back (mm)", type: "range", def: 0, min: 0, max: 10, step: 1, help: "6 mm leaves a shadow gap: the rack floats." },
   { key: "rear", label: "Rear", type: "select", def: "open", options: { open: "Open (recommended)", cover: "Covered (fully enclosed)" } },
   { key: "front_screws", label: "Faceplate screws", type: "select", def: "middle", options: { middle: "2 per U (middle holes)", outer: "4 per U" } },
-  { key: "rear_slots", label: "Rear cable slots (covered rear)", type: "select", def: "pieces", options: { pieces: "Bottom of every post piece", top: "Top U only" } },
+  { key: "rear_slots", label: "Rear cable slots (covered rear)", type: "select", def: "bottom", options: { bottom: "Bottom U (+ top U)", pieces: "Bottom of every post piece", top: "Top U only" } },
 ];
 // What each look sets (mirrors pick() in rack-lib.scad). Choosing a look resets these controls.
 const PRESETS = {
-  classic: { pattern: "hex", vents: "grade", top_style: "grill-logo", medallion: "pill", hex_d: 9, side_vents: "all", colors: { frame: "#ECE6D8", panel: "#3E4247" } },
+  classic: { pattern: "hex", vents: "grade", top_style: "grill-logo", medallion: "pill", hex_d: 9, side_vents: "all", colors: { frame: "#F3F1EC", panel: "#232427" } },
   monolith: { pattern: "louvre", vents: "full", top_style: "minimal", medallion: "none", hex_d: 9, side_vents: "all", colors: { frame: "#5A5E65", panel: "#1E2023" } },
   studio: { pattern: "circle", vents: "full", top_style: "grill-logo", medallion: "rounded", hex_d: 7, side_vents: "all", colors: { frame: "#F3F1EC", panel: "#56626E" } },
 };
@@ -394,7 +394,7 @@ function partsList() {
   if (state.rear === "cover") {
     // as rear_covers() in the model: slots at the bottom of each piece and/or in the top U (no switch tray)
     const total = state.rack_u - (state.switch_tray ? 1 : 0);
-    const slotted = new Set([...(state.rear_slots === "top" ? [] : starts), ...(state.switch_tray ? [] : [state.rack_u - 1])]).size;
+    const slotted = new Set([...(state.rear_slots === "top" ? [] : state.rear_slots === "bottom" ? [0] : starts), ...(state.switch_tray ? [] : [state.rack_u - 1])]).size;
     if (slotted) list.push({ name: "Rear cover, 1U with cable slots", qty: slotted, params: { part: "rear-cover", slot: true } });
     if (total > slotted) list.push({ name: "Rear cover, 1U", qty: total - slotted, params: { part: "rear-cover", slot: false } });
   }

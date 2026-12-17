@@ -11,7 +11,9 @@ Decided with the owner (2026-12-17). The site stays plain HTML/JS until the next
    - Start card on the first visit (printer + a starting stack).
    - Hover highlight in 3D, and dropping a device onto the 3D rack.
    - Faceplate wizard: a custom device's plate with its cut-outs placed on a 2D drawing.
-   - The chosen visual identity (Datum, Hutch or Tally: see the design directions).
+   - The visual identity: **Datum** (the owner's pick, 2026-12-17): instrument grey, mm rulers and
+     crop marks, IBM Plex Sans Condensed + Plex Mono. Rework its colours first (the vermilion fails
+     contrast as white button text), and borrow Tally's per-U status bars on the stack rows.
 
 The UX plan these come from: front / middle / back per U, the stack first (devices only), zones in
 an edit mode, an inspector for the selected U, issues with fixes, undo.

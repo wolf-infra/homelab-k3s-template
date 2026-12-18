@@ -51,6 +51,17 @@ config rule
 	option dest_port '53 80 443'
 	option target 'ACCEPT'
 {% endif %}
+{% if v.server_admin | default(false) %}
+
+# {{ v.name }} may SSH to the nodes and use the Kubernetes API (kubectl). SSH is key-only.
+config rule
+	option name 'Allow-Server-Admin-{{ v.name }}'
+	option src '{{ v.name }}'
+	option dest 'servers'
+	option proto 'tcp'
+	option dest_port '22 6443'
+	option target 'ACCEPT'
+{% endif %}
 {% if not v.router_admin | default(false) %}
 
 config rule

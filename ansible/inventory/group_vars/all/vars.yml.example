@@ -11,6 +11,7 @@ timezone: America/Toronto
 # Per VLAN: .1 router | .2-.99 static reservations | .100-.199 DHCP pool | servers: .200-.250 MetalLB
 #   forward_to:   zones this VLAN may open connections to (internet is always allowed)
 #   services:     may reach the cluster's apps and DNS (Traefik, AdGuard) but nothing else on Servers
+#   server_admin: may also SSH to the nodes and use the Kubernetes API (22, 6443): admin without NetBird
 #   router_admin: may reach LuCI/SSH on the router (break-glass when NetBird is down)
 # Admin on the servers and the switch goes through NetBird only (docs/05-remote-access.md).
 #   dns: adguard  DHCP hands out AdGuard directly (+ router as backup). Default: router,

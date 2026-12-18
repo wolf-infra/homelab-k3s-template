@@ -4,7 +4,7 @@
 
 | VLAN | Subnet | Purpose | Can open connections to |
 |---|---|---|---|
-| 10 Trusted | 10.10.10.0/24 | Your household, main SSID | internet, the cluster's apps and DNS (not SSH or the Kubernetes API), IoT, Gaming, Guest, the router's admin page |
+| 10 Trusted | 10.10.10.0/24 | Your household, main SSID | internet, the cluster's apps and DNS, IoT, Gaming, Guest, the router's admin page; with `server_admin`, also SSH and the Kubernetes API |
 | 20 Servers | 10.10.20.0/24 | K3s nodes, MetalLB IPs | internet only |
 | 30 IoT | 10.10.30.0/24 | 2.4 GHz SSID, isolated | internet only (DNS forced through the router) |
 | 40 Gaming | 10.10.40.0/24 | Gaming PC, consoles | internet only (reachable *from* Trusted for Moonlight/Sunshine) |

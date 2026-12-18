@@ -18,9 +18,14 @@
     # Wi-Fi QR codes (the WIFI: payload phone cameras read) and a printable card page, next to the
     # UCI files: they hold the passphrases, so they stay in the gitignored openwrt/ folder.
     - name: Render a QR code per Wi-Fi network in wifi_qr
-      ansible.builtin.shell: >-
-        python3 "{{ playbook_dir }}/files/wifi-qr.py" | qrencode -t PNG -s 12 -m 2 -o "{{ out_dir }}/wifi-{{ item }}.png" && chmod 600 "{{ out_dir }}/wifi-{{ item }}.png"
+      ansible.builtin.shell: |
+        set -o pipefail
+        python3 "{{ playbook_dir }}/files/wifi-qr.py" | qrencode -t PNG -s 12 -m 2 -o "$PNG"
+        chmod 600 "$PNG"
+      args:
+        executable: /bin/bash
       environment:
+        PNG: "{{ out_dir }}/wifi-{{ item }}.png"
         SSID: "{{ wifi_ssids[item] }}"
         KEY: "{{ lookup('vars', 'wifi_' ~ item ~ '_key') }}"
       loop: "{{ wifi_qr | default(['guest']) }}"

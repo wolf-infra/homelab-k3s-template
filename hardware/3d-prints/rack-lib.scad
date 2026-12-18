@@ -1008,7 +1008,7 @@ fm_ = legacy_fm();
 base_ = len(slots) > 0 ? slots : [for (i = [0 : max(len(fm_) - 1, 0)]) if (len(fm_) > 0) concat(fm_[i], [back_legacy(spans(fm_, i))])];
 layout_u = spans(base_, len(base_));
 assert(layout_u <= rack_u, str("the layout needs ", layout_u, " U but the rack has ", rack_u, ": raise rack_u"));
-rows = concat(base_, fill_blanks ? [for (k = [layout_u : rack_u - 1]) [["blank"], ["none"], back_legacy(k)]] : []);
+rows = concat(base_, fill_blanks && layout_u < rack_u ? [for (k = [layout_u : rack_u - 1]) [["blank"], ["none"], back_legacy(k)]] : []);
 function row_at(i) = spans(rows, i);
 function row_dev(r) = is_panel(r[0][0]) || r[0][0] == "none" ? undef : device(r[0][0]);
 function row_front_u(r) = r[0][0] == "none" ? 0 : span(r);   // U of faceplate in this row

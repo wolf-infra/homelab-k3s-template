@@ -24,7 +24,7 @@ const SCHEMA = [
     "mega-pro": "Anycubic Mega Pro (210 mm)", ender3: "Creality Ender 3 (220 mm)",
     "prusa-mk4": "Prusa MK4 (250 × 210 mm)", bambu: "Bambu Lab A1 / P1S / X1 (256 mm)", custom: "Custom bed" } },
   { key: "custom_bed", label: "Bed x, y, z (mm)", type: "vec3", def: [210, 210, 205], names: ["x", "y", "z"], when: (s) => s.printer === "custom" },
-  { key: "standard", label: "Rack width", type: "seg", def: "narrow", options: { narrow: "Narrow", "10inch": "EIA 10-inch", custom: "Custom" },
+  { key: "standard", label: "Rack width", type: "seg", def: "narrow", options: { narrow: "Narrow", custom: "Custom" },   // 10inch: hidden until its nut channel fits (ROADMAP)
     help: (s) => s.standard === "narrow" ? "192 mm opening: HP, Lenovo and Dell mini PCs, NUCs, a Pi, an 8-port switch. Prints on any bed from 210 mm."
       : s.standard === "10inch" ? "222 mm opening, standard 10-inch rack holes: fits 10-inch rack gear. Needs a 256 mm bed."
       : "Any opening: the site warns if the faceplates no longer fit your bed." },

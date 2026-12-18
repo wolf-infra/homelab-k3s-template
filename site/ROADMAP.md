@@ -17,5 +17,10 @@ Decided with the owner (2026-12-17). The site stays plain HTML/JS until the next
      direction 4's vermilion primary buttons, which read better than direction 5's ink ones.
      All pairs WCAG AA (the designer's build.py asserts them).
 
+Model, before offering it again: **EIA 10-inch width.** At the 222.25 mm opening the rack holes sit
+7.1 mm inside the post, and the nut channel then leaves under the 1.6 mm wall to the inner face
+(the assert in rack-lib.scad); wider posts don't help, the holes move with them. Options: a
+narrower nut cassette for this width, or a 220.5 mm opening. Hidden on the site until then.
+
 The UX plan these come from: front / middle / back per U, the stack first (devices only), zones in
 an edit mode, an inspector for the selected U, issues with fixes, undo.

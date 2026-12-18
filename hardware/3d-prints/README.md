@@ -50,7 +50,7 @@ magnetic side panels (or 5 × 2 mm with `magnets = "5x2"`).
 | Option | Values |
 |---|---|
 | `printer` | `mega-pro` (210), `ender3` (220), `prusa-mk4` (250 × 210), `bambu` (256), `custom` + `custom_bed` |
-| `standard` | `narrow` (fits any bed from 210 mm) or `10inch` (EIA 10-inch, needs a 256 mm bed) |
+| `standard` | `narrow` (fits any bed from 210 mm) or `custom` (`custom_w`); `10inch` does not build yet (see site/ROADMAP.md) |
 | `layout` | Bottom to top: `hp-mini`, `lenovo-tiny`, `dell-micro`, `nuc`, `pi`, `custom` (+ `custom_device`), `["blank", n]`, `["empty", n]` |
 | `slots` | Per U, bottom to top: `[front, middle, back]`. Front: a device with its hostname, `["keystone", ports]`, `["blank"]`, `["none"]`. Middle: `["rails"]`, `["shelf", bay, cradle]`, `["caddy", bricks, cradle]`, `["tray"]`, `["none"]`. Back: `["vent"]`, `["slots"]`, `["solid"]`, `["switch"]`, `["open"]`. Empty: built from `layout` with the defaults |
 | `rack_u` | Any height. 8 → 4U + 4U pieces, 6 → 3 + 3, 10 → 4 + 3 + 3 |

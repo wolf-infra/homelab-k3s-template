@@ -42,6 +42,7 @@ jobs:
       - name: Install Ansible
         run: |
           pip install --quiet ansible-lint pyyaml
+          sudo apt-get install -y -qq qrencode   # Wi-Fi QR cards (openwrt.yml)
           ansible-galaxy collection install -r requirements.yml
       - name: Lint
         run: ansible-lint playbooks/

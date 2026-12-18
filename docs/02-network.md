@@ -58,10 +58,13 @@ it stays in the gitignored `openwrt/` folder: print it, don't commit or share it
 Give the switch's management interface **VLAN 99** with a reservation at `10.10.99.2`,
 then remove it from VLAN 1.
 
-**Switch admin fixed on VLAN 1** (TL-SG108E and other Easy Smart switches have no Management VLAN
-setting): set `trunk_untagged: mgmt` in `vars.yml`. The router then sends Mgmt *untagged* on the
-trunk, the switch's VLAN 1 on port 1 (PVID 1) becomes Mgmt, and it gets `10.10.99.2` from the
-reservation. Leave every other port out of VLAN 1.
+**Easy Smart switches (TL-SG108E and friends)** have no Management VLAN setting: their admin page
+answers on *every* VLAN, and with DHCP on it takes whichever VLAN's answer comes first (often
+Servers). So give it a **static** address in Mgmt (System → IP Setting: DHCP off, `10.10.99.2`,
+gateway `10.10.99.1`), and set `trunk_untagged: mgmt` so Mgmt reaches it on port 1's VLAN 1.
+Other VLANs then only reach it through the router, which blocks them. The limit: root on a host in
+another VLAN could still talk to it directly with a `10.10.99.x` alias, so give it a long random
+password. Leave every port but the trunk out of VLAN 1.
 
 **Disable every port you don't use** (Port Setting → Status: Disable), and keep the router's
 Trusted access ports to the one you need (`router_access_ports`): otherwise anyone who plugs a

@@ -19,7 +19,7 @@
     # UCI files: they hold the passphrases, so they stay in the gitignored openwrt/ folder.
     - name: Render a QR code per Wi-Fi network in wifi_qr
       ansible.builtin.shell: >-
-        python3 "{{ playbook_dir }}/files/wifi-qr.py" | qrencode -t PNG -s 12 -m 2 -o "{{ out_dir }}/wifi-{{ item }}.png"
+        python3 "{{ playbook_dir }}/files/wifi-qr.py" | qrencode -t PNG -s 12 -m 2 -o "{{ out_dir }}/wifi-{{ item }}.png" && chmod 600 "{{ out_dir }}/wifi-{{ item }}.png"
       environment:
         SSID: "{{ wifi_ssids[item] }}"
         KEY: "{{ lookup('vars', 'wifi_' ~ item ~ '_key') }}"

@@ -58,6 +58,10 @@ it stays in the gitignored `openwrt/` folder: print it, don't commit or share it
 Give the switch's management interface **VLAN 99** with a reservation at `10.10.99.2`,
 then remove it from VLAN 1.
 
+**Disable every port you don't use** (Port Setting → Status: Disable), and keep the router's
+Trusted access ports to the one you need (`router_access_ports`): otherwise anyone who plugs a
+cable into a spare port lands on Trusted without the Wi-Fi password.
+
 ## DNS flow
 
 ```

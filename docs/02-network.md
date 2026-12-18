@@ -4,12 +4,12 @@
 
 | VLAN | Subnet | Purpose | Can open connections to |
 |---|---|---|---|
-| 10 Trusted | 10.10.10.0/24 | Your devices, main SSID | everything |
+| 10 Trusted | 10.10.10.0/24 | Your household, main SSID | internet, the cluster's apps and DNS (not SSH or the Kubernetes API), IoT, Gaming, Guest, the router's admin page |
 | 20 Servers | 10.10.20.0/24 | K3s nodes, MetalLB IPs | internet only |
 | 30 IoT | 10.10.30.0/24 | 2.4 GHz SSID, isolated | internet only (DNS forced through the router) |
 | 40 Gaming | 10.10.40.0/24 | Gaming PC, consoles | internet only (reachable *from* Trusted for Moonlight/Sunshine) |
 | 50 Guest | 10.10.50.0/24 | 2.4 GHz SSID, isolated | internet only (DNS forced through the router) |
-| 99 Mgmt | 10.10.99.0/24 | Router + switch admin | internet only (reachable *from* Trusted) |
+| 99 Mgmt | 10.10.99.0/24 | Switch admin | internet only (reachable only over NetBird) |
 
 Addressing in every VLAN: `.1` is the router, `.2–.99` are reservations, `.100–.199` is the
 DHCP pool. In the Servers VLAN, `.53` is AdGuard and `.200–.250` belong to MetalLB.

@@ -37,6 +37,20 @@ config forwarding
 	option src '{{ v.name }}'
 	option dest '{{ d }}'
 {% endfor %}
+{% if v.services | default(false) %}
+
+# {{ v.name }} reaches the cluster's apps (Traefik) and DNS (AdGuard), nothing else on Servers:
+# no SSH, no Kubernetes API. Admin goes through NetBird.
+config rule
+	option name 'Allow-Services-{{ v.name }}'
+	option src '{{ v.name }}'
+	option dest 'servers'
+	list dest_ip '{{ traefik_ip }}'
+	list dest_ip '{{ adguard_ip }}'
+	option proto 'tcp udp'
+	option dest_port '53 80 443'
+	option target 'ACCEPT'
+{% endif %}
 {% if not v.router_admin | default(false) %}
 
 config rule

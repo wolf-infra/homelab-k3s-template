@@ -10,12 +10,14 @@ timezone: America/Toronto
 # --- Network plan ---------------------------------------------------------------
 # Per VLAN: .1 router | .2-.99 static reservations | .100-.199 DHCP pool | servers: .200-.250 MetalLB
 #   forward_to:   zones this VLAN may open connections to (internet is always allowed)
-#   router_admin: may reach LuCI/SSH on the router
+#   services:     may reach the cluster's apps and DNS (Traefik, AdGuard) but nothing else on Servers
+#   router_admin: may reach LuCI/SSH on the router (break-glass when NetBird is down)
+# Admin on the servers and the switch goes through NetBird only (docs/05-remote-access.md).
 #   dns: adguard  DHCP hands out AdGuard directly (+ router as backup). Default: router,
 #                 which forwards to AdGuard and falls back upstream (no hole into servers)
 #   force_dns:    block DNS/DoT to the internet so clients can't bypass the router
 vlans:
-  - { name: trusted, id: 10, net: 10.10.10, forward_to: [servers, iot, gaming, guest, mgmt], router_admin: true, dns: adguard }
+  - { name: trusted, id: 10, net: 10.10.10, forward_to: [iot, gaming, guest], services: true, router_admin: true, dns: adguard }
   - { name: servers, id: 20, net: 10.10.20 }
   - { name: iot,     id: 30, net: 10.10.30, force_dns: true }
   - { name: gaming,  id: 40, net: 10.10.40 }

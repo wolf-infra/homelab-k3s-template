@@ -52,8 +52,9 @@ dhcp_reservations:
 
 # --- Wi-Fi ----------------------------------------------------------------------
 # Copy each radio's `path` and `band` from the stock /etc/config/wireless on YOUR router, or use
-# `macaddr` (cat /sys/class/ieee80211/phy*/macaddress): steadier than path on MT7621 boards, where a
-# Wi-Fi card that misses a boot renumbers the other card's path.
+# `macaddr` (OpenWrt 24.10; 25.12's wifi-scripts ignore it). On MT7621 boards a card that misses a
+# boot renumbers the other card's path: list that card once per path (radio0 + radio2, same band),
+# only the one that exists comes up.
 wifi_country: CA
 wifi_radios:
   radio0: { band: 5g, channel: 36, htmode: VHT80, path: "REPLACE/with/stock/radio0/path" }

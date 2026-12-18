@@ -1,7 +1,7 @@
 # Pinned CLI toolchain: `mise install` once, then every tool matches the template.
 [tools]
 kubectl = "1.37.3"
-flux2 = "2.10.1"
+flux2 = "2.10.2"
 sops = "3.13.3"
 age = "1.4.0"
 k9s = "0.60.0"

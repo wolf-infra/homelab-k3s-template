@@ -25,6 +25,11 @@ cd ansible && ansible-playbook playbooks/openwrt.yml   # writes openwrt/{network
 Before applying, copy each radio's `path` from your router's stock `/etc/config/wireless`
 into `wifi_radios` in `vars.yml`.
 
+The same run writes `openwrt/wifi-cards.html`: a printable card with a QR code per network in
+`wifi_qr` (phone cameras join by scanning it). It contains the passphrases, like the UCI files, so
+it stays in the gitignored `openwrt/` folder: print it, don't commit or share it. Needs `qrencode`
+(`brew install qrencode` / `apt install qrencode`).
+
 ## 2. Apply (carefully: you can lock yourself out)
 
 1. Connect your laptop to **router port lan2–lan4**. Those ports become Trusted access ports,

@@ -56,6 +56,7 @@ wifi_ssids:
   trusted: HomeLab
   iot: HomeLab-IoT
   guest: HomeLab-Guest
+wifi_qr: [trusted, guest]                       # printable QR cards (openwrt/wifi-cards.html) for these networks
 
 # --- Backups (S3-compatible: Cloudflare R2, Backblaze B2, ...) -----------------
 s3_endpoint_host: ACCOUNT_ID.r2.cloudflarestorage.com   # host only, no https://

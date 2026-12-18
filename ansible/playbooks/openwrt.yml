@@ -14,3 +14,27 @@
         dest: "{{ out_dir }}/{{ item }}"
         mode: "0600"
       loop: [network, dhcp, firewall, wireless, dropbear]
+
+    # Wi-Fi QR codes (the WIFI: payload phone cameras read) and a printable card page, next to the
+    # UCI files: they hold the passphrases, so they stay in the gitignored openwrt/ folder.
+    - name: Render a QR code per Wi-Fi network in wifi_qr
+      ansible.builtin.shell: >-
+        python3 "{{ playbook_dir }}/files/wifi-qr.py" | qrencode -t PNG -s 12 -m 2 -o "{{ out_dir }}/wifi-{{ item }}.png"
+      environment:
+        SSID: "{{ wifi_ssids[item] }}"
+        KEY: "{{ lookup('vars', 'wifi_' ~ item ~ '_key') }}"
+      loop: "{{ wifi_qr | default(['guest']) }}"
+      changed_when: true
+      no_log: true
+
+    - name: Read the QR codes back
+      ansible.builtin.slurp:
+        src: "{{ out_dir }}/wifi-{{ item }}.png"
+      loop: "{{ wifi_qr | default(['guest']) }}"
+      register: qr
+
+    - name: Render the printable Wi-Fi cards
+      ansible.builtin.template:
+        src: openwrt/wifi-cards.html.j2
+        dest: "{{ out_dir }}/wifi-cards.html"
+        mode: "0600"

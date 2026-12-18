@@ -22,7 +22,8 @@ config bridge-vlan
 	option device 'br-lan'
 	option vlan '{{ v.id }}'
 {% for p in router_trunk_ports %}
-	list ports '{{ p }}:t'
+{# trunk_untagged: this VLAN goes out untagged on the trunk (switches whose admin page is stuck on VLAN 1) #}
+	list ports '{{ p }}{{ ":u*" if v.name == trunk_untagged | default("") else ":t" }}'
 {% endfor %}
 {% for p in router_access_ports[v.name] | default([]) %}
 	list ports '{{ p }}:u*'

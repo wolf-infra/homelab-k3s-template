@@ -27,6 +27,7 @@ vlans:
 
 # DSA port names on the router (Archer A6 v3: lan1-lan4 + wan).
 router_trunk_ports: [lan1]                       # to the managed switch: every VLAN tagged
+# trunk_untagged: mgmt                           # switch admin stuck on VLAN 1 (TL-SG108E): Mgmt goes untagged on the trunk
 router_access_ports: { trusted: [lan2, lan3, lan4] }
 wan_proto: pppoe                                 # pppoe (ISP modem bridged) or dhcp (behind the ISP router: double NAT, no DMZ needed)
 upstream_dns: [1.1.1.1, 9.9.9.9]                 # router fallback when AdGuard is down

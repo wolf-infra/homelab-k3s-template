@@ -51,7 +51,9 @@ dhcp_reservations:
   - { name: gaming-pc, mac: "02:00:00:00:40:10", ip: 10.10.40.10 }
 
 # --- Wi-Fi ----------------------------------------------------------------------
-# Copy each radio's `path` and `band` from the stock /etc/config/wireless on YOUR router.
+# Copy each radio's `path` and `band` from the stock /etc/config/wireless on YOUR router, or use
+# `macaddr` (cat /sys/class/ieee80211/phy*/macaddress): steadier than path on MT7621 boards, where a
+# Wi-Fi card that misses a boot renumbers the other card's path.
 wifi_country: CA
 wifi_radios:
   radio0: { band: 5g, channel: 36, htmode: VHT80, path: "REPLACE/with/stock/radio0/path" }

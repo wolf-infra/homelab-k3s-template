@@ -43,7 +43,7 @@ sends exists in the model (`site/check-params.py`).
 
 **Hardware for the default build** (the model prints this list as a `BOM` line):
 62 × M6 × 12 button head, 62 × M6 square nuts (78 with `front_screws = "outer"`), and 32 × 6 × 2 mm magnets if you use
-magnetic side panels.
+magnetic side panels (or 5 × 2 mm with `magnets = "5x2"`).
 
 ## Options (`rack-lib.scad`)
 

@@ -65,6 +65,7 @@ const SCHEMA = [
   { key: "fill_blanks", label: "Empty U get a blank plate", type: "toggle", def: true },
   { group: "Enclosure" },
   { key: "side", label: "Side panels", type: "seg", def: "magnet", options: { magnet: "Magnetic", none: "Open frame" } },
+  { key: "magnets", label: "Magnets (mm)", type: "seg", def: "6x2", options: { "6x2": "6 × 2", "5x2": "5 × 2" }, when: (s) => s.side !== "none" },
   { key: "side_vents", label: "Side vents", type: "seg", def: "all", options: { lower: "Lower", all: "All", none: "None" }, when: (s) => s.side !== "none" },
   { key: "rear", label: "Back of a new U", type: "seg", def: "cover", options: { cover: "Vented cover", open: "Open" } },
   { key: "fan", label: "Fan", type: "seg", def: "none", options: { none: "None", base: "140 mm in the base" } },

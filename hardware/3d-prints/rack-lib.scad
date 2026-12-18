@@ -68,7 +68,8 @@ side = "magnet";       // [none, magnet] none = open frame, magnet = lift-off pa
 side_t = 3;            // = flange: a bolted panel clamps like every other joint
 side_overlap = 8;      // how far a panel laps onto each post
 side_vents = pick("all", "all", "all"); // [lower, all, none] which side panel pieces get a vent band
-magnet_d = 6.0;        // 6 x 2 mm disc magnets: a press fit (the printed hole comes out a touch small; tune with the fit test)
+magnets = "6x2";       // [6x2, 5x2] disc magnet size (diameter x thickness, mm), 2 mm thick either way
+magnet_d = magnets == "5x2" ? 5.0 : 6.0;   // a press fit (the printed hole comes out a touch small; tune with the fit test)
 magnet_h = 2.2;
 
 /* [Style] */
@@ -1307,7 +1308,7 @@ module bom() {
   clips = covers == 0 ? 6 : 0;                                                       // cable clips (they clash with rear covers)
   screws = corner + gear + covers + clips + 4 * len([for (b = backs) if (b == "switch") 1]);
   echo(str("BOM ", rack_u, "U: ", screws, " x M6x12 button head + ", screws, " x M6 square nut",
-           panels > 0 ? str(", ", panels * 4 * 2, " x 6x2 mm magnets (4 per panel + 4 facing them in the posts)") : "",
+           panels > 0 ? str(", ", panels * 4 * 2, " x ", magnets, " mm magnets (4 per panel + 4 facing them in the posts)") : "",
            fan == "base" ? ", 1 x 140 mm fan" : ""));
 
 }

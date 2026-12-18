@@ -14,6 +14,11 @@ hostnames afterwards.
 the default boot entry and reboots. The installer wipes the disk, installs, and **powers off**
 (about 10 minutes). Power the node back on.
 
+**Out of reach of the LAN** (you manage the node over NetBird only): with `netbird_setup_key` in
+the secrets, the reinstall also packs `bare-metal/netbird-firstboot.*` and the key next to the
+preseed. On first boot the fresh install joins NetBird under its inventory name, then deletes the
+key file, so you reach it again at its NetBird address and run `make site`.
+
 ```sh
 make reinstall NODE=k3s-srv-01        # a node from hosts.yml
 

@@ -18,7 +18,21 @@ func openSerial(path string) (*os.File, error) {
 		Ispeed: syscall.B115200,
 		Ospeed: syscall.B115200,
 	}
-	if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, f.Fd(), syscall.TCSETS, uintptr(unsafe.Pointer(&t))); errno != 0 {
+	// Through SyscallConn, not f.Fd(): Fd() switches the file to blocking mode, which would
+	// make SetWriteDeadline (a stuck USB endpoint) a no-op.
+	rc, err := f.SyscallConn()
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	var errno syscall.Errno
+	if err := rc.Control(func(fd uintptr) {
+		_, _, errno = syscall.Syscall(syscall.SYS_IOCTL, fd, syscall.TCSETS, uintptr(unsafe.Pointer(&t)))
+	}); err != nil {
+		f.Close()
+		return nil, err
+	}
+	if errno != 0 {
 		f.Close()
 		return nil, errno
 	}

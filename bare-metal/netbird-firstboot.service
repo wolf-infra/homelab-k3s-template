@@ -1,0 +1,14 @@
+[Unit]
+Description=Join NetBird after a remote reinstall
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/netbird-setup-key
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/netbird-firstboot
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

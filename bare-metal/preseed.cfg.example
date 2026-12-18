@@ -79,7 +79,15 @@ d-i preseed/late_command string \
   in-target chmod 700 /home/debian/.ssh; \
   in-target chmod 600 /home/debian/.ssh/authorized_keys; \
   echo 'debian ALL=(ALL) NOPASSWD:ALL' > /target/etc/sudoers.d/debian; \
-  in-target chmod 440 /etc/sudoers.d/debian
+  in-target chmod 440 /etc/sudoers.d/debian; \
+  if [ -f /netbird-setup-key ]; then \
+    cp /netbird-setup-key /netbird-hostname /target/etc/; \
+    chmod 600 /target/etc/netbird-setup-key; \
+    cp /netbird-firstboot.sh /target/usr/local/sbin/netbird-firstboot; \
+    chmod 755 /target/usr/local/sbin/netbird-firstboot; \
+    cp /netbird-firstboot.service /target/etc/systemd/system/; \
+    in-target systemctl enable netbird-firstboot.service; \
+  fi
 d-i finish-install/reboot_in_progress note
 # Power off instead of rebooting: going dark is the "done" signal, and the stick can never
 # start a second install. Pull it, then power on.

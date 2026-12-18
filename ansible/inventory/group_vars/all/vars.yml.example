@@ -10,12 +10,15 @@ timezone: America/Toronto
 # --- Network plan ---------------------------------------------------------------
 # Per VLAN: .1 router | .2-.99 static reservations | .100-.199 DHCP pool | servers: .200-.250 MetalLB
 #   forward_to:   zones this VLAN may open connections to (internet is always allowed)
-#   router_admin: may reach LuCI/SSH on the router
+#   services:     may reach the cluster's apps and DNS (Traefik, AdGuard) but nothing else on Servers
+#   server_admin: may also SSH to the nodes and use the Kubernetes API (22, 6443): admin without NetBird
+#   router_admin: may reach LuCI/SSH on the router (break-glass when NetBird is down)
+# Admin on the servers and the switch goes through NetBird only (docs/05-remote-access.md).
 #   dns: adguard  DHCP hands out AdGuard directly (+ router as backup). Default: router,
 #                 which forwards to AdGuard and falls back upstream (no hole into servers)
 #   force_dns:    block DNS/DoT to the internet so clients can't bypass the router
 vlans:
-  - { name: trusted, id: 10, net: 10.10.10, forward_to: [servers, iot, gaming, guest, mgmt], router_admin: true, dns: adguard }
+  - { name: trusted, id: 10, net: 10.10.10, forward_to: [iot, gaming, guest], services: true, router_admin: true, dns: adguard }
   - { name: servers, id: 20, net: 10.10.20 }
   - { name: iot,     id: 30, net: 10.10.30, force_dns: true }
   - { name: gaming,  id: 40, net: 10.10.40 }
@@ -24,7 +27,9 @@ vlans:
 
 # DSA port names on the router (Archer A6 v3: lan1-lan4 + wan).
 router_trunk_ports: [lan1]                       # to the managed switch: every VLAN tagged
+# trunk_untagged: mgmt                           # switch admin stuck on VLAN 1 (TL-SG108E): Mgmt goes untagged on the trunk
 router_access_ports: { trusted: [lan2, lan3, lan4] }
+wan_proto: pppoe                                 # pppoe (ISP modem bridged) or dhcp (behind the ISP router: double NAT, no DMZ needed)
 upstream_dns: [1.1.1.1, 9.9.9.9]                 # router fallback when AdGuard is down
 
 metallb_range: 10.10.20.200-10.10.20.250
@@ -46,7 +51,10 @@ dhcp_reservations:
   - { name: gaming-pc, mac: "02:00:00:00:40:10", ip: 10.10.40.10 }
 
 # --- Wi-Fi ----------------------------------------------------------------------
-# Copy each radio's `path` and `band` from the stock /etc/config/wireless on YOUR router.
+# Copy each radio's `path` and `band` from the stock /etc/config/wireless on YOUR router, or use
+# `macaddr` (OpenWrt 24.10; 25.12's wifi-scripts ignore it). On MT7621 boards a card that misses a
+# boot renumbers the other card's path: list that card once per path (radio0 + radio2, same band),
+# only the one that exists comes up.
 wifi_country: CA
 wifi_radios:
   radio0: { band: 5g, channel: 36, htmode: VHT80, path: "REPLACE/with/stock/radio0/path" }
@@ -55,6 +63,7 @@ wifi_ssids:
   trusted: HomeLab
   iot: HomeLab-IoT
   guest: HomeLab-Guest
+wifi_qr: [trusted, guest]                       # printable QR cards (openwrt/wifi-cards.html) for these networks
 
 # --- Backups (S3-compatible: Cloudflare R2, Backblaze B2, ...) -----------------
 s3_endpoint_host: ACCOUNT_ID.r2.cloudflarestorage.com   # host only, no https://
@@ -64,5 +73,5 @@ backup_budget_gb: 9                                      # tripwire under R2's 1
 
 # --- Rack status LED (optional, see hardware/rack-led) -------------------------
 rack_led_host: k3s-srv-01                        # node the microcontroller is plugged into
-rack_led_slots: [k3s-srv-01, k3s-srv-02, k3s-srv-03, k3s-agt-01]   # top-to-bottom LED order, "-" = empty slot
-rack_led_image: ghcr.io/your-user/homelab/rack-led-controller:latest
+rack_led_slots: ["-", "-", k3s-srv-01, k3s-srv-02, k3s-srv-03, k3s-agt-01]   # one per U, top to bottom; "-" = no node (keystones, switch)
+rack_led_image: ghcr.io/your-user/homelab/rack-led-controller:latest   # pin a :vX.Y.Z release tag once you have one

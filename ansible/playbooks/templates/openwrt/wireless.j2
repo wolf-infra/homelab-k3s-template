@@ -3,7 +3,12 @@
 
 config wifi-device '{{ name }}'
 	option type 'mac80211'
+{# macaddr beats path: on MT7621 boards a card that misses a boot renumbers the other one's path #}
+{% if r.macaddr is defined %}
+	option macaddr '{{ r.macaddr }}'
+{% else %}
 	option path '{{ r.path }}'
+{% endif %}
 	option band '{{ r.band }}'
 	option channel '{{ r.channel }}'
 	option htmode '{{ r.htmode }}'

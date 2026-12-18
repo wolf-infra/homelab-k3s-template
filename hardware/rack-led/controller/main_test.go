@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -37,5 +38,15 @@ func TestFrame(t *testing.T) {
 	got := string(frame([]string{"ok", "notready", "pressure", "lhbad", "locate", "-", "gone"}, nm, lm))
 	if want := "SODWWL-D\n"; got != want {
 		t.Fatalf("frame = %q, want %q", got, want)
+	}
+}
+
+func TestParseSlots(t *testing.T) {
+	got, err := parseSlots(" -, -,srv-01 ,,srv-02")
+	if err != nil || strings.Join(got, ",") != "-,-,srv-01,-,srv-02" {
+		t.Errorf("parseSlots = %q, %v", got, err)
+	}
+	if _, err := parseSlots(""); err == nil {
+		t.Error("empty SLOTS accepted: the rack would stay dark with no error")
 	}
 }

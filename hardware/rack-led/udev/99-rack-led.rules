@@ -2,8 +2,9 @@
 # Find your board's IDs with: udevadm info -a /dev/ttyACM0 | grep -E 'idVendor|idProduct'
 # Keep exactly ONE line uncommented.
 
-# Raspberry Pi Pico / RP2040 running TinyGo (USB CDC)
-SUBSYSTEM=="tty", ATTRS{idVendor}=="2e8a", ATTRS{idProduct}=="000a", SYMLINK+="rack-led", GROUP="dialout", MODE="0660"
+# RP2040 running TinyGo (USB CDC): Pico / Pico 2 = 000a, Waveshare RP2040-Zero = 0003.
+# ID_MM_DEVICE_IGNORE keeps ModemManager from probing the port with AT commands.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2e8a", ATTRS{idProduct}=="000a|0003", SYMLINK+="rack-led", GROUP="dialout", MODE="0660", ENV{ID_MM_DEVICE_IGNORE}="1"
 
 # ESP32 dev board with a CP210x USB-UART bridge
 # SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", SYMLINK+="rack-led", GROUP="dialout", MODE="0660"

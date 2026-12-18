@@ -49,7 +49,8 @@ docs/          step-by-step guides, in order
    [mise](https://mise.jdx.dev) to install pinned versions of kubectl, flux, sops, age, k9s and
    Ansible. Install `op` (the 1Password CLI) separately. Run `make` to list every shortcut.
 2. **Create the age key** (it lives only in 1Password):
-   run `age-keygen`, then paste the `AGE-SECRET-KEY-...` line into a 1Password item called
+   run `age-keygen -pq=false` (a classic key: age 1.3+ makes post-quantum keys by default, which
+   Flux and older SOPS can't read yet), then paste the `AGE-SECRET-KEY-...` line into a 1Password item called
    `sops-age-key` (in its password field) in a `Homelab` vault. Put the **public** key
    (`age1...`) in `.sops.yaml`, copied from `.sops.yaml.example`. For each shell session:
    ```sh

@@ -1,7 +1,9 @@
 name: ci
 on:
   push:
+    branches-ignore: [narrow-rack]  # design iterations use rack-preview.yml; run CI there on demand
   pull_request:
+  workflow_dispatch:
 
 jobs:
   # Release notes and version bumps come from commit messages (feat:, fix:, ...).
@@ -40,6 +42,7 @@ jobs:
       - name: Install Ansible
         run: |
           pip install --quiet ansible-lint pyyaml
+          sudo apt-get install -y -qq qrencode   # Wi-Fi QR cards (openwrt.yml)
           ansible-galaxy collection install -r requirements.yml
       - name: Lint
         run: ansible-lint playbooks/
@@ -78,9 +81,12 @@ jobs:
       - name: Controller tests
         working-directory: hardware/rack-led/controller
         run: go vet ./... && go test ./...
-      - name: Firmware builds (Pico + ESP32)
+      - name: Firmware pixel map tests
+        working-directory: hardware/rack-led/firmware
+        run: go test ./layout
+      - name: Firmware builds (RP2040-Zero, Pico, Pico 2, ESP32)
         run: |
-          for target in pico esp32-coreboard-v2; do
+          for target in waveshare-rp2040-zero pico pico2 esp32-coreboard-v2; do
             docker run --rm -v "$PWD/hardware/rack-led/firmware:/src:ro" -w /src tinygo/tinygo:0.45.0 \
               tinygo build -target="$target" -o "/tmp/firmware-$target.elf" .
             echo "$target: ok"
@@ -93,19 +99,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install OpenSCAD
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq openscad
-      - name: Render the tray and nameplate (fails on any assert, e.g. a PC that doesn't fit)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq openscad xvfb
+      - name: Every part renders and every fit check passes (same script as local runs)
+        run: OUT=. ./check.sh
+      - name: Preview images of the assembled rack
         run: |
-          openscad --hardwarnings -o tray.stl mini-pc-tray.scad
-          openscad --hardwarnings -D 'pc_window_w=130' -D 'pc_align="left"' -o tray-left.stl mini-pc-tray.scad
-          openscad --hardwarnings -D 'name="k3s-srv-01"' -D 'part="base"' -o plate-base.stl nameplate.scad
-          openscad --hardwarnings -D 'name="k3s-srv-01"' -D 'part="text"' -o plate-text.stl nameplate.scad
-          ls -l *.stl
-      - name: The fit checks work (a too-small printer must fail the render)
-        run: |
-          if openscad --hardwarnings -D 'bed=[250,210,220]' -o /tmp/x.stl mini-pc-tray.scad 2>/dev/null; then
-            echo "expected the 250 x 210 mm bed to be rejected"; exit 1
-          fi
+          for v in "front:62,0,28:true" "open:62,0,28:false" "back:62,0,208:true"; do
+            IFS=: read -r name rot sides <<<"$v"
+            xvfb-run -a openscad --viewall --autocenter --imgsize 1600,1200 --colorscheme Tomorrow \
+              --camera "0,0,0,$rot,0" -D "show_sides=$sides" -o "rack-$name.png" rack-frame.scad
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: previews
+          path: hardware/3d-prints/*.png
       - uses: actions/upload-artifact@v4
         with:
           name: stl

@@ -34,16 +34,44 @@
         force: true # always the current installer, matching the mirror's kernel modules
       loop: [linux, initrd.gz]
 
+    - name: Clear the preseed directory
+      ansible.builtin.file:
+        path: /boot/d-i/preseed
+        state: "{{ item }}"
+        mode: "0700"
+      loop: [absent, directory]
+
     - name: Copy the preseed
       ansible.builtin.copy:
         src: ../../bare-metal/preseed.cfg
         dest: /boot/d-i/preseed/preseed.cfg
         mode: "0600"
 
+    # With a NetBird setup key, the fresh install joins NetBird on first boot (bare-metal/netbird-
+    # firstboot.*): the node comes back on the mesh without needing the LAN.
+    - name: Copy the NetBird first-boot files
+      ansible.builtin.copy:
+        src: ../../bare-metal/{{ item }}
+        dest: /boot/d-i/preseed/{{ item }}
+        mode: "0600"
+      loop: [netbird-firstboot.sh, netbird-firstboot.service]
+      when: netbird_setup_key | default('') | length > 0
+
+    - name: Write the NetBird setup key and hostname for the first boot
+      ansible.builtin.copy:
+        dest: /boot/d-i/preseed/{{ item.name }}
+        content: "{{ item.value }}"
+        mode: "0600"
+      loop:
+        - { name: netbird-setup-key, value: "{{ netbird_setup_key | default('') }}" }
+        - { name: netbird-hostname, value: "{{ inventory_hostname }}" }
+      when: netbird_setup_key | default('') | length > 0
+      no_log: true
+
     # The kernel unpacks every initrd GRUB passes, so this adds /preseed.cfg to the
     # installer's root, where it is picked up automatically (before any question).
     - name: Pack the preseed as a second initrd
-      ansible.builtin.shell: set -o pipefail && echo preseed.cfg | cpio --quiet -o -H newc > ../preseed.cpio
+      ansible.builtin.shell: set -o pipefail && ls | cpio --quiet -o -H newc > ../preseed.cpio
       args:
         chdir: /boot/d-i/preseed
         executable: /bin/bash

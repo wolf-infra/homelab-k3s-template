@@ -1,0 +1,7 @@
+# SSH on the router: keys only, on every interface. The firewall decides who reaches port 22
+# (Trusted, Mgmt and NetBird's range), so the listener isn't tied to an interface name that the
+# VLAN switch-over renames. Keys go in /etc/dropbear/authorized_keys (see docs/02-network.md).
+config dropbear
+	option PasswordAuth 'off'
+	option RootPasswordAuth 'off'
+	option Port '22'

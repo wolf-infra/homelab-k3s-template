@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Wi-Fi cards</title>
+<style>
+  /* Printable Wi-Fi cards: scan to join. Contains the passwords: print it, don't share or commit it. */
+  body { font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #17181a; margin: 24px; }
+  .cards { display: flex; flex-wrap: wrap; gap: 24px; }
+  .card { width: 85mm; border: 1.5px solid #17181a; border-radius: 4mm; padding: 6mm; display: grid; gap: 3mm; justify-items: center; break-inside: avoid; }
+  .card h2 { margin: 0; font-size: 20px; }
+  .card img { width: 55mm; height: 55mm; image-rendering: pixelated; }
+  .card p { margin: 0; text-align: center; }
+  .pw { font: 15px ui-monospace, Menlo, monospace; word-break: break-all; }
+  .note { color: #555; font-size: 12px; }
+</style></head><body>
+<div class="cards">
+{% for r in qr.results %}
+  <section class="card">
+    <h2>{{ wifi_ssids[r.item] }}</h2>
+    <img src="data:image/png;base64,{{ r.content }}" alt="QR code to join {{ wifi_ssids[r.item] }}">
+    <p>{{ {'trusted': 'Home', 'guest': 'Guests / Visiteurs', 'iot': 'Devices'}[r.item] | default(r.item) }}</p>
+    <p class="pw">{{ lookup('vars', 'wifi_' ~ r.item ~ '_key') }}</p>
+    <p class="note">Point the phone camera at the code to join.</p>
+  </section>
+{% endfor %}
+</div>
+</body></html>

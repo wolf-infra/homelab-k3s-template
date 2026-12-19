@@ -1,0 +1,6 @@
+# Two accounts on every node (names and keys in vars.yml):
+#   runner_user  Ansible logs in as it: SSH key only, accepted only from runner_ssh_from, no
+#                password (locked), passwordless sudo. The preseed creates it at install time.
+#   admin_user   you: your SSH keys (add a break-glass key), and a password for sudo and the
+#                console, so a screen and keyboard always get you back in. prepare.yml creates it.
+ansible_user: "{{ runner_user }}"

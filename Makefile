@@ -20,6 +20,9 @@ openwrt: key ## Render router config into openwrt/
 site: key ## Build everything: nodes, K3s, Flux
 	$(ANSIBLE) ansible-playbook playbooks/site.yml
 
+preseed: ## Render bare-metal/preseed.cfg for a Ventoy USB (runner account from vars.yml)
+	$(ANSIBLE) ansible-playbook playbooks/preseed.yml
+
 reinstall: key ## WIPE + reinstall one node over SSH, no USB/screen (NODE=k3s-srv-01)
 	@test -n "$(NODE)" || { echo 'Usage: make reinstall NODE=<inventory name>'; exit 1; }
 	$(ANSIBLE) ansible-playbook playbooks/reinstall.yml -l $(NODE) -e confirm_wipe=$(NODE)

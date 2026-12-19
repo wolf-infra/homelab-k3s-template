@@ -1,0 +1,5 @@
+# Your own services: list their manifests here, in your private repo. The template ships this
+# file empty and never changes it, so syncing the template never conflicts with your list.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: []

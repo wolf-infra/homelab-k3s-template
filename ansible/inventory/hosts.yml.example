@@ -21,5 +21,3 @@ k3s_cluster:
     agent:
       hosts:
         k3s-agt-01: { ansible_host: 10.10.20.21, mac: "02:00:00:00:20:21" }
-  vars:
-    ansible_user: debian

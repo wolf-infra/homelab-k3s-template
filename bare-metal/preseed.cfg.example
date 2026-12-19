@@ -1,7 +1,7 @@
-# Unattended Debian 13 install for cluster nodes. Copy to preseed.cfg (gitignored),
-# set the password hash and your SSH public key, then put it on a Ventoy USB
-# (see ventoy.json). Every node gets the same image; Ansible sets the hostname.
-#   Password hash: mkpasswd -m sha-512   (package: whois)
+# Unattended Debian 13 install for cluster nodes. Nothing to fill in by hand: __RUNNER_*__ come
+# from vars.yml (runner_user, runner_ssh_key) when reinstall.yml or `make preseed` renders it to
+# preseed.cfg (gitignored; copy that one to a Ventoy USB, see ventoy.json). Every node gets the
+# same image; Ansible sets the hostname.
 
 d-i debian-installer/locale string en_CA.UTF-8
 d-i keyboard-configuration/xkb-keymap select us
@@ -13,11 +13,12 @@ d-i mirror/http/hostname string deb.debian.org
 d-i mirror/http/directory string /debian
 d-i mirror/http/proxy string
 
-# No root login; one sudo user that Ansible uses (ansible_user in hosts.yml).
+# No root login. Only the runner account (Ansible's): its SSH key, passwordless sudo, and a random
+# password nobody knows (prepare.yml locks it). prepare.yml then adds your admin account.
 d-i passwd/root-login boolean false
-d-i passwd/user-fullname string Debian
-d-i passwd/username string debian
-d-i passwd/user-password-crypted password $6$REPLACE_WITH_MKPASSWD_HASH
+d-i passwd/user-fullname string Ansible runner
+d-i passwd/username string __RUNNER_USER__
+d-i passwd/user-password-crypted password __RUNNER_PASSWORD_HASH__
 
 d-i clock-setup/utc boolean true
 d-i time/zone string America/Toronto
@@ -73,13 +74,13 @@ d-i grub-installer/bootdev string default
 
 # SSH key + passwordless sudo so Ansible can take over immediately.
 d-i preseed/late_command string \
-  in-target mkdir -p /home/debian/.ssh; \
-  echo 'ssh-ed25519 AAAA_REPLACE_WITH_YOUR_PUBLIC_KEY you@laptop' > /target/home/debian/.ssh/authorized_keys; \
-  in-target chown -R debian:debian /home/debian/.ssh; \
-  in-target chmod 700 /home/debian/.ssh; \
-  in-target chmod 600 /home/debian/.ssh/authorized_keys; \
-  echo 'debian ALL=(ALL) NOPASSWD:ALL' > /target/etc/sudoers.d/debian; \
-  in-target chmod 440 /etc/sudoers.d/debian; \
+  in-target mkdir -p /home/__RUNNER_USER__/.ssh; \
+  echo '__RUNNER_SSH_KEY__' > /target/home/__RUNNER_USER__/.ssh/authorized_keys; \
+  in-target chown -R __RUNNER_USER__:__RUNNER_USER__ /home/__RUNNER_USER__/.ssh; \
+  in-target chmod 700 /home/__RUNNER_USER__/.ssh; \
+  in-target chmod 600 /home/__RUNNER_USER__/.ssh/authorized_keys; \
+  echo '__RUNNER_USER__ ALL=(ALL) NOPASSWD:ALL' > /target/etc/sudoers.d/__RUNNER_USER__; \
+  in-target chmod 440 /etc/sudoers.d/__RUNNER_USER__; \
   if [ -f /netbird-setup-key ]; then \
     cp /netbird-setup-key /netbird-hostname /target/etc/; \
     chmod 600 /target/etc/netbird-setup-key; \

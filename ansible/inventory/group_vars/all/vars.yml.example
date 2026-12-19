@@ -7,6 +7,15 @@ acme_email: admin@example.com
 git_repo_url: https://github.com/your-user/homelab.git   # your PRIVATE repo, Flux syncs from it
 timezone: America/Toronto
 
+# --- Node accounts (see group_vars/all/users.yml) ----------------------------------
+runner_user: ansible                             # Ansible's login: key only, passwordless sudo
+runner_ssh_key: "ssh-ed25519 AAAA_REPLACE ansible@homelab"   # its own key (1Password SSH agent, approve each use)
+runner_ssh_from: "100.64.0.0/10,10.10.10.0/24"   # where that key works: NetBird + Trusted; "" = anywhere
+admin_user: admin                                # you: rename freely
+admin_ssh_keys:
+  - "ssh-ed25519 AAAA_REPLACE you@laptop"
+  - "ssh-ed25519 AAAA_REPLACE break-glass"       # a second key kept in 1Password
+
 # --- Network plan ---------------------------------------------------------------
 # Per VLAN: .1 router | .2-.99 static reservations | .100-.199 DHCP pool | servers: .200-.250 MetalLB
 #   forward_to:   zones this VLAN may open connections to (internet is always allowed)

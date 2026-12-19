@@ -1,0 +1,17 @@
+# Render bare-metal/preseed.cfg from preseed.cfg.example on the controller: the runner account
+# (runner_user, runner_ssh_key from vars.yml) and a random password hash nobody knows (prepare.yml
+# locks it). Used by reinstall.yml and preseed.yml; runs on the controller even under `-l <node>`.
+- name: Render bare-metal/preseed.cfg
+  ansible.builtin.copy:
+    dest: "{{ playbook_dir }}/../../bare-metal/preseed.cfg"
+    mode: "0600"
+    content: >-
+      {{ lookup('file', playbook_dir ~ '/../../bare-metal/preseed.cfg.example')
+         | replace('__RUNNER_USER__', runner_user)
+         | replace('__RUNNER_SSH_KEY__', runner_ssh_key)
+         | replace('__RUNNER_PASSWORD_HASH__', lookup('pipe', 'openssl rand -base64 24 | openssl passwd -6 -stdin'))
+         ~ '\n' }}
+  delegate_to: localhost
+  become: false
+  run_once: true
+  changed_when: false   # the random hash differs every run

@@ -3,9 +3,6 @@
 # The installer wipes the whole disk, installs, and powers off. Power on, then `make site`.
 #   make reinstall NODE=k3s-srv-01
 # Node already in the cluster? Drain and delete it first (docs/03-cluster.md, "Rebuild a node").
-- name: Render the preseed
-  ansible.builtin.import_playbook: preseed.yml
-
 - name: Reinstall Debian over SSH
   hosts: all
   become: true
@@ -36,6 +33,9 @@
         mode: "0644"
         force: true # always the current installer, matching the mirror's kernel modules
       loop: [linux, initrd.gz]
+
+    - name: Render the preseed (on this machine)
+      ansible.builtin.import_tasks: tasks/render-preseed.yml
 
     - name: Clear the preseed directory
       ansible.builtin.file:

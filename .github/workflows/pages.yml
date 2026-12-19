@@ -28,7 +28,7 @@ jobs:
           mkdir -p site/scad site/fonts
           cp hardware/3d-prints/rack-lib.scad hardware/3d-prints/rack-frame.scad site/scad/
           cp /usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf site/fonts/
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with: { path: site }
       - id: deploy
         uses: actions/deploy-pages@v4

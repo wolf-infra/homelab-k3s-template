@@ -23,7 +23,7 @@ jobs:
           fi
       - name: Render variants
         run: hardware/3d-prints/previews.sh hardware/3d-prints/variants.txt "$RUNNER_TEMP/previews"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: previews
           path: ${{ runner.temp }}/previews/*.png

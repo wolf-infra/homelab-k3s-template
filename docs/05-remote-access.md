@@ -6,13 +6,19 @@ Nothing on the router is exposed to the internet: no port forwards and no VPN li
 
 1. Use **NetBird Cloud** (free tier) or self-host the management server **outside this
    cluster**. Otherwise you lose remote access exactly when the cluster breaks.
-2. Create a reusable **setup key** that auto-assigns the group `homelab-nodes`, and put it in
-   `secrets.sops.yml` as `netbird_setup_key`. `site.yml` joins every node.
+2. Create a reusable **setup key** that auto-assigns a group for the nodes (`homelab-nodes`
+   below; any name works, e.g. an existing `Servers` group), and put it in `secrets.sops.yml`
+   as `netbird_setup_key`. `site.yml` joins every node, and a reinstall rejoins on first boot.
 3. **Network route:** `10.10.20.0/24` with routing peer group `homelab-nodes`. Every node can
    route, so losing one doesn't cut access.
 4. **DNS:** add a nameserver group that sends `your-domain` to `10.10.20.53` (AdGuard), so
    service names resolve the same way remotely as on the LAN.
-5. **Access policy:** allow only your user's devices to reach `homelab-nodes`.
+5. **Access policy:** allow only your own devices to reach `homelab-nodes`, on TCP 22, 80, 443
+   and 6443, plus UDP/TCP 53 for the DNS above. The rule also covers the routed subnets.
+   Don't add a nodes-to-nodes policy: the cluster talks over the LAN, and without one a leaked
+   setup key enrolls a machine that can reach nothing.
+   Manage nodes from outside the LAN with `ansible_host` set to their NetBird name and their LAN
+   address in `lan_ip` (see `hosts.yml.example`).
 6. **Switch and router admin (Mgmt VLAN):** add a network route `10.10.99.0/24` with
    **Masquerade off**, distributed only to your own devices. Add each node from
    `netbird_mgmt_peers` as its own routing peer (*Add Peer* in the High Availability column,

@@ -41,7 +41,7 @@ config dhcp 'wan'
 config host
 	option name '{{ h }}'
 	option mac '{{ hostvars[h].mac }}'
-	option ip '{{ hostvars[h].ansible_host }}'
+	option ip '{{ hostvars[h].lan_ip | default(hostvars[h].ansible_host) }}'
 {% endfor %}
 {% for r in dhcp_reservations %}
 

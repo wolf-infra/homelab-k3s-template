@@ -105,7 +105,7 @@ spec:
         spec:
           namespaceSelector: { matchNames: [cert-manager] }
           selector: { matchLabels: { app.kubernetes.io/name: cert-manager } }
-          endpoints: [{ port: tcp-prometheus-servicemonitor }]
+          endpoints: [{ port: http-metrics }]   # renamed in cert-manager 1.21
       # --- homelab alerts on top of the default rules (node down, disk full, ...) ---
       - apiVersion: operator.victoriametrics.com/v1beta1
         kind: VMRule

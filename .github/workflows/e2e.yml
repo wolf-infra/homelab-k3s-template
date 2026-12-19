@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 75
     env:
       DI: https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/netboot/debian-installer/amd64
-      SSH: ssh -p 2222 -i ${{ github.workspace }}/e2e/key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 debian@127.0.0.1
+      SSH: ssh -p 2222 -i ${{ github.workspace }}/e2e/key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 ansible@127.0.0.1
     steps:
       - uses: actions/checkout@v7
 
@@ -30,13 +30,12 @@ jobs:
         run: |
           mkdir -p e2e && cd e2e
           ssh-keygen -q -t ed25519 -N '' -f key
-          hash=$(openssl passwd -6 e2e-only)
-          sed -e "s|\$6\$REPLACE_WITH_MKPASSWD_HASH|$hash|" \
-              -e "s|ssh-ed25519 AAAA_REPLACE_WITH_YOUR_PUBLIC_KEY you@laptop|$(cat key.pub)|" \
+          sed -e "s|__RUNNER_USER__|ansible|g" -e "s|__RUNNER_SSH_KEY__|$(cat key.pub)|" \
+              -e "s|__RUNNER_PASSWORD_HASH__|$(openssl passwd -6 e2e-only)|" \
               ../bare-metal/preseed.cfg.example > preseed.cfg
           # Firmware NVRAM is throwaway in CI: also install GRUB to the removable EFI path.
           echo 'd-i grub-installer/force-efi-extra-removable boolean true' >> preseed.cfg
-          ! grep -q REPLACE preseed.cfg
+          ! grep -q __RUNNER preseed.cfg
           curl -fsSLO "$DI/linux" && curl -fsSLO "$DI/initrd.gz"
           # Same trick as playbooks/reinstall.yml: preseed.cfg in the initrd root.
           gunzip -c initrd.gz > initrd && echo preseed.cfg | cpio --quiet -H newc -o -A -F initrd && gzip -f initrd
@@ -96,19 +95,22 @@ jobs:
                   k3s-srv-01: { ansible_host: 127.0.0.1, ansible_port: 2222, mac: "02:00:00:00:20:11" }
               agent: { hosts: {} }
             vars:
-              ansible_user: debian
               ansible_ssh_private_key_file: $PWD/../e2e/key
               ansible_ssh_common_args: -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
           EOF
           # No NetBird or S3 in CI.
           cat > ../e2e/vars.yml <<'EOF'
           netbird_setup_key: ""
+          runner_ssh_from: ""             # QEMU user networking: the host connects from 10.0.2.2
+          admin_user: e2e-admin
+          admin_password_hash: "!"
           netbird_mgmt_peers: []
           k3s_server_config:
             disable: [traefik, servicelb, local-storage]
             embedded-registry: true
             secrets-encryption: true
           EOF
+          printf 'runner_ssh_key: "%s"\nadmin_ssh_keys: ["%s"]\n' "$(cat ../e2e/key.pub)" "$(cat ../e2e/key.pub)" >> ../e2e/vars.yml
 
       - name: Node setup (prepare.yml)
         working-directory: ansible

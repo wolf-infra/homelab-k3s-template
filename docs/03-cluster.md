@@ -2,11 +2,18 @@
 
 ## 1. Install Debian on each node
 
-Copy `bare-metal/preseed.cfg.example` to `preseed.cfg` (it's gitignored), then set a password
-hash and your SSH public key. Both install methods below use it. Each install wipes the whole
-disk and creates two volumes: 64 GB for the OS, and the rest mounted at `/var/lib/longhorn`.
-You also get the `debian` user with your key, passwordless sudo and SSH. Ansible sets the
-hostnames afterwards.
+Set the two node accounts in `vars.yml` first (see `group_vars/all/users.yml`):
+
+- **runner** (`runner_user`, default `ansible`): what Ansible logs in as. Its own SSH key
+  (`runner_ssh_key`, ideally in 1Password's SSH agent with approval per use), accepted only from
+  `runner_ssh_from` (NetBird + Trusted), no password, passwordless sudo.
+- **admin** (`admin_user`): you. Your SSH keys plus a break-glass key, and a password
+  (`admin_password_hash` in the secrets, `openssl passwd -6`) for sudo and the console.
+
+`bare-metal/preseed.cfg.example` needs no editing: the reinstall (or `make preseed` for a USB
+stick) renders `preseed.cfg` with the runner account. Each install wipes the whole disk and
+creates two volumes: 64 GB for the OS, and the rest mounted at `/var/lib/longhorn`. `prepare`
+then adds the admin account and sets the hostname.
 
 ### A. The node still boots Linux: over SSH (no USB, no screen)
 
@@ -39,7 +46,7 @@ Lay out a [Ventoy](https://www.ventoy.net) USB stick like this:
 ```
 /debian-13-amd64-netinst.iso     # rename the downloaded ISO to exactly this
 /ventoy/ventoy.json              # from bare-metal/
-/ventoy/preseed.cfg              # your filled-in copy
+/ventoy/preseed.cfg              # from `make preseed`
 /ventoy/debian-grub.cfg          # from bare-metal/ventoy/
 ```
 
@@ -55,11 +62,12 @@ On other brands, set it once by hand.
 3. The install starts on its own and the node **powers off** when it's done (about 10 minutes).
    Pull the stick and power it back on.
 
-**Manual install:** Debian 13 netinst with only **SSH server** selected, a `debian` user, then
-`ssh-copy-id debian@<ip>` and a `NOPASSWD` sudoers entry.
+**Manual install:** Debian 13 netinst with only **SSH server** selected, the runner user, then
+`ssh-copy-id <runner>@<ip>` with the runner key and a `NOPASSWD` sudoers entry.
 
 Plug each node into a switch port on VLAN 20. It gets the IP reserved in `hosts.yml`.
-`prepare` then turns off SSH password login, so check your key works first.
+`prepare` then turns off SSH password login and allows only the two accounts, so check both
+keys work first.
 
 ## 2. Secrets
 
@@ -97,6 +105,24 @@ export KUBECONFIG=~/.kube/homelab.yaml
 kubectl get nodes
 kubectl -n flux-system get fluxreport/flux -o yaml   # overall sync status
 ```
+
+## Your private repo and your own services
+
+Flux syncs from **your private repo** (`git_repo_url`), created from this template:
+
+```sh
+gh repo create you/homelab --private --template wolf-infra/homelab-k3s-template --clone
+cd homelab && git remote add upstream https://github.com/wolf-infra/homelab-k3s-template.git
+git add -f ansible/inventory/hosts.yml ansible/inventory/group_vars/all/vars.yml \
+  ansible/inventory/group_vars/all/secrets.sops.yml .sops.yaml
+```
+
+- **Template updates:** `git pull upstream main`, one merge, no copied commits.
+- **Your own services:** manifests under `kubernetes/local/`, listed in its
+  `kustomization.yaml`. Flux deploys them after the infrastructure, with the same `${VARS}` and
+  SOPS decryption. The template keeps that folder empty, so updates never conflict with it.
+- **Flux's token** (`flux_git_token`): a fine-grained GitHub token with read-only *Contents* on
+  that one repo.
 
 ## 4. Flux web UI
 

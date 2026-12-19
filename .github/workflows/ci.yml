@@ -109,11 +109,11 @@ jobs:
             xvfb-run -a openscad --viewall --autocenter --imgsize 1600,1200 --colorscheme Tomorrow \
               --camera "0,0,0,$rot,0" -D "show_sides=$sides" -o "rack-$name.png" rack-frame.scad
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: previews
           path: hardware/3d-prints/*.png
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: stl
           path: hardware/3d-prints/*.stl

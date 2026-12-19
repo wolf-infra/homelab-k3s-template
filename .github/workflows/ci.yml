@@ -14,7 +14,7 @@ jobs:
   secrets:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - name: Secret scan (full history)
         run: |
@@ -24,7 +24,7 @@ jobs:
   kubernetes:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install kubeconform + helm
         run: |
           curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | tar xz -C "$RUNNER_TEMP" kubeconform
@@ -38,7 +38,7 @@ jobs:
     defaults:
       run: { working-directory: ansible }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Ansible
         run: |
           pip install --quiet ansible-lint pyyaml
@@ -75,7 +75,7 @@ jobs:
   rack-led:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with: { go-version-file: hardware/rack-led/controller/go.mod }
       - name: Controller tests
@@ -97,7 +97,7 @@ jobs:
     defaults:
       run: { working-directory: hardware/3d-prints }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install OpenSCAD
         run: sudo apt-get update -qq && sudo apt-get install -y -qq openscad xvfb
       - name: Every part renders and every fit check passes (same script as local runs)

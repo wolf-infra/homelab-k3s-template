@@ -8,6 +8,9 @@
 # IPs come from OpenWrt static DHCP reservations rendered from this file
 # (servers VLAN: .11-.99 reserved hosts, .53 is AdGuard, .100-.199 DHCP pool, .200+ MetalLB).
 # MACs use the locally administered 02:00:00:* range as placeholders: replace with yours.
+# Managing the nodes over NetBird only (your machine isn't on the LAN)? Point ansible_host at the
+# node's NetBird name and keep its LAN address in lan_ip (DHCP reservation, k3s join address):
+#   k3s-srv-01: { ansible_host: k3s-srv-01.netbird.cloud, lan_ip: 10.10.20.11, mac: "..." }
 k3s_cluster:
   children:
     server:

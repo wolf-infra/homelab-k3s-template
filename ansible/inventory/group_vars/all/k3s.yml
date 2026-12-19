@@ -1,7 +1,7 @@
 # Derived settings for the k3s-io/k3s-ansible collection.
 # Edit vars.yml / secrets.sops.yml instead of this file.
 token: "{{ k3s_token }}"
-api_endpoint: "{{ hostvars[groups['server'][0]]['ansible_host'] }}"
+api_endpoint: "{{ hostvars[groups['server'][0]].lan_ip | default(hostvars[groups['server'][0]].ansible_host) }}"
 cluster_context: homelab
 kubeconfig: ~/.kube/homelab.yaml
 k3s_server_config_mode: "0600"   # config holds the S3 secret key

@@ -12,7 +12,10 @@ set -eu
 radio() { uci show wireless | sed -n "s/^wireless\.\([^.]*\)\.band='$1'\$/\1/p" | head -n 1; }
 R2=$(radio 2g)
 R5=$(radio 5g)
-[ -n "$R2" ] || { echo "no 2g radio in /etc/config/wireless: run 'wifi config' first" >&2; exit 1; }
+[ -n "$R2$R5" ] || { echo "no 2g/5g radio in /etc/config/wireless: run 'wifi config' first" >&2; exit 1; }
+# IoT + guest want 2.4 GHz; fall back to 5 GHz (e.g. a dead 2.4 GHz card) rather than no Wi-Fi.
+RL=${R2:-$R5}
+[ -n "$R2" ] || echo "WARNING: no 2.4 GHz radio: IoT and guest moved to 5 GHz; 2.4 GHz-only devices can't join" >&2
 
 # Drop our managed sections and the stock open 'OpenWrt' APs.
 for s in trusted_2g trusted_5g iot guest \
@@ -31,23 +34,23 @@ ap() {
   uci set "wireless.$1.key=$6"
 }
 
-# Trusted: both bands, WPA3/WPA2 mixed.
+# Trusted: every band that exists, WPA3/WPA2 mixed.
 for r in $R2 $R5; do
   uci set "wireless.$r.country={{ wifi_country }}"
   uci set "wireless.$r.disabled=0"
 done
-ap trusted_2g "$R2" trusted sae-mixed {{ wifi_ssids.trusted | quote }} {{ wifi_trusted_key | quote }}
+[ -z "$R2" ] || ap trusted_2g "$R2" trusted sae-mixed {{ wifi_ssids.trusted | quote }} {{ wifi_trusted_key | quote }}
 [ -z "$R5" ] || ap trusted_5g "$R5" trusted sae-mixed {{ wifi_ssids.trusted | quote }} {{ wifi_trusted_key | quote }}
 
-# IoT: 2.4 GHz only, WPA2 for old devices, clients isolated, no fast roaming.
-ap iot "$R2" iot psk2 {{ wifi_ssids.iot | quote }} {{ wifi_iot_key | quote }}
+# IoT: 2.4 GHz (5 GHz fallback), WPA2 for old devices, clients isolated, no fast roaming.
+ap iot "$RL" iot psk2 {{ wifi_ssids.iot | quote }} {{ wifi_iot_key | quote }}
 uci set wireless.iot.isolate=1
 uci set wireless.iot.ieee80211r=0
 
-# Guest: 2.4 GHz, clients isolated.
-ap guest "$R2" guest sae-mixed {{ wifi_ssids.guest | quote }} {{ wifi_guest_key | quote }}
+# Guest: 2.4 GHz (5 GHz fallback), clients isolated.
+ap guest "$RL" guest sae-mixed {{ wifi_ssids.guest | quote }} {{ wifi_guest_key | quote }}
 uci set wireless.guest.isolate=1
 
 uci commit wireless
 wifi reload
-echo "wireless: trusted on $R2${R5:+ + $R5}, iot + guest on $R2"
+echo "wireless: trusted on $R2${R2:+${R5:+ + }}$R5, iot + guest on $RL"

@@ -34,7 +34,10 @@ and each release can rename them. So `wifi_radios` in `vars.yml` has two modes:
   `uci show wireless` (`band='2g'` / `band='5g'`), deletes our managed SSID sections and the stock
   open `OpenWrt` ones, re-creates them on the right radio, sets `wifi_country` and turns the radios
   on. It is idempotent: run it again after any upgrade or radio renumbering. Channels stay as the
-  router picked them (change them in LuCI if you want).
+  router picked them (change them in LuCI if you want). If one card is missing (say a dead
+  2.4 GHz card), Trusted goes on the band that is left and IoT + guest fall back to 5 GHz with a
+  warning: 2.4 GHz-only devices can't join until the card is back. It stops only if there is no
+  radio at all.
 - **Explicit**: `wifi_radios` is a dict of radios with `band`, `channel`, `htmode` and `path` (or
   `macaddr`), copied from your router's stock `/etc/config/wireless` (see the comment in
   `vars.yml.example`). You get a full `openwrt/wireless` file. Full control, but you re-check the

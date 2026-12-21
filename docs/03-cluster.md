@@ -30,8 +30,13 @@ key file, so you reach it again at its NetBird address and run `make site`.
 make reinstall NODE=k3s-srv-01        # a node from hosts.yml
 
 # First move off an old OS, still on its old IP and user (-K if sudo asks for a password):
-cd ansible && ansible-playbook playbooks/reinstall.yml -i 192.168.1.50, -u olduser -e confirm_wipe=192.168.1.50
+cd ansible && ansible-playbook playbooks/reinstall.yml -i 192.168.1.50, -u olduser \
+  -e @inventory/group_vars/all/vars.yml -e confirm_wipe=192.168.1.50
 ```
+
+An inventory given as a bare address loads no `group_vars`, hence the `-e @vars.yml` (the
+preseed needs the runner account). The secrets aren't loaded either, so this path doesn't pack
+the NetBird key: the node comes back on the LAN only.
 
 It refuses to run without `confirm_wipe` set to that exact host, one node per command.
 
@@ -81,6 +86,19 @@ sops ansible/inventory/group_vars/all/secrets.sops.yml      # edit, re-encrypts 
   encrypt it with `sops -e -i`. Flux decrypts it using the `sops-age` secret.
 
 ## 3. Build
+
+**Reach the nodes first.** Ansible SSHes to each node, and `bootstrap` runs `kubectl` from your
+machine against the first server's **LAN** address (`api_endpoint`). The default firewall lets
+Trusted reach only the cluster's apps and DNS, not SSH or the API. Pick one:
+
+- **From the LAN:** add `server_admin: true` to your VLAN in `vlans:` and re-apply the OpenWrt
+  config ([02-network.md](02-network.md)).
+- **Over NetBird** (off the LAN, or to keep the default firewall): the nodes are already on
+  NetBird (reinstall with `netbird_setup_key`), `ansible_host` is their NetBird name, and the
+  NetBird **route to the Servers subnet and its access policy exist before `site.yml`**
+  ([05-remote-access.md](05-remote-access.md), steps 3 and 5).
+
+`bootstrap` checks that the API answers and stops with a hint if it doesn't.
 
 ```sh
 cd ansible

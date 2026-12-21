@@ -11,6 +11,7 @@ timezone: America/Toronto
 runner_user: ansible                             # Ansible's login: key only, passwordless sudo
 runner_ssh_key: "ssh-ed25519 AAAA_REPLACE ansible@homelab"   # its own key (1Password SSH agent, approve each use)
 runner_ssh_from: "100.64.0.0/10,10.10.10.0/24"   # where that key works: NetBird + Trusted; "" = anywhere
+                                                 # (match your vlans: a run from a source not listed is locked out)
 admin_user: admin                                # you: rename freely
 admin_ssh_keys:
   - "ssh-ed25519 AAAA_REPLACE you@laptop"

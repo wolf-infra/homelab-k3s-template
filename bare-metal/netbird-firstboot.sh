@@ -21,6 +21,6 @@ apt-get update
 apt-get install -y netbird
 netbird service install || true
 netbird service start || true
-netbird up --setup-key "$key" --hostname "$name"
+netbird up --disable-dns --setup-key "$key" --hostname "$name"   # keep the router's DNS
 rm -f /etc/netbird-setup-key
 systemctl disable netbird-firstboot.service

@@ -160,7 +160,9 @@
           failed_when: false
 
         - name: Join the NetBird network
-          ansible.builtin.command: netbird up --setup-key {{ netbird_setup_key | quote }}
+          # --disable-dns: NetBird would otherwise take over /etc/resolv.conf with a resolver that only
+          # knows NetBird names, and image pulls and Helm repos stop resolving. Nodes use the router's DNS.
+          ansible.builtin.command: netbird up --disable-dns --setup-key {{ netbird_setup_key | quote }}
           when: "'Management: Connected' not in netbird_status.stdout"
           changed_when: true
           no_log: true

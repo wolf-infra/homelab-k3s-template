@@ -64,6 +64,12 @@ brick-caddy|-D 'part="brick-caddy"'
 cable-clip|-D 'part="cable-clip"'
 strip-carrier|-D 'part="strip-carrier"'
 switch-front|-D 'part="device-front"' -D 'device="sg108e"'
+post-upper-10inch|-D 'part="post"' -D 'piece=1' -D 'standard="10inch"' -D 'printer="custom"' -D 'custom_bed=[256,256,256]'
+cassette-front-10inch|-D 'part="cassette"' -D 'standard="10inch"' -D 'printer="custom"' -D 'custom_bed=[256,256,256]'
+cassette-back-10inch|-D 'part="cassette"' -D 'back=true' -D 'piece=1' -D 'standard="10inch"' -D 'printer="custom"' -D 'custom_bed=[256,256,256]'
+cross-beam-10inch|-D 'part="cross-beam"' -D 'standard="10inch"' -D 'printer="custom"' -D 'custom_bed=[256,256,256]'
+hp-front-10inch|-D 'part="hp-front"' -D 'standard="10inch"' -D 'printer="custom"' -D 'custom_bed=[256,256,256]'
+fit-test-10inch|-D 'part="fit-test"' -D 'standard="10inch"' -D 'printer="custom"' -D 'custom_bed=[256,256,256]'
 name-tag|-D 'part="name-tag"' -D 'name="node-01"'
 EOF
   scad -D 'part="post"' -o "$OUT/bom.stl" rack-frame.scad 2>&1 | grep BOM || true
@@ -83,6 +89,8 @@ for c in frame screws bricks devices parts joints; do check "6U slots $c" -D 'ra
 check "2U device over a splice" -D 'rack_u=6' -D 'led_strip=false' -D 'layout=[["blank",2],["dell-micro"]]' -D 'check="devices"'
 for c in frame screws bricks devices parts joints; do check "6U build $c" -D 'rack_u=6' -D "$six" -D 'switch_tray=false' -D 'rear="cover"' -D "check=\"$c\""; done
 for u in 8 5; do check "magnet ${u}U parts" -D 'side="magnet"' -D "rack_u=$u" -D 'layout=[["blank",1]]' -D 'check="parts"'; done
+ten=(-D 'standard="10inch"' -D 'printer="custom"' -D 'custom_bed=[256,256,256]')   # EIA 10-inch: open-sided cassettes keep the inner wall
+for c in frame screws joints parts stack; do check "10inch $c" "${ten[@]}" -D "check=\"$c\""; done
 for p in monolith studio; do for c in joints parts; do check "$p $c" -D "preset=\"$p\"" -D "check=\"$c\""; done; done
 
 # the checks can fail: a planted overlap and a too-small printer must be caught

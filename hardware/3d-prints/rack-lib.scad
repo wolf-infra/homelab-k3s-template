@@ -167,6 +167,13 @@ ear_pitch = standard == "10inch" ? 236.525 : plate_w - 13;  // rack hole spacing
 hole_x = (W - ear_pitch) / 2;
 corner_x = post_w / 2;
 ear_x = [hole_x, W - hole_x];
+// Nut cassette rails: 1 mm each side of the nut. Where that leaves under 1.6 mm of post wall at the
+// inner face (EIA 10-inch: the holes sit 7.1 mm inside it), the inner rail goes: the pockets open
+// on that side (the channel wall holds the nuts) and the outer rail takes 2 mm, so the cassette
+// keeps its width. Slide those in with the solid rail to the post's outer face.
+cas_in = post_w - hole_x - nut_w / 2 - 0.2 - 1.6 >= 1 ? 1 : 0;
+cas_out = cas_w - nut_w - cas_in;
+cas_x = hole_x - nut_w / 2 - cas_out;  // cassette outer edge, post x
 side_y0 = front_y + post_d - side_overlap;
 side_y1 = rear_y + side_overlap;
 side_len = side_y1 - side_y0 - 0.4;     // 0.2 mm clearance at each end
@@ -192,7 +199,7 @@ assert(fits_bed([side_len, seg_max * u], side_t), str("side panel (", side_len, 
 assert(tongue + 1 < sc_lock_z - 0.15 && sc_lock_z + sc_tab + sc_travel + 1 + wall + nut_t + 1.2 < u, "strip carrier tabs must clear the splice tongue and corner nut pockets");
 assert(fits_bed([plate_w, u], plate_t), "1U faceplate doesn't fit the printer: lower narrow_w");
 assert(fits_bed([(seg_max + 1) * u + 2 * beam_h, cas_w], cas_t), "nut cassette doesn't fit the printer: lower seg_max");
-assert(hole_x + cas_w / 2 + 0.2 + 1.6 <= post_w, "the rack nut channel needs a 1.6 mm wall to the inner face: widen plate_w");
+assert(cas_x + cas_w + 0.2 + 1.6 <= post_w, "the rack nut channel needs a 1.6 mm wall to the inner face: widen plate_w");
 assert(hole_x + bolt_hole / 2 <= post_w - 1 && hole_x - bolt_hole / 2 - px >= 3, "rack holes must land on the posts, 3 mm from the faceplate edge");
 assert(fits_bed([plate_w, panel_h], plate_t + 30), "HP faceplate doesn't fit the printer");
 
@@ -417,7 +424,7 @@ module post_piece(n = seg_max, bottom = true, top = true) {
     // open only at the piece ends (covered by the cross beams or the next piece)
     for (k = [0 : n - 1], z = hole_z)
       translate([hole_x, -lip_t - 1, k * u + z]) rotate([-90, 0, 0]) cylinder(d = bolt_hole, h = lip_t + 1 + wall + cas_t + 1.2);
-    translate([hole_x - cas_w / 2 - 0.2, wall, -1]) cube([cas_w + 0.4, cas_t + 0.4, n * u + 2]);
+    translate([cas_x - 0.2, wall, -1]) cube([cas_w + 0.4, cas_t + 0.4, n * u + 2]);
     for (e = ends) {
       ez = e == 1 ? n * u : 0;
       dir = e == 1 ? -1 : 1;
@@ -440,7 +447,7 @@ module post_piece(n = seg_max, bottom = true, top = true) {
     // back channel behind the 3 mm bay wall: a second cassette carries the rail nuts and the side
     // beam nuts (B). Open at the bottom of the piece (the rack's underside for the lowest one),
     // closed at the top of the rack just past the top B nut.
-    translate([hole_x - cas_w / 2 - 0.2, back_y, bottom ? -beam_h - 1 : -1])
+    translate([cas_x - 0.2, back_y, bottom ? -beam_h - 1 : -1])
       cube([cas_w + 0.4, cas_t + 0.4, (top ? n * u + b_z + cas_pocket / 2 + 0.6 : n * u + 1) - (bottom ? -beam_h - 1 : -1)]);
     for (k = [0 : n - 1]) translate([hole_x, post_d + 1, k * u + rail_z]) rotate([90, 0, 0]) cylinder(d = bolt_hole, h = 1 + wall + cas_t + 1.4);
     // side panel recess on the outer face: a magnet pocket near each end (the recess edge and the
@@ -470,11 +477,11 @@ function cas_nuts(i, back) = let(lo = cas_lo(i, back), hi = cas_hi(i, back), k0 
   [for (k = [k0 : k1], z = back ? [rail_z] : cas_z) k * u + z, if (back && i == 0) -b_z, if (back && i == n_seg - 1) H + b_z];
 module cassette(i, back = false) let(lo = cas_lo(i, back)) difference() {
   cube([cas_w, cas_hi(i, back) - lo - 0.4, cas_t]);
-  for (z = cas_nuts(i, back)) translate([1, z - lo - 0.2 - cas_pocket / 2, -1]) cube([nut_w, cas_pocket, cas_t + 2]);
+  for (z = cas_nuts(i, back)) translate([cas_out, z - lo - 0.2 - cas_pocket / 2, -1]) cube([nut_w + 1 - cas_in, cas_pocket, cas_t + 2]);
 }
 module cassette_u(n) difference() {   // a short front cassette, n U (fit test)
   cube([cas_w, n * u - 0.4, cas_t]);
-  for (k = [0 : n - 1], z = cas_z) translate([1, k * u + z - 0.2 - cas_pocket / 2, -1]) cube([nut_w, cas_pocket, cas_t + 2]);
+  for (k = [0 : n - 1], z = cas_z) translate([cas_out, k * u + z - 0.2 - cas_pocket / 2, -1]) cube([nut_w + 1 - cas_in, cas_pocket, cas_t + 2]);
 }
 
 // --- frame ends ------------------------------------------------------------

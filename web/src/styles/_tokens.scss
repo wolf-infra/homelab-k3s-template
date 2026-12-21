@@ -1,0 +1,66 @@
+@use '@angular/material' as mat;
+
+// =============================================================================
+// Design tokens — the current site's look (site/style.css), unchanged for now.
+// The new identity (Datum × Tally, site/ROADMAP.md) replaces these later.
+// =============================================================================
+
+// Material palettes (for Material components, none used yet): azure is closest to the accent.
+$primary-palette: mat.$azure-palette;
+$tertiary-palette: mat.$rose-palette;
+
+$font-body:
+  'Inter',
+  ui-sans-serif,
+  system-ui,
+  -apple-system,
+  'Segoe UI',
+  sans-serif;
+$font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+
+// Panel widths and the gap around them; the 3D view centres the rack between the panels.
+$panel-left: 320px;
+$panel-right: 360px;
+$gap: 12px;
+
+$light: (
+  stage: #efeeea,
+  panel: #fbfbf9,
+  raise: #f3f2ee,
+  ink: #17181a,
+  muted: #6a6d70,
+  line: #e3e1db,
+  accent: #2f6beb,
+  accent-soft: #e6edfd,
+  accent-ink: #ffffff,
+  ok: #2e8b57,
+  error: #c0392b,
+  error-soft: #fbeae7,
+  warn: #b7791f,
+  warn-soft: #fdf3e1,
+  shadow: (
+    0 1px 2px rgb(20 20 18 / 6%),
+    0 8px 24px rgb(20 20 18 / 8%),
+  ),
+);
+
+$dark: (
+  stage: #1b1c1e,
+  panel: #242528,
+  raise: #2c2e31,
+  ink: #ecebe7,
+  muted: #a2a4a6,
+  line: #35373b,
+  accent: #6c9bff,
+  accent-soft: #24304a,
+  accent-ink: #0b1220,
+  ok: #5cc48a,
+  error: #f07a6e,
+  error-soft: #3a2220,
+  warn: #e8b45a,
+  warn-soft: #3a2e18,
+  shadow: (
+    0 1px 2px rgb(0 0 0 / 30%),
+    0 8px 24px rgb(0 0 0 / 35%),
+  ),
+);

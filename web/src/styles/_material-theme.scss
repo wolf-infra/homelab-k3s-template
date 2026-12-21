@@ -1,0 +1,20 @@
+@use '@angular/material' as mat;
+@use './tokens' as t;
+
+// Material follows the system colour scheme, like the rest of the page (no toggle yet).
+html {
+  @include mat.theme(
+    (
+      color: (
+        primary: t.$primary-palette,
+        tertiary: t.$tertiary-palette,
+        theme-type: color-scheme,
+      ),
+      typography: (
+        brand-family: t.$font-body,
+        plain-family: t.$font-body,
+      ),
+      density: 0,
+    )
+  );
+}

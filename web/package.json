@@ -1,0 +1,53 @@
+{
+  "name": "rack-configurator",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "assets": "node scripts/copy-assets.js",
+    "start": "node scripts/copy-assets.js && ng serve",
+    "build": "node scripts/copy-assets.js && ng build",
+    "test": "ng test --watch=false",
+    "test:watch": "ng test --watch",
+    "test:ci": "ng test --coverage --watch=false",
+    "test:e2e": "playwright test",
+    "check:params": "python3 scripts/check-params.py",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write ."
+  },
+  "type": "module",
+  "private": true,
+  "packageManager": "bun@1.3.2",
+  "dependencies": {
+    "@angular/cdk": "^21.2.7",
+    "@angular/common": "^21.2.0",
+    "@angular/compiler": "^21.2.0",
+    "@angular/core": "^21.2.0",
+    "@angular/material": "^21.2.7",
+    "@angular/platform-browser": "^21.2.0",
+    "jszip": "3.10.2",
+    "openscad-wasm": "0.0.4",
+    "rxjs": "~7.8.0",
+    "three": "0.170.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular-eslint/eslint-plugin": "^21.3.1",
+    "@angular-eslint/eslint-plugin-template": "^21.3.1",
+    "@angular-eslint/template-parser": "^21.3.1",
+    "@angular/build": "^21.2.7",
+    "@angular/cli": "^21.2.7",
+    "@angular/compiler-cli": "^21.2.0",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.59.1",
+    "@types/three": "0.170.0",
+    "@vitest/coverage-v8": "^4.1.6",
+    "eslint": "^10.2.1",
+    "eslint-plugin-boundaries": "^6.0.2",
+    "jsdom": "^28.0.0",
+    "prettier": "^3.8.1",
+    "typescript": "~5.9.2",
+    "typescript-eslint": "^8.59.0",
+    "vitest": "^4.0.8"
+  }
+}

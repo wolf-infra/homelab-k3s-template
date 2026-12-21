@@ -1,0 +1,35 @@
+@use './styles/tokens' as t;
+@use './styles/material-theme';
+@use './styles/site';
+
+@mixin palette($p) {
+  @each $name, $value in $p {
+    --#{$name}: #{$value};
+  }
+}
+
+:root {
+  @include palette(t.$light);
+  --body: #{t.$font-body};
+  --mono: #{t.$font-mono};
+  --pw-l: #{t.$panel-left};
+  --pw-r: #{t.$panel-right};
+  --gap: #{t.$gap};
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    @include palette(t.$dark);
+    color-scheme: dark;
+  }
+}
+:root[data-theme='dark'] {
+  @include palette(t.$dark);
+  color-scheme: dark;
+}
+
+// The page's elements sit in the body's layout as in the site.
+app-root,
+app-configurator-page {
+  display: contents;
+}

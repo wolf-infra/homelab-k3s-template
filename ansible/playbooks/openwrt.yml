@@ -7,13 +7,20 @@
   gather_facts: false
   vars:
     out_dir: "{{ playbook_dir }}/../../openwrt"
+    # wifi_radios: auto -> wireless.sh (keeps the router's radios); a dict -> a full wireless file.
+    wifi_file: "{{ 'wireless.sh' if wifi_radios == 'auto' else 'wireless' }}"
   tasks:
     - name: Render UCI files
       ansible.builtin.template:
         src: "openwrt/{{ item }}.j2"
         dest: "{{ out_dir }}/{{ item }}"
         mode: "0600"
-      loop: [network, dhcp, firewall, wireless, dropbear]
+      loop: [network, dhcp, firewall, dropbear, "{{ wifi_file }}"]
+
+    - name: Remove the other Wi-Fi mode's file, so a stale one is never copied to the router
+      ansible.builtin.file:
+        path: "{{ out_dir }}/{{ 'wireless' if wifi_file == 'wireless.sh' else 'wireless.sh' }}"
+        state: absent
 
     # Wi-Fi QR codes (the WIFI: payload phone cameras read) and a printable card page, next to the
     # UCI files: they hold the passphrases, so they stay in the gitignored openwrt/ folder.

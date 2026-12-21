@@ -1,0 +1,53 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# wifi_radios: auto. Keeps the router's own wifi-device sections (whatever paths this release
+# detected) and (re)creates only our wifi-iface sections, on the radio that has the right band.
+# Idempotent: safe to run again after a sysupgrade or a radio renumbering.
+#   ssh root@ROUTER sh -s < openwrt/wireless.sh
+# SSIDs and keys are single-quoted literals, a '$' in them must not expand:
+# shellcheck disable=SC2016
+set -eu
+
+# First wifi-device with this band ('2g', '5g'), empty if none.
+radio() { uci show wireless | sed -n "s/^wireless\.\([^.]*\)\.band='$1'\$/\1/p" | head -n 1; }
+R2=$(radio 2g)
+R5=$(radio 5g)
+[ -n "$R2" ] || { echo "no 2g radio in /etc/config/wireless: run 'wifi config' first" >&2; exit 1; }
+
+# Drop our managed sections and the stock open 'OpenWrt' APs.
+for s in trusted_2g trusted_5g iot guest \
+  $(uci show wireless | sed -n "s/^wireless\.\(default_radio[0-9]*\)=wifi-iface\$/\1/p"); do
+  uci -q delete "wireless.$s" || true
+done
+
+# ap <section> <radio> <network> <encryption> <ssid> <key>
+ap() {
+  uci set "wireless.$1=wifi-iface"
+  uci set "wireless.$1.device=$2"
+  uci set "wireless.$1.mode=ap"
+  uci set "wireless.$1.network=$3"
+  uci set "wireless.$1.encryption=$4"
+  uci set "wireless.$1.ssid=$5"
+  uci set "wireless.$1.key=$6"
+}
+
+# Trusted: both bands, WPA3/WPA2 mixed.
+for r in $R2 $R5; do
+  uci set "wireless.$r.country={{ wifi_country }}"
+  uci set "wireless.$r.disabled=0"
+done
+ap trusted_2g "$R2" trusted sae-mixed {{ wifi_ssids.trusted | quote }} {{ wifi_trusted_key | quote }}
+[ -z "$R5" ] || ap trusted_5g "$R5" trusted sae-mixed {{ wifi_ssids.trusted | quote }} {{ wifi_trusted_key | quote }}
+
+# IoT: 2.4 GHz only, WPA2 for old devices, clients isolated, no fast roaming.
+ap iot "$R2" iot psk2 {{ wifi_ssids.iot | quote }} {{ wifi_iot_key | quote }}
+uci set wireless.iot.isolate=1
+uci set wireless.iot.ieee80211r=0
+
+# Guest: 2.4 GHz, clients isolated.
+ap guest "$R2" guest sae-mixed {{ wifi_ssids.guest | quote }} {{ wifi_guest_key | quote }}
+uci set wireless.guest.isolate=1
+
+uci commit wireless
+wifi reload
+echo "wireless: trusted on $R2${R5:+ + $R5}, iot + guest on $R2"

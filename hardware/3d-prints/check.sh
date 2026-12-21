@@ -58,6 +58,9 @@ rear-cover|-D 'part="rear-cover"' -D 'slot=false'
 cassette-front|-D 'part="cassette"'
 cassette-back|-D 'part="cassette"' -D 'back=true' -D 'piece=1'
 fit-test|-D 'part="fit-test"'
+cassette-front-hex|-D 'part="cassette"' -D 'nut_shape="hex"'
+cassette-back-hex|-D 'part="cassette"' -D 'back=true' -D 'piece=1' -D 'nut_shape="hex"'
+fit-test-hex|-D 'part="fit-test"' -D 'nut_shape="hex"'
 light-bar|-D 'part="light-bar"'
 keystone-panel|-D 'part="keystone-panel"'
 brick-caddy|-D 'part="brick-caddy"'
@@ -82,6 +85,8 @@ slots6='slots=[[["hp-mini","node-01"],["rails"],["vent"]],[["hp-mini","node-02"]
 for c in frame screws bricks devices parts joints; do check "6U slots $c" -D 'rack_u=6' -D "$slots6" -D "check=\"$c\""; done
 check "2U device over a splice" -D 'rack_u=6' -D 'led_strip=false' -D 'layout=[["blank",2],["dell-micro"]]' -D 'check="devices"'
 for c in frame screws bricks devices parts joints; do check "6U build $c" -D 'rack_u=6' -D "$six" -D 'switch_tray=false' -D 'rear="cover"' -D "check=\"$c\""; done
+for c in joints parts; do check "hex $c" -D 'nut_shape="hex"' -D "check=\"$c\""; done
+for c in frame screws bricks devices parts joints; do check "6U build hex $c" -D 'nut_shape="hex"' -D 'rack_u=6' -D "$six" -D 'switch_tray=false' -D 'rear="cover"' -D "check=\"$c\""; done
 for u in 8 5; do check "magnet ${u}U parts" -D 'side="magnet"' -D "rack_u=$u" -D 'layout=[["blank",1]]' -D 'check="parts"'; done
 for p in monolith studio; do for c in joints parts; do check "$p $c" -D "preset=\"$p\"" -D "check=\"$c\""; done; done
 

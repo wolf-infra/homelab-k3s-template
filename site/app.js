@@ -60,6 +60,7 @@ const SCHEMA = [
   { key: "led_strip", label: "Status light strip (light bars)", type: "toggle", def: true },
   { key: "window_align", label: "Window side", type: "seg", def: "right", options: { left: "Left", right: "Right" }, when: (s) => s.nameplates, fine: true },
   { key: "front_screws", label: "Screws per faceplate", type: "seg", def: "middle", options: { middle: "2", outer: "4" }, fine: true },
+  { key: "nut_shape", label: "Nuts", type: "seg", def: "square", options: { square: "Square DIN 557", hex: "Hex ISO 4032" } },
   { key: "custom_device", label: "Custom device w, d, h (mm)", type: "vec3", def: [150, 150, 40], names: ["width", "depth", "height"],
     when: (s) => s.rows.some((r) => r[0][0] === "custom") },
   { key: "fill_blanks", label: "Empty U get a blank plate", type: "toggle", def: true },

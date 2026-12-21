@@ -6,8 +6,8 @@ panels. Gear bolts to the front of the front posts and to the back of the rear p
 
 - **One-piece parts.** Every part prints in one piece on a 210 × 210 × 205 mm bed
   (Anycubic Mega Pro). Long beams and faceplates print on the diagonal.
-- **One fastener everywhere:** M6 × 12 button head (ISO 7380) plus M6 square nuts (DIN 557)
-  in printed slots. Every joint clamps exactly 6 mm, a 3 mm printed flange on a 3 mm wall, so
+- **One fastener everywhere:** M6 × 12 button head (ISO 7380) plus M6 square nuts (DIN 557,
+  or hex ISO 4032 with `nut_shape`) in printed slots. Every joint clamps exactly 6 mm, a 3 mm printed flange on a 3 mm wall, so
   each screw always gets a full nut. There are no heat-set inserts and no threaded rods.
 - **Parametric.** Height (any number of U), printer bed, opening, depth and options are all
   set at the top of `rack-lib.scad`. Posts and side panels split into ≤ 4U pieces by themselves.
@@ -56,6 +56,7 @@ magnetic side panels (or 5 × 2 mm with `magnets = "5x2"`).
 | `rack_u` | Any height. 8 → 4U + 4U pieces, 6 → 3 + 3, 10 → 4 + 3 + 3 |
 | `pattern` | Vent cell shape: `hex`, `circle`, `slot`, `louvre`, `diamond`, `flute` (shallow vertical grooves, slots in the groove floors); size `hex_d`, open area `fade_cut` |
 | `front_screws` | `middle` (2 per faceplate, the middle hole each side) or `outer` (4) |
+| `nut_shape` | `square` (DIN 557, default) or `hex` (see [Hex nuts](#hex-nuts)) |
 | `window_style` | `open` window over each device, or a honeycomb `grill` |
 | `nameplates` | Pocket for `nameplate.scad` + a 5 mm status-LED lens beside each window (`window_align`) |
 | `u_numbers`, `front_text` | U numbers engraved on the left post lip; a name engraved on the top frame |
@@ -67,6 +68,21 @@ magnetic side panels (or 5 × 2 mm with `magnets = "5x2"`).
 | `fan` | `base`: one 140 mm fan in the base plate, a filtered intake (positive pressure) |
 | `feet_h`, `feet_inset` | Feet under the base; 15–18 mm with a base fan. `feet_inset = 6` sets them back for a shadow gap. Each foot has a ribbed boss that presses into the base corner counterbore under the screw head (no glue). Print them in the panel colour |
 | `rear` | `cover`: vented 1U covers on the rear posts, flush with the frame (the Minis exhaust through the vents; cable slots per `rear_slots`), or open |
+
+### Hex nuts
+
+`nut_shape = "hex"` takes a plain M6 hex nut, ISO 4032 / DIN 934: 10 mm across the flats and
+at most 5.2 mm thick. The cassette pockets turn hex, flats against the rails, and the corner A
+pockets become hex slots. The square default does not change. Hex nuts need
+`front_screws = "middle"`: with 4 screws per faceplate the cassette web between two hex pockets
+would be under 2 mm, and the model refuses it.
+
+- **Not nyloc.** A nyloc nut is 6 mm thick and ISO 4033 ("style 2") is 5.7 mm. Neither fits
+  the 5.4 mm channel.
+- **Not thin nuts.** DIN 439 / ISO 4035 jam nuts (3.2 mm) fit, but they carry about half the
+  thread.
+- **Not flange nuts.** The flange is too wide for the pocket.
+- Print the `fit-test` with `nut_shape="hex"` and tune `nut_af` until the nuts press in.
 
 **Recommended for dust:** filters plus one base fan, with the rear left open. The fan pushes
 filtered air in, so every gap leaks air *out* and dust stays outside. Without a fan, filters
@@ -81,7 +97,7 @@ behind the vents still help. Blow the Minis out twice a year.
   1U cassette, the left end of an HP faceplate and a corner cap. The nuts must press into the
   cassette and the cassette must slide into the channel; an M6 passes the rack hole; a magnet
   presses into the post pocket; the light bar and name tag press into the faceplate; the cap
-  slides into a beam's counterbore. Tune `cas_pocket`, `nut_w`, `bolt_hole`, `magnet_d` and
+  slides into a beam's counterbore. Tune `cas_pocket`, `nut_w` (`nut_af` for hex), `bolt_hole`, `magnet_d` and
   `insert_fit` in `rack-lib.scad` if not.
 - **Posts** come out of `part="post"` already lying on their inner face, so they need no
   supports and the layers run along the post. Print `right=true` for the right-hand posts.

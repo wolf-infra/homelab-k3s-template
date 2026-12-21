@@ -1,0 +1,216 @@
+<aside class="panel left" aria-label="Rack contents">
+  <header class="brand">
+    <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+    <div>
+      <h1>Printable Mini Rack</h1>
+      <p>Mini PCs, switch and patch panel in a rack you print yourself.</p>
+    </div>
+    <span
+      id="layout-u"
+      class="meta"
+      [style.color]="used() > store.state().rack_u ? 'var(--error)' : null"
+    >
+      {{ used() }} / {{ store.state().rack_u }} U
+    </span>
+  </header>
+  <section class="contents" aria-labelledby="grid-h">
+    <div class="grid-head"><h2 id="grid-h">Your stack · top to bottom</h2></div>
+    <app-stack />
+    <p id="grid-hint" class="hint">
+      Drag a device to move it. Click it to edit its front, middle and back on the right. Keys: ↑ ↓
+      to step, Alt + ↑ ↓ to move, Delete to clear.
+    </p>
+  </section>
+  <div class="dock left-dock">
+    <button id="add-open" type="button" class="btn primary" (click)="openPicker()">
+      <span aria-hidden="true">+</span> Add a device
+    </button>
+    <button
+      id="add-u"
+      type="button"
+      class="btn"
+      title="Make the rack one U taller"
+      (click)="store.addU()"
+    >
+      + 1U
+    </button>
+  </div>
+</aside>
+
+<app-picker />
+
+<div class="stage">
+  <canvas
+    #viewer
+    id="viewer"
+    role="img"
+    aria-label="3D preview of the rack: click a U to select it"
+  ></canvas>
+  <div class="toolbar top" role="toolbar" aria-label="Rack tools">
+    <button
+      id="undo"
+      type="button"
+      class="btn"
+      aria-label="Undo"
+      title="Undo (⌘Z)"
+      [disabled]="!store.canUndo()"
+      (click)="store.undo()"
+    >
+      ↶
+    </button>
+    <button
+      id="redo"
+      type="button"
+      class="btn"
+      aria-label="Redo"
+      title="Redo (⇧⌘Z)"
+      [disabled]="!store.canRedo()"
+      (click)="store.redo()"
+    >
+      ↷
+    </button>
+    <button
+      id="issue-count"
+      type="button"
+      class="btn issue-btn"
+      [class.error]="errorCount()"
+      [class.warn]="!errorCount()"
+      [hidden]="!store.issues().length"
+      (click)="issueClick()"
+    >
+      {{ issueText() }}
+    </button>
+    <details class="menu">
+      <summary class="btn">Show parts</summary>
+      <div id="show" class="menu-body">
+        @for (g of groups; track g[0]) {
+          <label [for]="'show-' + g[0]">
+            <input
+              type="checkbox"
+              [id]="'show-' + g[0]"
+              #box
+              [checked]="store.shown().has(g[0])"
+              (change)="store.setShown(g[0], box.checked)"
+            />
+            {{ g[1] }}
+          </label>
+        }
+      </div>
+    </details>
+    <label class="btn check"
+      ><input
+        id="fast"
+        type="checkbox"
+        #fast
+        [checked]="store.fast()"
+        (change)="store.setFast(fast.checked)"
+      />
+      Fast preview</label
+    >
+    <button id="share" class="btn" type="button" (click)="share()">{{ shareLabel() }}</button>
+  </div>
+
+  <div
+    id="status"
+    class="pill status"
+    [class]="store.status().cls"
+    role="status"
+    aria-live="polite"
+  >
+    {{ store.status().text }}
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite" [hidden]="!store.toast()">
+    @if (store.toast(); as t) {
+      <span>{{ t.msg }}</span>
+      @if (t.canUndo) {
+        <button type="button" class="btn sm" (click)="undoToast()">Undo</button>
+      }
+    }
+  </div>
+  <div class="toolbar bottom" role="group" aria-label="Camera">
+    <div class="seg" id="views">
+      @for (v of views; track v[0]) {
+        <button type="button" [attr.aria-pressed]="view() === v[0]" (click)="setView(v[0])">
+          {{ v[1] }}
+        </button>
+      }
+    </div>
+  </div>
+</div>
+
+<aside class="panel right" aria-label="Options">
+  <app-inspector [hidden]="store.selected() === null" />
+  <div id="rack-view" [hidden]="store.selected() !== null">
+    <header class="rack-head">
+      <span class="eyebrow">Your rack</span>
+      <h2 id="rack-title">{{ store.state().rack_u }}U · {{ store.state().rack_d }} mm deep</h2>
+      <p id="rack-size" class="meta">{{ sizeText() }}</p>
+    </header>
+    <div id="issues" class="issues-wrap" role="alert">
+      @if (store.issues().length) {
+        <app-issue-list [issues]="store.issues()" />
+      }
+    </div>
+    <div id="errors" class="errors" role="alert" [hidden]="!store.modelErrors().length">
+      @if (store.modelErrors().length) {
+        <strong>The model says:</strong>
+        <ul>
+          @for (e of store.modelErrors(); track $index) {
+            <li>{{ e }}</li>
+          }
+        </ul>
+      }
+    </div>
+    <app-options />
+    <details class="sect">
+      <summary>
+        <h2>Logo file</h2>
+        <span class="meta">SVG instead of the text</span>
+      </summary>
+      <div class="fields">
+        <label class="field" for="logo-file">
+          <span>Upload an SVG (max 200 KB, not kept in shared links)</span>
+          <input
+            id="logo-file"
+            #logo
+            type="file"
+            accept=".svg,image/svg+xml"
+            (change)="logoFile(logo)"
+          />
+        </label>
+        <button
+          id="logo-clear"
+          type="button"
+          class="btn"
+          [hidden]="!store.logoSvg()"
+          (click)="clearLogo(logo)"
+        >
+          Remove the SVG
+        </button>
+      </div>
+    </details>
+    <details class="sect" open>
+      <summary><h2>Hardware to buy</h2></summary>
+      <p id="bom" class="bom">{{ store.bom() }}</p>
+    </details>
+    <details class="sect">
+      <summary>
+        <h2>Parts to print</h2>
+        <span id="parts-count" class="meta">{{ partsCount() }} pieces</span>
+      </summary>
+      <app-parts />
+    </details>
+  </div>
+  <div class="dock">
+    <button
+      id="zip"
+      type="button"
+      class="btn primary wide"
+      [disabled]="store.zipLabel() === null && store.blocked()"
+      [title]="store.blocked() ? 'Fix the problems listed first' : ''"
+      (click)="store.downloadZip()"
+    >
+      {{ store.zipLabel() ?? 'Download all STLs (zip)' }}
+    </button>
+  </div>
+</aside>

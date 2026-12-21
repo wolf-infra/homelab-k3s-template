@@ -1,0 +1,150 @@
+@if (vm(); as v) {
+  <header class="rack-head">
+    <div class="ins-nav">
+      <button type="button" class="link" id="ins-back" (click)="store.select(v.i)">‹ Rack</button>
+      <span>
+        <button type="button" class="btn sm" id="ins-up" aria-label="The U above" (click)="step(1)">
+          ↑
+        </button>
+        <button
+          type="button"
+          class="btn sm"
+          id="ins-down"
+          aria-label="The U below"
+          (click)="step(-1)"
+        >
+          ↓
+        </button>
+      </span>
+    </div>
+    <h2>{{ v.title }}</h2>
+    <p class="meta">{{ v.meta }}</p>
+  </header>
+  @if (v.issues.length) {
+    <app-issue-list [issues]="v.issues" />
+  }
+
+  <section class="ins-sect">
+    <div class="sect-head">
+      <h3>Front</h3>
+      <span class="meta">faceplate</span>
+    </div>
+    <div class="fields">
+      <label class="field" for="ins-front">
+        <span>Faceplate</span>
+        <select id="ins-front" #front (change)="store.setFront(v.i, front.value)">
+          @for (d of devices; track d[0]) {
+            <option [value]="d[0]" [selected]="d[0] === v.f[0]">{{ d[1] }}</option>
+          }
+        </select>
+      </label>
+      @if (v.tag !== null) {
+        <label class="field" for="ins-host">
+          <span>Hostname on the name tag</span>
+          <input
+            type="text"
+            id="ins-host"
+            #host
+            maxlength="10"
+            class="hostname"
+            pattern="[A-Za-z0-9._\-]*"
+            [value]="v.f[1] || ''"
+            [placeholder]="v.tag"
+            (change)="setHost(host)"
+          />
+        </label>
+      }
+      @if (v.f[0] === 'keystone') {
+        <div class="field">
+          <span>Ports</span>
+          <ui-seg
+            label="Ports"
+            ids="ins-ports"
+            [options]="ports"
+            [value]="v.f[1]"
+            (pick)="setPorts($event)"
+          />
+        </div>
+      }
+    </div>
+  </section>
+
+  <section class="ins-sect">
+    <div class="sect-head">
+      <h3>Middle</h3>
+      <span class="meta">on the rail pair</span>
+    </div>
+    <div class="fields">
+      <ui-seg
+        label="Middle"
+        ids="ins-mid"
+        [options]="v.middles"
+        [value]="v.m[0]"
+        (pick)="setMiddle($event)"
+      />
+      @if (v.m[0] === 'caddy') {
+        <div class="field">
+          <span>Power bricks</span>
+          <ui-seg
+            label="Power bricks"
+            ids="ins-bricks"
+            [options]="v.bricks"
+            [value]="v.m[1]"
+            (pick)="setMid(1, +$event)"
+          />
+        </div>
+      }
+      @if (v.m[0] === 'shelf') {
+        <label class="toggle" for="ins-bay">
+          <input
+            type="checkbox"
+            id="ins-bay"
+            #bay
+            [checked]="!!v.m[1]"
+            (change)="setMid(1, bay.checked)"
+          />
+          Power brick bay behind the device
+        </label>
+      }
+      @if (v.m[0] === 'shelf' || v.m[0] === 'caddy') {
+        <label class="toggle" for="ins-cradle">
+          <input
+            type="checkbox"
+            id="ins-cradle"
+            #cradle
+            [checked]="!!v.m[2]"
+            (change)="setMid(2, cradle.checked)"
+          />
+          Status light controller cradle
+        </label>
+      }
+      <small class="meta">{{ v.midHelp }}</small>
+    </div>
+  </section>
+
+  <section class="ins-sect">
+    <div class="sect-head">
+      <h3>Back</h3>
+      <span class="meta">on the rear posts</span>
+    </div>
+    <div class="fields">
+      <ui-seg
+        label="Back"
+        ids="ins-backz"
+        [options]="backs"
+        [value]="v.b[0]"
+        (pick)="setBack($event)"
+      />
+      <small class="meta">{{ backHelp[v.b[0]] }}</small>
+    </div>
+  </section>
+
+  <div class="ins-actions">
+    <button type="button" class="btn" id="ins-dup" (click)="store.duplicateRow(v.i)">
+      Duplicate U
+    </button>
+    <button type="button" class="btn danger" id="ins-clear" (click)="store.clearRow(v.i)">
+      Clear U
+    </button>
+  </div>
+}

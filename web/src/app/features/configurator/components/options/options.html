@@ -1,0 +1,194 @@
+@for (g of groups(); track g.group) {
+  <details
+    class="sect"
+    #sect
+    [open]="openGroups.has(g.group)"
+    (toggle)="toggle(openGroups, g.group, sect.open)"
+  >
+    <summary>
+      <h2>{{ g.group }}</h2>
+      <span class="meta">{{ g.summary }}</span>
+    </summary>
+    <div class="fields">
+      @for (f of g.main; track f.key) {
+        <ng-container *ngTemplateOutlet="control; context: { $implicit: f }" />
+      }
+      @if (g.fine.length) {
+        <details
+          class="fine"
+          #fine
+          [open]="openFine.has(g.group)"
+          (toggle)="toggle(openFine, g.group, fine.open)"
+        >
+          <summary>Fine-tune…</summary>
+          <div class="fields">
+            @for (f of g.fine; track f.key) {
+              <ng-container *ngTemplateOutlet="control; context: { $implicit: f }" />
+            }
+          </div>
+        </details>
+      }
+    </div>
+  </details>
+}
+
+<ng-template #control let-f>
+  @switch (f.type) {
+    @case ('toggle') {
+      <label class="toggle" [for]="f.id">
+        <input
+          type="checkbox"
+          [id]="f.id"
+          #cb
+          [checked]="f.value"
+          (change)="set(f.key, cb.checked)"
+        />
+        {{ f.label }}
+      </label>
+    }
+    @case ('colors') {
+      <div class="field">
+        <span>{{ f.label }}</span>
+        <div class="colors">
+          @for (c of colorKeys; track c[0]) {
+            <label>
+              <input
+                type="color"
+                [id]="f.id + '-' + c[0]"
+                #ci
+                [value]="asColors(f.value)[c[0]] || '#F7F7F4'"
+                (input)="setColor(c[0], ci.value)"
+              />
+              {{ c[1] }}
+            </label>
+          }
+        </div>
+      </div>
+    }
+    @case ('vec3') {
+      <div class="field" role="group" [attr.aria-label]="f.label">
+        <span>{{ f.label }}</span>
+        <div class="trio">
+          @for (n of asVec(f.value); track $index) {
+            <input
+              type="number"
+              [id]="f.id + '-' + $index"
+              #vi
+              [value]="n"
+              min="10"
+              max="400"
+              step="1"
+              [attr.aria-label]="f.label + ': ' + f.names[$index]"
+              (change)="setVec(f, $index, vi.value)"
+            />
+          }
+        </div>
+      </div>
+    }
+    @case ('select') {
+      <label class="field" [for]="f.id">
+        <span>{{ f.label }}</span>
+        <select [id]="f.id" #sel (change)="set(f.key, sel.value)">
+          @for (c of f.choices; track c[0]) {
+            <option [value]="c[0]" [selected]="c[0] === f.value">{{ c[1] }}</option>
+          }
+        </select>
+        @if (f.help) {
+          <small>{{ f.help }}</small>
+        }
+      </label>
+    }
+    @case ('range') {
+      <label class="field" [for]="f.id">
+        <span>{{ f.label }}: {{ live()[f.key] ?? f.value }}</span>
+        <input
+          type="range"
+          [id]="f.id"
+          #ri
+          [min]="f.min"
+          [max]="f.max"
+          [step]="f.step"
+          [value]="f.value"
+          (input)="setLive(f.key, ri.value)"
+          (change)="setRange(f, ri.value)"
+        />
+        @if (f.help) {
+          <small>{{ f.help }}</small>
+        }
+      </label>
+    }
+    @case ('text') {
+      <label class="field" [for]="f.id">
+        <span>{{ f.label }}</span>
+        <input
+          type="text"
+          [id]="f.id"
+          #ti
+          [value]="f.value"
+          (change)="set(f.key, ti.value.slice(0, 40))"
+        />
+        @if (f.help) {
+          <small>{{ f.help }}</small>
+        }
+      </label>
+    }
+    @case ('number') {
+      <label class="field" [for]="f.id">
+        <span>{{ f.label }}</span>
+        <input
+          type="number"
+          [id]="f.id"
+          #ni
+          [min]="f.min"
+          [max]="f.max"
+          [step]="f.step"
+          [value]="f.value"
+          (change)="setNumber(f, ni.value)"
+        />
+        @if (f.help) {
+          <small>{{ f.help }}</small>
+        }
+      </label>
+    }
+    @default {
+      <!-- seg and useg -->
+      <div class="field">
+        <span>{{ f.label }}</span>
+        @if (f.type === 'useg') {
+          <div class="inline">
+            <ui-seg
+              [label]="f.label"
+              [ids]="f.id"
+              [options]="f.choices"
+              [value]="f.value"
+              (pick)="set(f.key, +$event)"
+            />
+            <input
+              type="number"
+              [id]="f.id"
+              #ui
+              [min]="f.min"
+              [max]="f.max"
+              step="1"
+              [value]="f.value"
+              style="width: 68px"
+              [attr.aria-label]="f.label + ' in U'"
+              (change)="setNumber(f, ui.value)"
+            />
+          </div>
+        } @else {
+          <ui-seg
+            [label]="f.label"
+            [ids]="f.id"
+            [options]="f.choices"
+            [value]="f.value"
+            (pick)="set(f.key, $event)"
+          />
+        }
+        @if (f.help) {
+          <small>{{ f.help }}</small>
+        }
+      </div>
+    }
+  }
+</ng-template>

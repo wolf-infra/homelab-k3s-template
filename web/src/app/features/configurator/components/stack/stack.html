@@ -1,0 +1,46 @@
+<ol id="grid" class="grid" aria-describedby="grid-hint">
+  @for (r of rows(); track r.i) {
+    <li class="row stack" [style.--span]="r.n">
+      <button
+        type="button"
+        class="u"
+        [class.warn]="r.lvl === 'warn'"
+        [class.error]="r.lvl === 'error'"
+        [class.sel]="store.selected() === r.i"
+        [class.over]="over() === 'u-' + r.i"
+        [id]="'u-' + r.i"
+        draggable="true"
+        [attr.aria-label]="r.ulabel + ': select, or drag to move the whole U'"
+        title="Click to edit, drag to move the whole U"
+        (click)="store.select(r.i)"
+        (dragstart)="dragStart($event, { kind: 'row', i: r.i })"
+        (dragend)="dragEnd()"
+        (dragover)="dragOver($event, r.i, 'u-' + r.i)"
+        (dragleave)="over.set(null)"
+        (drop)="dropOn($event, r.i)"
+      >
+        {{ r.ulabel }}
+      </button>
+      <button
+        type="button"
+        class="cell z0"
+        [class.warn]="r.lvl === 'warn'"
+        [class.error]="r.lvl === 'error'"
+        [class.dim]="r.dim"
+        [class.sel]="store.selected() === r.i"
+        [class.over]="over() === 'cell-' + r.i"
+        [id]="'cell-' + r.i + '-0'"
+        [attr.draggable]="r.drag"
+        [attr.aria-label]="r.aria"
+        (click)="store.select(r.i)"
+        (dragstart)="dragStart($event, { kind: 'row', i: r.i }, r.drag)"
+        (dragend)="dragEnd()"
+        (dragover)="dragOver($event, r.i, 'cell-' + r.i)"
+        (dragleave)="over.set(null)"
+        (drop)="dropOn($event, r.i)"
+      >
+        <strong>{{ r.t }}</strong><span>{{ r.sub }}</span>
+      </button>
+    </li>
+  }
+</ol>

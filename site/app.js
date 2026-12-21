@@ -183,6 +183,7 @@ function frameRails() {
 function validate() {
   const out = [];
   const add = (level, i, zone, msg, fix) => out.push({ level, i, zone, msg, fix });
+  if (state.nut_shape === "hex" && state.front_screws === "outer") add("error", null, null, "4 screws per faceplate need square nuts: hex pockets leave too thin a cassette web.", () => { state.front_screws = "middle"; });
   if (usedU() > state.rack_u) add("error", null, null, `The layout needs ${usedU()} U but the rack has ${state.rack_u} U: remove a device or raise the height.`);
   const room = state.rack_d - 37;   // faceplate to the rail stops at the back, about
   state.rows.forEach((r, i) => {

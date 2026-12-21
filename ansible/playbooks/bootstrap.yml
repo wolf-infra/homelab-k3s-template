@@ -15,6 +15,42 @@
         that: lookup('env', 'SOPS_AGE_KEY') | length > 0
         fail_msg: export SOPS_AGE_KEY="$(op read 'op://Homelab/sops-age-key/password')"
 
+    - name: Find the kubeconfig k3s-ansible fetched
+      ansible.builtin.stat:
+        path: "{{ kubeconfig | expanduser }}"
+      register: kubeconfig_file
+
+    # k3s-ansible fetches it only on the run that installs K3s, and only if kubectl is on PATH.
+    - name: Require the kubeconfig
+      ansible.builtin.assert:
+        that: kubeconfig_file.stat.exists
+        fail_msg: >-
+          {{ kubeconfig }} is missing. Put kubectl on PATH (`mise install`, shell activated),
+          delete /etc/rancher/k3s/k3s-copy.yaml on {{ groups['server'][0] }} and re-run site.yml.
+
+    # k3s-ansible renames its "default" context only when kubeconfig is ~/.kube/config.new.
+    - name: Name the kubeconfig context {{ cluster_context }}
+      ansible.builtin.shell: |
+        kubectl config get-contexts {{ cluster_context }} >/dev/null 2>&1 && exit 0
+        kubectl config rename-context default {{ cluster_context }} >/dev/null && echo renamed
+      register: context
+      changed_when: context.stdout == 'renamed'
+
+    - name: Check the Kubernetes API answers from this machine
+      ansible.builtin.command: "{{ kubectl }} get --raw /readyz --request-timeout=10s"
+      register: api
+      changed_when: false
+      failed_when: false
+
+    - name: Require the Kubernetes API
+      ansible.builtin.assert:
+        that: api.rc == 0
+        fail_msg: >-
+          kubectl can't reach https://{{ api_endpoint }}:6443 ({{ api.stderr | default('') | trim }}).
+          It runs from this machine against the first server's LAN address. Off the LAN, or on a
+          VLAN without server_admin, create the NetBird route to the Servers subnet first
+          (docs/05-remote-access.md), then re-run `make bootstrap`.
+
     - name: Install Flux Operator
       ansible.builtin.command: >-
         {{ kubectl }} apply --server-side

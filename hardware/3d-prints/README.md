@@ -31,7 +31,8 @@ e.g. "dell-micro (182 mm) is too wide for the 182 mm opening".
 It deploys to GitHub Pages from `.github/workflows/pages.yml`, which copies these `.scad`
 files in at build time. The workflow skips itself while the repository is private, because
 GitHub Pages on a private repository needs a paid plan. CI checks that every option the site
-sends exists in the model (`site/check-params.py`).
+sends exists in the model (`site/check-params.py`, and `web/scripts/check-params.py` for the
+Angular port in `web/`).
 
 ## Default build: 8U
 

@@ -70,6 +70,7 @@ EOF
 fi
 
 python3 ../../site/check-params.py
+python3 ../../web/scripts/check-params.py
 for h in 4 5 6 10; do   # other heights pass the fit checks too
   scad --hardwarnings -D "rack_u=$h" -D 'layout=[["blank",1]]' -D 'part="side-panel"' -D 'detail=false' -o "$OUT/side.stl" rack-frame.scad >"$OUT/r.log" 2>&1 || { cat "$OUT/r.log"; fail "${h}U"; }
   echo "ok: ${h}U"

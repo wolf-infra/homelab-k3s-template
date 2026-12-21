@@ -113,7 +113,6 @@
       changed_when: false
 
     - name: Reboot into the installer (the node powers off when the install is done)
-      ansible.builtin.shell: sleep 2 && systemctl reboot
-      async: 1
-      poll: 0
+      # A systemd timer, not a backgrounded shell: closing the SSH session can't cancel it.
+      ansible.builtin.command: systemd-run --on-active=5 --unit=reinstall-reboot /bin/systemctl reboot
       changed_when: true

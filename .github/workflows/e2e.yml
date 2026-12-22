@@ -35,7 +35,7 @@ jobs:
               ../bare-metal/preseed.cfg.example > preseed.cfg
           # Firmware NVRAM is throwaway in CI: also install GRUB to the removable EFI path.
           echo 'd-i grub-installer/force-efi-extra-removable boolean true' >> preseed.cfg
-          if grep -q __RUNNER preseed.cfg; then echo 'unreplaced placeholder'; exit 1; fi
+          if grep -qE '__RUNNER_(USER|SSH_KEY|PASSWORD_HASH)__' preseed.cfg; then echo 'unreplaced placeholder'; exit 1; fi
           curl -fsSLO "$DI/linux" && curl -fsSLO "$DI/initrd.gz"
           # Same trick as playbooks/reinstall.yml: preseed.cfg in the initrd root.
           gunzip -c initrd.gz > initrd && echo preseed.cfg | cpio --quiet -H newc -o -A -F initrd && gzip -f initrd

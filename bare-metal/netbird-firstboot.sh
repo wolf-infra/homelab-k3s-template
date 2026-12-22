@@ -18,6 +18,12 @@ Components: main
 Signed-By: /etc/apt/keyrings/netbird.asc
 EOF
 apt-get update
+# NetBird uses iptables, like k3s's kube-router: same drop-in as prepare.yml (reasons there).
+# It and iptables come before the package, whose install already starts NetBird.
+apt-get install -y iptables
+mkdir -p /etc/systemd/system/netbird.service.d
+printf '[Service]\nEnvironment=NB_SKIP_NFTABLES_CHECK=true\n' > /etc/systemd/system/netbird.service.d/10-iptables.conf
+systemctl daemon-reload
 apt-get install -y netbird
 netbird service install || true
 netbird service start || true

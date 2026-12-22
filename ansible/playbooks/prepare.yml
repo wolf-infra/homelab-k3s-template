@@ -165,6 +165,49 @@
           changed_when: true
           no_log: true
 
+        # netbirdio/netbird#6022: NetBird drops routed traffic that kube-proxy DNATs (a MetalLB IP
+        # -> pod) because its mark isn't 0x1bd20. Re-stamp it just before NetBird's mangle FORWARD
+        # check, only for the LoadBalancer IPs. Own table: NetBird never touches it. Remove once
+        # netbirdio/netbird#6802 (ct mark) ships.
+        - name: Install the NetBird LoadBalancer mark fix
+          ansible.builtin.copy:
+            dest: /etc/netbird-lb-fix.nft
+            mode: "0644"
+            content: |
+              table inet netbird-lb-fix
+              delete table inet netbird-lb-fix
+              table inet netbird-lb-fix {
+                chain forward {
+                  type filter hook forward priority mangle - 1; policy accept;
+                  iifname "wt0" ct status dnat ct original ip daddr { {{ adguard_ip }}, {{ metallb_range }} } meta mark set 0x1bd20
+                }
+              }
+          notify: Restart netbird-lb-fix
+
+        - name: Load it at boot, after NetBird
+          ansible.builtin.copy:
+            dest: /etc/systemd/system/netbird-lb-fix.service
+            mode: "0644"
+            content: |
+              [Unit]
+              Description=NetBird LoadBalancer mark fix (netbirdio/netbird#6022)
+              After=netbird.service
+              [Service]
+              Type=oneshot
+              RemainAfterExit=true
+              ExecStart=/usr/sbin/nft -f /etc/netbird-lb-fix.nft
+              ExecStop=/usr/sbin/nft delete table inet netbird-lb-fix
+              [Install]
+              WantedBy=multi-user.target
+          notify: Restart netbird-lb-fix
+
+        - name: Enable the NetBird LoadBalancer mark fix
+          ansible.builtin.systemd_service:
+            name: netbird-lb-fix
+            enabled: true
+            state: started
+            daemon_reload: true
+
     # Floating IP for the router's return route to NetBird (remote Mgmt admin). Priority follows
     # the order of netbird_mgmt_peers, like the NetBird route metrics; a node whose NetBird is
     # disconnected gives the IP up.
@@ -238,6 +281,12 @@
       ansible.builtin.systemd_service:
         name: ssh
         state: restarted
+
+    - name: Restart netbird-lb-fix
+      ansible.builtin.systemd_service:
+        name: netbird-lb-fix
+        state: restarted
+        daemon_reload: true
 
     - name: Restart keepalived
       ansible.builtin.systemd_service:

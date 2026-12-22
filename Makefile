@@ -27,6 +27,9 @@ reinstall: key ## WIPE + reinstall one node over SSH, no USB/screen (NODE=k3s-sr
 	@test -n "$(NODE)" || { echo 'Usage: make reinstall NODE=<inventory name>'; exit 1; }
 	$(ANSIBLE) ansible-playbook playbooks/reinstall.yml -l $(NODE) -e confirm_wipe=$(NODE)
 
+netbird: key ## Apply NetBird networks, policies and DNS with OpenTofu (CHECK=1 = plan only)
+	$(ANSIBLE) ansible-playbook playbooks/netbird.yml $(if $(CHECK),--check --diff)
+
 bootstrap: key ## Re-seed secrets + cluster-settings (after editing vars/secrets)
 	$(ANSIBLE) ansible-playbook playbooks/bootstrap.yml
 

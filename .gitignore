@@ -30,3 +30,6 @@ hardware/rack-led/controller/rack-led
 # Website build inputs (copied in by .github/workflows/pages.yml)
 site/scad/
 site/fonts/
+
+# OpenTofu working dir (state is remote, see netbird/main.tf)
+.terraform/

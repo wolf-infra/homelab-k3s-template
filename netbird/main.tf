@@ -30,6 +30,8 @@ provider "netbird" {} # token and URL from NB_PAT / NB_MANAGEMENT_URL
 variable "network" { type = string }
 variable "lab_group" { type = string }
 variable "managers_group" { type = string }
+variable "servers_group" { type = string } # auto-assigned by the setup key
+variable "admin_ports" { type = list(number) }
 variable "servers_net" { type = string }
 variable "pod_cidr" { type = string }
 variable "routing_peers" { type = list(string) } # metric 100, 200, ... in this order
@@ -41,6 +43,10 @@ variable "dns_ip" { type = string }
 
 data "netbird_group" "managers" {
   name = var.managers_group
+}
+
+data "netbird_group" "servers" {
+  name = var.servers_group
 }
 
 resource "netbird_group" "lab" {
@@ -135,6 +141,38 @@ resource "netbird_policy" "managers_mgmt" {
     ports         = ["22", "80", "443"]
     sources       = [data.netbird_group.managers.id]
     destinations  = [netbird_group.mgmt.id]
+  }
+}
+
+# The nodes by their NetBird name (ssh firenze): peer to peer, from anywhere, no routing peer.
+resource "netbird_policy" "managers_servers" {
+  name    = "${var.managers_group} -> ${var.servers_group}"
+  enabled = true
+  rule {
+    name          = "${var.managers_group} -> ${var.servers_group}"
+    description   = "Allows ssh and access to the server's web management"
+    action        = "accept"
+    bidirectional = false
+    enabled       = true
+    protocol      = "tcp"
+    ports         = [for p in var.admin_ports : tostring(p)]
+    sources       = [data.netbird_group.managers.id]
+    destinations  = [data.netbird_group.servers.id]
+  }
+}
+
+resource "netbird_policy" "managers_ping" {
+  name    = "Manager Ping"
+  enabled = true
+  rule {
+    name          = "Manager Ping"
+    description   = "Allows management to ping"
+    action        = "accept"
+    bidirectional = false
+    enabled       = true
+    protocol      = "icmp"
+    sources       = [data.netbird_group.managers.id]
+    destinations  = [data.netbird_group.servers.id]
   }
 }
 

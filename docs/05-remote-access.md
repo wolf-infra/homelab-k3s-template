@@ -24,7 +24,9 @@ Nothing on the router is exposed to the internet: no port forwards and no VPN li
      (`10.10.99.2`) and LuCI/SSH on the router then work remotely.
    - **Policies:** your own devices (`netbird_managers_group`, a group you create) reach the
      servers on TCP `netbird_admin_ports` (22, 80, 443, 6443), the Traefik pod ports and
-     UDP/TCP 53, and Mgmt on TCP 22/80/443. No nodes-to-nodes policy: the cluster talks over
+     UDP/TCP 53, and Mgmt on TCP 22/80/443. They also reach the nodes themselves
+     (`netbird_servers_group`, the setup key's group) on `netbird_admin_ports` plus ping, so
+     `ssh <node>` by NetBird name works from anywhere, peer to peer, without a routing peer. No nodes-to-nodes policy: the cluster talks over
      the LAN, and without one a leaked setup key enrolls a machine that can reach nothing.
    - **DNS:** a nameserver group that sends `your-domain` to AdGuard (`adguard_ip`), so service
      names resolve the same way remotely as on the LAN.

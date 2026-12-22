@@ -22,6 +22,8 @@
           network: "{{ netbird_network }}"
           lab_group: "{{ netbird_lab_group }}"
           managers_group: "{{ netbird_managers_group }}"
+          servers_group: "{{ netbird_servers_group }}"
+          admin_ports: "{{ netbird_admin_ports }}"
           servers_net: "{{ (vlans | selectattr('name', 'equalto', 'servers') | first).net }}.0/24"
           pod_cidr: "{{ k3s_pod_cidr }}"
           routing_peers: "{{ groups['server'] }}"

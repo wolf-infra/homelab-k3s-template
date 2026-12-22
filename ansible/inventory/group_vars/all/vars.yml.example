@@ -57,6 +57,7 @@ netbird_overlay: 100.64.0.0/10                   # NetBird's address range (CGNA
 netbird_network: Servers LAN                     # NetBird network to the Servers VLAN + pods
 netbird_lab_group: homelab-lan                   # group put on its resources (policy target)
 netbird_managers_group: Managers                 # your own devices
+netbird_servers_group: homelab-nodes             # the setup key's auto-assigned group (the nodes)
 netbird_admin_ports: [22, 80, 443, 6443]         # what Managers may reach (DNS 53 is added)
 k3s_pod_cidr: 10.42.0.0/16                       # K3s default cluster-cidr
 netbird_pod_ports: [8000, 8443]                  # Traefik's ports inside its pod: a LoadBalancer IP is

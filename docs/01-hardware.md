@@ -4,7 +4,7 @@
 
 | Part | Reference | Notes |
 |---|---|---|
-| Rack | 10-inch, 3D-printed, 8U–10U (e.g. PrintableRacks) | Trays: [hardware/3d-prints](../hardware/3d-prints/) |
+| Rack | 10-inch, 3D-printed, 8U–10U (e.g. PrintableRacks) | Rack: [printable-mini-rack](https://github.com/wolf-infra/printable-mini-rack) |
 | Power | Mean Well 24 V (or 20 V) DC PSU + blade-fuse box | One fuse per node; a **UPS** in front is strongly recommended (the single PSU is a single point of failure) |
 | Router | OpenWrt, e.g. TP-Link Archer A6 v3 (`ramips/mt7621`, DSA) | 16 MB flash: that's why DNS runs in the cluster |
 | Switch | 8-port managed L2+ (e.g. TP-Link TL-SG2008) | VLAN trunk to the router |

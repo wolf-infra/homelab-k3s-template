@@ -6,4 +6,4 @@ resources:
   - homepage.yaml
   - adguard.yaml
   - whoami.yaml
-  # - rack-led.yaml   # set rack_led_* in vars.yml first (controller: wolf-infra/printable-mini-rack, hardware/rack-led)
+  # - rack-led.yaml   # set rack_led_* in vars.yml first (controller: wolf-infra/hexden, hardware/rack-led)

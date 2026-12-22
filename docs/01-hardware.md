@@ -9,7 +9,7 @@
 | Router | OpenWrt, e.g. TP-Link Archer A6 v3 (`ramips/mt7621`, DSA) | 16 MB flash: that's why DNS runs in the cluster |
 | Switch | 8-port managed L2+ (e.g. TP-Link TL-SG2008) | VLAN trunk to the router |
 | Nodes | 3–5 × 1L mini PC (HP EliteDesk/ProDesk G3/G4 Mini) | One 256 GB SSD each |
-| Status LED | RP2040-Zero or Raspberry Pi Pico (or ESP32) + 4 mm WS2812B strip | [printable-mini-rack/hardware/rack-led](https://github.com/wolf-infra/printable-mini-rack/tree/main/hardware/rack-led) |
+| Status LED | RP2040-Zero or Raspberry Pi Pico (or ESP32) + 4 mm WS2812B strip | HexDen Light: [hexden/hardware/rack-led](https://github.com/wolf-infra/hexden/tree/main/hardware/rack-led) |
 
 ## Topology
 

@@ -29,7 +29,7 @@ flowchart LR
 | Observability | Uptime Kuma + VictoriaMetrics/VictoriaLogs + Grafana + Homepage | ~1–1.5 GB of RAM; ntfy alerts + healthchecks.io dead-man switch |
 | Secrets | SOPS + age, **age key in 1Password** | Encrypted in git, can't be lost |
 | Remote access | NetBird | Nothing on the router is exposed |
-| Hardware | 3D-printed rack: [HexDen](https://github.com/wolf-infra/hexden); single-MCU rack status LED | [hardware/rack-led](hardware/rack-led/) |
+| Hardware | 3D-printed rack: [printable-mini-rack](https://github.com/wolf-infra/printable-mini-rack); single-MCU rack status LED, deployed by `kubernetes/apps/rack-led.yaml` | [printable-mini-rack/hardware/rack-led](https://github.com/wolf-infra/printable-mini-rack/tree/main/hardware/rack-led) |
 
 ## Layout
 
@@ -38,7 +38,6 @@ ansible/       inventory (*.example), playbooks: site (nodes+K3s+Flux), openwrt 
 kubernetes/    flux/ entry point -> infrastructure/{controllers,configs} -> apps/
 openwrt/       rendered router config (gitignored: contains keys)
 scripts/       validate-manifests.sh (what CI runs)
-hardware/      rack-led/ (TinyGo firmware + Go controller); the rack itself: wolf-infra/hexden
 bare-metal/    unattended Debian install (preseed + Ventoy)
 docs/          step-by-step guides, in order
 ```

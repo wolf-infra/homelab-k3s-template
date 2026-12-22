@@ -222,7 +222,7 @@
 
     - name: Install rack LED udev rule (stable /dev/rack-led)
       ansible.builtin.copy:
-        src: ../../hardware/rack-led/udev/99-rack-led.rules
+        src: 99-rack-led.rules   # playbooks/files/
         dest: /etc/udev/rules.d/99-rack-led.rules
         mode: "0644"
       when: inventory_hostname == rack_led_host | default('')

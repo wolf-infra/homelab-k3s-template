@@ -1,4 +1,4 @@
-# Uptime Kuma: uptime checks + status pages (and the R2 backup tripwire's push monitor).
+# Uptime Kuma: uptime checks + status pages.
 # Monitors get registered automatically once traefik-mesh-companion has its Kubernetes mode.
 apiVersion: v1
 kind: Namespace

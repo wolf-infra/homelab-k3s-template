@@ -105,7 +105,7 @@ jobs:
           admin_user: e2e-admin
           admin_password_hash: "!"
           netbird_mgmt_peers: []
-          k3s_server_config:
+          k3s_config:
             disable: [traefik, servicelb, local-storage]
             embedded-registry: true
             secrets-encryption: true

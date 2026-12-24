@@ -6,12 +6,13 @@ cluster_context: homelab
 kubeconfig: ~/.kube/homelab.yaml
 k3s_server_config_mode: "0600"   # config holds the S3 secret key
 
-server_config_yaml: "{{ k3s_server_config | to_nice_yaml }}"
+# Not named k3s_server_config: the role resets a fact by that name to {} before merging this in.
+server_config_yaml: "{{ k3s_config | to_nice_yaml }}"
 # Every registry is mirrored peer-to-peer: an image pulled once is served from the LAN.
 registries_config_yaml: |
   mirrors:
     "*":
-k3s_server_config:
+k3s_config:
   # Traefik via Flux, MetalLB instead of Klipper, Longhorn instead of local-path
   # (two default StorageClasses would make PVCs land on whichever is newest).
   disable: [traefik, servicelb, local-storage]

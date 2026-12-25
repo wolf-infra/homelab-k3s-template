@@ -218,3 +218,11 @@ resource "netbird_nameserver_group" "domain" {
   search_domains_enabled = false
   enabled                = true
 }
+
+# NetBird stays out of the nodes' DNS. Otherwise it rewrites their resolv.conf with its resolver
+# and the peer domain as search domain; pods inherit it with ndots:5, so api.cloudflare.com is
+# tried as api.cloudflare.com.<peer domain> first, which a wildcard rewrite sends to Traefik.
+# The nodes reach each other by LAN IP and keep the router's DNS.
+resource "netbird_dns_settings" "this" {
+  disabled_management_groups = [data.netbird_group.servers.id]
+}

@@ -87,22 +87,3 @@ jobs:
       - name: Format and validate (no backend, no API)
         run: tofu fmt -check -diff && tofu init -backend=false -input=false && tofu validate
 
-  rack-led:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with: { go-version-file: hardware/rack-led/controller/go.mod }
-      - name: Controller tests
-        working-directory: hardware/rack-led/controller
-        run: go vet ./... && go test ./...
-      - name: Firmware pixel map tests
-        working-directory: hardware/rack-led/firmware
-        run: go test ./layout
-      - name: Firmware builds (RP2040-Zero, Pico, Pico 2, ESP32)
-        run: |
-          for target in waveshare-rp2040-zero pico pico2 esp32-coreboard-v2; do
-            docker run --rm -v "$PWD/hardware/rack-led/firmware:/src:ro" -w /src tinygo/tinygo:0.45.0 \
-              tinygo build -target="$target" -o "/tmp/firmware-$target.elf" .
-            echo "$target: ok"
-          done

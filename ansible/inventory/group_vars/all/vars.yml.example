@@ -97,7 +97,7 @@ s3_region: auto                                          # R2: auto, B2: e.g. us
 s3_bucket: homelab-backups
 backup_budget_gb: 9                                      # tripwire under R2's 10 GB free tier
 
-# --- Rack status LED (optional, see hardware/rack-led) -------------------------
+# --- Rack status LED: HexDen Light (optional, see wolf-infra/hexden: hardware/rack-led)
 rack_led_host: k3s-srv-01                        # node the microcontroller is plugged into
 rack_led_slots: ["-", "-", k3s-srv-01, k3s-srv-02, k3s-srv-03, k3s-agt-01]   # one per U, top to bottom; "-" = no node (keystones, switch)
-rack_led_image: ghcr.io/your-user/homelab/rack-led-controller:latest   # pin a :vX.Y.Z release tag once you have one
+rack_led_image: ghcr.io/wolf-infra/hexden/rack-led-controller:latest   # pin a :vX.Y.Z tag once there is one

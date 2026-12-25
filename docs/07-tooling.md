@@ -8,9 +8,9 @@
 | **mise** (`.mise.toml`) | Installs the same versions of kubectl, flux, sops, age, k9s, Go and Ansible for everyone |
 | **pre-commit** | gitleaks, a check that `*.sops.yml` files are encrypted, and a block on committing rendered router config |
 | **Renovate** (`renovate.json`) | Opens PRs to bump charts, images, K3s and Flux Operator. Install the Renovate GitHub app on your private repo. |
-| **CI** (`.github/workflows/ci.yml`, every push) | Secret scan; manifests **and rendered Helm charts** against Kubernetes + CRD schemas; ansible-lint; OpenWrt and bootstrap renders + `amtool`; controller tests; firmware map tests and builds (RP2040-Zero, Pico, Pico 2, ESP32); 3D renders with fit checks (printer bed, rack, PC) and STL artifacts |
+| **CI** (`.github/workflows/ci.yml`, every push) | Secret scan; manifests **and rendered Helm charts** against Kubernetes + CRD schemas; ansible-lint; OpenWrt and bootstrap renders + `amtool` |
 | **e2e** (`.github/workflows/e2e.yml`, release PR or on demand) | ~8 min VM test: unattended Debian install with the real preseed (UEFI, 256 GB disk, checks the two volumes), `prepare.yml` twice (must be idempotent), K3s install, cluster healthy |
-| **Releases** (`release-please.yml`) | Keeps a release PR open with the next version and CHANGELOG, built from conventional commits (`feat:` → minor, `fix:` → patch). Merging it tags `vX.Y.Z`, publishes the release and a `rack-led-controller:vX.Y.Z` image |
+| **Releases** (`release-please.yml`) | Keeps a release PR open with the next version and CHANGELOG, built from conventional commits (`feat:` → minor, `fix:` → patch). Merging it tags `vX.Y.Z`, publishes the release |
 | `scripts/validate-manifests.sh` | Runs the CI manifest + chart check locally (`make validate`) |
 
 ## Recommended on your laptop (no cluster cost)
@@ -55,7 +55,7 @@
 2. release-please keeps a **release PR** open: the next version, and the CHANGELOG so far.
 3. The **e2e VM test** runs on that PR. Make it a required check (Settings → Branches → `main`)
    so a release can't merge without it.
-4. Merge the release PR: tag `vX.Y.Z`, GitHub release, versioned rack-LED image.
+4. Merge the release PR: tag `vX.Y.Z`, GitHub release.
 
 One-time setup: the workflow uses a GitHub App token (repository secrets `BOT_APP_ID` and
 `BOT_PRIVATE_KEY`, app installed on the repo), because PRs and tags created with the default

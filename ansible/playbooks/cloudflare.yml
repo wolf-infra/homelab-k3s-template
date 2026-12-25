@@ -1,5 +1,5 @@
-# Cloudflare Tunnel with OpenTofu (cloudflare/main.tf): the tunnel and which hosts it forwards to
-# Traefik, then its token into the cluster for cloudflared (kubernetes/apps/cloudflared.yaml).
+# Cloudflare Tunnel with OpenTofu (cloudflare/main.tf): the tunnel, the hosts it forwards to Traefik
+# and their DNS records, then its token into the cluster for cloudflared (kubernetes/apps/cloudflared.yaml).
 # Values come from vars.yml; the state lives in the etcd-backup bucket. cloudflare_api_token needs
 # Account > Cloudflare Tunnel > Edit on top of the DNS permissions cert-manager uses.
 #   make cloudflare            apply
@@ -50,7 +50,3 @@
       changed_when: "' created' in seeded.stdout or ' configured' in seeded.stdout"
       when: not ansible_check_mode
       no_log: true
-
-    - name: CNAME target for traefik-mesh-companion
-      ansible.builtin.debug:
-        msg: "CLOUDFLARE_TARGET_DOMAIN={{ tunnel.outputs.tunnel_target.value | default('(after apply)') }}"

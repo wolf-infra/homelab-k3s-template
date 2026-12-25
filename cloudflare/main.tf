@@ -1,6 +1,5 @@
-# Cloudflare Tunnel as code: the tunnel and its ingress rules (which hostnames it forwards to
-# Traefik). DNS is not here: traefik-mesh-companion creates the CNAMEs for Ingresses annotated
-# mesh.dns.external: "true". A host must be in public_hosts AND annotated to be reachable.
+# Cloudflare Tunnel as code: the tunnel, its ingress rules and a proxied CNAME for each host in
+# public_hosts. That list is the only switch: a host not in it gets no DNS and a 404 from the tunnel.
 # Values come from vars.yml through playbooks/cloudflare.yml (make cloudflare); don't run tofu by hand.
 
 terraform {
@@ -55,12 +54,25 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "lab" {
   }
 }
 
+data "cloudflare_zone" "domain" {
+  filter = { name = var.domain }
+}
+
+resource "cloudflare_dns_record" "public" {
+  for_each = toset(var.public_hosts)
+  zone_id  = data.cloudflare_zone.domain.zone_id
+  name     = "${each.value}.${var.domain}"
+  type     = "CNAME"
+  content  = "${cloudflare_zero_trust_tunnel_cloudflared.lab.id}.cfargotunnel.com"
+  proxied  = true
+  ttl      = 1 # automatic (required when proxied)
+  comment  = "managed-by: opentofu (homelab tunnel)"
+}
+
 data "cloudflare_zero_trust_tunnel_cloudflared_token" "lab" {
   account_id = var.account_id
   tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.lab.id
 }
-
-output "tunnel_target" { value = "${cloudflare_zero_trust_tunnel_cloudflared.lab.id}.cfargotunnel.com" }
 
 output "tunnel_token" {
   value     = data.cloudflare_zero_trust_tunnel_cloudflared_token.lab.token

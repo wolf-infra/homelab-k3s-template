@@ -68,38 +68,39 @@ it discovers `Ingress` and `IngressRoute` objects through the API server, with r
 It never touches certificates: cert-manager keeps owning TLS.
 
 Name resolution is already covered by the AdGuard wildcard rewrite plus the NetBird nameserver
-group above, so here TMC is mainly useful for **monitors** (Kuma/Gatus) and **Cloudflare Tunnel
-records**. To enable it:
+group above, and public DNS by `make cloudflare` (below), so here TMC is for **monitors**
+(Kuma/Gatus). To enable it:
 
 1. Copy `deploy/kubernetes/traefik-mesh-companion.yaml` from the TMC repo to
    `kubernetes/apps/traefik-mesh-companion.yaml` and add it to `kubernetes/apps/kustomization.yaml`.
-2. Put the tokens (`CLOUDFLARE_API_TOKEN`, `KUMA_URL`, `KUMA_USERNAME`, `KUMA_PASSWORD`, …) in a
+2. Put the tokens (`KUMA_URL`, `KUMA_USERNAME`, `KUMA_PASSWORD`, …) in a
    Secret named `traefik-mesh-companion` in `kubernetes/apps/traefik-mesh-companion.sops.yaml`.
    Flux decrypts it.
-3. Keep `INTERNAL_PROVIDER=none`, and set `EXTERNAL_PROVIDER=cloudflare` and/or
-   `MONITOR_PROVIDER=kuma`. Leave `DRY_RUN=true` for the first rollout and read the logs.
-4. Every host is internal by default. Publish one through the tunnel with the annotation
-   `mesh.dns.external: "true"` on its Ingress/IngressRoute. The tunnel's own ingress rules
-   still decide what is actually reachable.
+3. Set `INTERNAL_PROVIDER=none`, `EXTERNAL_PROVIDER=none` and `MONITOR_PROVIDER=kuma`. Leave
+   `DRY_RUN=true` for the first rollout and read the logs.
 
 ## Optional: publishing something to the internet
 
 Use the **Cloudflare Tunnel** for the specific hostnames you want public. `cloudflared` only
-connects out, so the router still needs no open ports. A host is public only when both gates
-say so:
-
-- it is listed in `public_hosts` (vars.yml): the tunnel forwards it to Traefik, everything
-  else gets a 404;
-- its Ingress has `mesh.dns.external: "true"`: traefik-mesh-companion creates the CNAME.
+connects out, so the router still needs no open ports. `public_hosts` (vars.yml) is the only
+switch: each listed name gets a proxied CNAME to the tunnel and a rule forwarding it to Traefik;
+anything else gets no DNS and a 404.
 
 To set it up:
 
-1. Give `cloudflare_api_token` the **Account > Cloudflare Tunnel > Edit** permission too, and
-   set `cloudflare_account_id`, `public_hosts` in vars.yml.
-2. `make cloudflare`: OpenTofu creates the tunnel and its rules (state in the backup bucket),
-   then puts its token in the `cloudflared` Secret. It prints the CNAME target for
-   `CLOUDFLARE_TARGET_DOMAIN`.
+1. Give `cloudflare_api_token` the **Account > Cloudflare One / Zero Trust > Cloudflare Tunnel >
+   Edit** permission (an account policy, next to its zone DNS permissions), and set
+   `cloudflare_account_id` and `public_hosts` in vars.yml.
+2. `make cloudflare`: OpenTofu creates the tunnel, its rules and the DNS records (state in the
+   backup bucket), then puts the tunnel token in the `cloudflared` Secret.
 3. Uncomment `cloudflared.yaml` in `kubernetes/apps/kustomization.yaml`.
 
 cloudflared talks HTTPS to Traefik with the requested host as SNI, so it gets and checks the
 same Let's Encrypt certificate a browser would.
+
+### The public status page
+
+`status.<domain>` is Uptime Kuma's public status page, for checking on the lab from a phone
+without the VPN. Its Ingress (`kubernetes/apps/uptime-kuma.yaml`) only passes the paths a status
+page uses; the dashboard, login and the admin socket stay on `kuma.<domain>`, which is not in
+`public_hosts`. In Kuma, create a status page and set its custom domain to `status.<domain>`.

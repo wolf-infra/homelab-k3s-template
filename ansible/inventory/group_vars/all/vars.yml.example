@@ -69,8 +69,8 @@ dhcp_reservations:
   - { name: gaming-pc, mac: "02:00:00:00:40:10", ip: 10.10.40.10 }
 
 # --- Public hosts (optional, Cloudflare Tunnel: make cloudflare) -----------------
-# Nothing is public by default. A host is reachable from the internet only when it is listed
-# here (the tunnel forwards it) AND its Ingress has mesh.dns.external: "true" (TMC adds the DNS).
+# Nothing is public by default. Each name listed gets a CNAME to the tunnel and is forwarded to
+# Traefik; everything else gets no DNS and a 404. status = Uptime Kuma's public status page.
 public_hosts: []                                 # names under domain, e.g. [status]
 cloudflare_account_id: ""                        # dashboard > account home; same ID as in an R2 endpoint
 cloudflare_tunnel_name: homelab

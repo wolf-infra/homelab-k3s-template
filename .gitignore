@@ -27,3 +27,5 @@ age.key
 *.3mf
 hardware/rack-led/controller/rack-led
 
+# OpenTofu working dir (state is remote, see netbird/main.tf)
+.terraform/

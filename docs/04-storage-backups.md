@@ -49,13 +49,10 @@ stuck pods so they restart elsewhere with their volume (`nodeDownPodDeletionPoli
 | etcd snapshots (compressed, last 5) | `s3://<bucket>/etcd/` | tens of MB |
 | `longhorn-offsite` volumes | `s3://<bucket>/longhorn/` | data + changes over the retention window |
 
-**Tripwire:** the `backup-guard` CronJob measures the whole bucket every day and reports to an
-Uptime Kuma **push monitor**. It turns DOWN above `backup_budget_gb` (9 by default), and Kuma
-also alerts if the daily report stops arriving. Going over isn't a disaster: R2 charges about
-US$0.015 per GB-month beyond the free 10 GB.
-
-Setup: in Uptime Kuma, create a **Push** monitor with a 25-hour heartbeat and put its URL in
-`backup_guard_push_url` in `secrets.sops.yml`.
+**Tripwire:** the `backup-guard` CronJob measures the whole bucket every day and fails above
+`backup_budget_gb` (9 by default). A failed job (over budget, or the check itself broken) fires
+`KubeJobFailed`, which Alertmanager sends to ntfy. Nothing to set up. Going over isn't a
+disaster: R2 charges about US$0.015 per GB-month beyond the free 10 GB.
 
 ## Restore drills (do one before you need it)
 

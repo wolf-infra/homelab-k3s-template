@@ -41,7 +41,6 @@ logs, rules, Alertmanager and Grafana. Estimated footprint: about **1–1.5 GB o
 ## Uptime Kuma
 
 - Its data is on `longhorn-offsite`, so the monitors and their history are backed up to R2.
-- It receives the **R2 backup budget** push monitor ([04](04-storage-backups.md)).
 - Once traefik-mesh-companion has its Kubernetes mode, monitors register themselves from
   Ingress annotations, the same way they did with Docker labels.
 

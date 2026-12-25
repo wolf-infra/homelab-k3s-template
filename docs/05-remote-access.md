@@ -35,6 +35,27 @@ Nothing on the router is exposed to the internet: no port forwards and no VPN li
      or its NetBird goes down, both move to the next node, usually within a minute, and move
      back when it returns.
 
+## NetBird and k3s share the firewall
+
+NetBird's default nftables backend writes rules that k3s's network policy controller
+(kube-router, through iptables-nft) can't parse: k3s crash-loops with `Parsing nftables rule
+failed` in `journalctl -u k3s`. `prepare.yml` and the reinstall's first boot therefore install
+`iptables` and set `NB_SKIP_NFTABLES_CHECK=true` in
+`/etc/systemd/system/netbird.service.d/10-iptables.conf` **before** NetBird first starts, so
+fresh nodes never hit this.
+
+A node that already runs NetBird on nftables keeps doing so until NetBird restarts. To switch it:
+
+1. Work from the **console or over the LAN** (SSH to its `10.10.20.x` address), never over
+   NetBird: the switch drops the node off NetBird until it reconnects, and if anything goes
+   wrong it stays off.
+2. Run `prepare.yml` against it, or create the drop-in by hand and `apt install iptables`.
+3. **Reboot** (`sudo systemctl reboot`). Nothing persists NetBird's nftables tables, so the node
+   comes back clean and NetBird and k3s start on iptables. Don't restart NetBird in place and
+   don't delete `table ip netbird`/`table ip6 netbird` or any other rules by hand.
+4. Check: `systemctl show k3s -p NRestarts` stays at 0, `netbird status` says
+   `Management: Connected`, and `sudo nft list tables` has no `netbird` table.
+
 ## Gaming PC
 
 Install NetBird on the PC itself. Moonlight/Sunshine then works remotely over the mesh, and

@@ -35,6 +35,9 @@ metadata:
   namespace: whoami
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt
+    # The status page's "Cluster" check: Traefik's LoadBalancer IP -> a running pod, end to end.
+    mesh.kuma.enable: "true"
+    mesh.kuma.name: Cluster
 spec:
   tls: [{ hosts: ["whoami.${DOMAIN}"], secretName: whoami-tls }]
   rules:

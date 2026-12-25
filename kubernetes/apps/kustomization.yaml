@@ -6,5 +6,6 @@ resources:
   - homepage.yaml
   - adguard.yaml
   - whoami.yaml
+  # - traefik-mesh-companion.yaml   # enable after kuma_admin_password + `make bootstrap`
   # - cloudflared.yaml   # enable after `make cloudflare` (docs/05-remote-access.md)
   # - rack-led.yaml   # enable once the controller image is published (hardware/rack-led/README.md)

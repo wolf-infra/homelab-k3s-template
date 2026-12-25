@@ -68,6 +68,22 @@ stringData:
   BUCKET: {{ s3_bucket | to_json }}
   BUDGET_GB: {{ backup_budget_gb | default(9) | string | to_json }}
 ---
+{% if kuma_admin_password | default('') | length > 0 %}
+# Uptime Kuma's admin, for traefik-mesh-companion (which also creates it on a fresh Kuma).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: traefik-mesh-companion
+  labels: { pod-security.kubernetes.io/enforce: restricted }
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: traefik-mesh-companion, namespace: traefik-mesh-companion }
+stringData:
+  KUMA_USERNAME: {{ admin_user | to_json }}
+  KUMA_PASSWORD: {{ kuma_admin_password | to_json }}
+---
+{% endif %}
 # Every ${VAR} under kubernetes/ is substituted from here by Flux.
 apiVersion: v1
 kind: ConfigMap

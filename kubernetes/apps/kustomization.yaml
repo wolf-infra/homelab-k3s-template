@@ -6,4 +6,5 @@ resources:
   - homepage.yaml
   - adguard.yaml
   - whoami.yaml
+  # - cloudflared.yaml   # enable after `make cloudflare` (docs/05-remote-access.md)
   # - rack-led.yaml   # enable once the controller image is published (hardware/rack-led/README.md)

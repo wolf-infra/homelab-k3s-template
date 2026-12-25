@@ -84,5 +84,22 @@ records**. To enable it:
 
 ## Optional: publishing something to the internet
 
-Use a **Cloudflare Tunnel** (`cloudflared` deployment) for the specific hostnames you want
-public. The router still needs no open ports.
+Use the **Cloudflare Tunnel** for the specific hostnames you want public. `cloudflared` only
+connects out, so the router still needs no open ports. A host is public only when both gates
+say so:
+
+- it is listed in `public_hosts` (vars.yml): the tunnel forwards it to Traefik, everything
+  else gets a 404;
+- its Ingress has `mesh.dns.external: "true"`: traefik-mesh-companion creates the CNAME.
+
+To set it up:
+
+1. Give `cloudflare_api_token` the **Account > Cloudflare Tunnel > Edit** permission too, and
+   set `cloudflare_account_id`, `public_hosts` in vars.yml.
+2. `make cloudflare`: OpenTofu creates the tunnel and its rules (state in the backup bucket),
+   then puts its token in the `cloudflared` Secret. It prints the CNAME target for
+   `CLOUDFLARE_TARGET_DOMAIN`.
+3. Uncomment `cloudflared.yaml` in `kubernetes/apps/kustomization.yaml`.
+
+cloudflared talks HTTPS to Traefik with the requested host as SNI, so it gets and checks the
+same Let's Encrypt certificate a browser would.

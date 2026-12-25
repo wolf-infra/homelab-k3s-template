@@ -30,6 +30,9 @@ reinstall: key ## WIPE + reinstall one node over SSH, no USB/screen (NODE=k3s-sr
 netbird: key ## Apply NetBird networks, policies and DNS with OpenTofu (CHECK=1 = plan only)
 	$(ANSIBLE) ansible-playbook playbooks/netbird.yml $(if $(CHECK),--check --diff)
 
+cloudflare: key ## Apply the Cloudflare Tunnel with OpenTofu + its token for cloudflared (CHECK=1 = plan only)
+	$(ANSIBLE) ansible-playbook playbooks/cloudflare.yml $(if $(CHECK),--check --diff)
+
 bootstrap: key ## Re-seed secrets + cluster-settings (after editing vars/secrets)
 	$(ANSIBLE) ansible-playbook playbooks/bootstrap.yml
 

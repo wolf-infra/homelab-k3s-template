@@ -68,6 +68,13 @@ dhcp_reservations:
   - { name: switch,    mac: "02:00:00:00:99:02", ip: 10.10.99.2 }
   - { name: gaming-pc, mac: "02:00:00:00:40:10", ip: 10.10.40.10 }
 
+# --- Public hosts (optional, Cloudflare Tunnel: make cloudflare) -----------------
+# Nothing is public by default. A host is reachable from the internet only when it is listed
+# here (the tunnel forwards it) AND its Ingress has mesh.dns.external: "true" (TMC adds the DNS).
+public_hosts: []                                 # names under domain, e.g. [status]
+cloudflare_account_id: ""                        # dashboard > account home; same ID as in an R2 endpoint
+cloudflare_tunnel_name: homelab
+
 # --- Wi-Fi ----------------------------------------------------------------------
 # Copy each radio's `path` and `band` from the stock /etc/config/wireless on YOUR router, or use
 # `macaddr` (OpenWrt 24.10; 25.12's wifi-scripts ignore it). On MT7621 boards a card that misses a

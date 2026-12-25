@@ -72,10 +72,12 @@ jobs:
           python3 -c "import yaml; d=[x for x in yaml.safe_load_all(open('bootstrap.rendered.yaml')) if x and x['metadata']['name']=='alertmanager-config'][0]; open('am.yaml','w').write(d['stringData']['alertmanager.yaml'])"
           "$RUNNER_TEMP/amtool" check-config am.yaml
 
-  netbird:
+  tofu:
     runs-on: ubuntu-latest
+    strategy:
+      matrix: { dir: [netbird, cloudflare] }
     defaults:
-      run: { working-directory: netbird }
+      run: { working-directory: "${{ matrix.dir }}" }
     steps:
       - uses: actions/checkout@v7
       - uses: opentofu/setup-opentofu@v2

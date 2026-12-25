@@ -14,7 +14,7 @@ stream=$({
   for d in kubernetes/infrastructure/controllers kubernetes/infrastructure/configs kubernetes/apps; do
     kubectl kustomize "$d"; echo '---'
   done
-  for f in kubernetes/flux/*.yaml kubernetes/apps/rack-led.yaml; do cat "$f"; echo '---'; done
+  for f in kubernetes/flux/*.yaml kubernetes/apps/rack-led.yaml kubernetes/apps/cloudflared.yaml; do cat "$f"; echo '---'; done
 } | envsubst "$vars")
 
 validate() {

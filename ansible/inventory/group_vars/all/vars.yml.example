@@ -61,14 +61,21 @@ dhcp_reservations:
   - { name: gaming-pc, mac: "02:00:00:00:40:10", ip: 10.10.40.10 }
 
 # --- Wi-Fi ----------------------------------------------------------------------
-# Copy each radio's `path` and `band` from the stock /etc/config/wireless on YOUR router, or use
-# `macaddr` (OpenWrt 24.10; 25.12's wifi-scripts ignore it). On MT7621 boards a card that misses a
-# boot renumbers the other card's path: list that card once per path (radio0 + radio2, same band),
+# wifi_radios: auto (recommended) renders openwrt/wireless.sh instead of a wireless file. Run it on
+# the router: it keeps the router's own radio sections (paths and channels as that OpenWrt release
+# detected them) and attaches our SSIDs to whichever radio has the 2g / 5g band, so it survives
+# release upgrades and MT7621 PCIe path renumbering. See docs/02-network.md.
+#
+# Explicit mode (full control of channel/htmode): replace `auto` with one entry per radio, copying
+# `path` and `band` from the stock /etc/config/wireless on YOUR router, or use `macaddr`
+# (OpenWrt 24.10; 25.12's wifi-scripts ignore it). On MT7621 boards a card that misses a boot
+# renumbers the other card's path: list that card once per path (radio0 + radio2, same band),
 # only the one that exists comes up.
+#   wifi_radios:
+#     radio0: { band: 5g, channel: 36, htmode: VHT80, path: "REPLACE/with/stock/radio0/path" }
+#     radio1: { band: 2g, channel: 1,  htmode: HT20,  path: "REPLACE/with/stock/radio1/path" }
 wifi_country: CA
-wifi_radios:
-  radio0: { band: 5g, channel: 36, htmode: VHT80, path: "REPLACE/with/stock/radio0/path" }
-  radio1: { band: 2g, channel: 1,  htmode: HT20,  path: "REPLACE/with/stock/radio1/path" }
+wifi_radios: auto
 wifi_ssids:
   trusted: HomeLab
   iot: HomeLab-IoT

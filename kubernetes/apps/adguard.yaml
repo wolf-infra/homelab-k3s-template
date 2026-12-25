@@ -75,6 +75,7 @@ metadata:
     gethomepage.dev/name: AdGuard Home
     gethomepage.dev/group: Network
     gethomepage.dev/icon: adguard-home.png
+    gethomepage.dev/pod-selector: app=adguard
 spec:
   tls: [{ hosts: ["adguard.${DOMAIN}"], secretName: adguard-tls }]
   rules:

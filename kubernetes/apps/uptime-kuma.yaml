@@ -57,6 +57,7 @@ metadata:
     gethomepage.dev/name: Uptime Kuma
     gethomepage.dev/group: Observability
     gethomepage.dev/icon: uptime-kuma.png
+    gethomepage.dev/pod-selector: app=uptime-kuma
 spec:
   tls: [{ hosts: ["kuma.${DOMAIN}"], secretName: uptime-kuma-tls }]
   rules:

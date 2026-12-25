@@ -12,7 +12,9 @@ Nothing on the router is exposed to the internet: no port forwards and no VPN li
 3. Create a **service user** with the **Network Admin** role, give it an access token and put
    that in `secrets.sops.yml` as `netbird_api_token`. It stays on your machine, never in the
    cluster.
-4. Run `make netbird` (`make netbird CHECK=1` shows the plan first). OpenTofu applies
+4. Run `make netbird` (`make netbird CHECK=1` shows the plan first), **before** `site.yml` if
+   you manage the nodes over NetBird: its last step runs `kubectl` from your machine against the
+   first server's LAN address. OpenTofu applies
    `netbird/main.tf` with the official provider, values from `vars.yml`, state in the
    etcd-backup bucket (`netbird/terraform.tfstate`). It manages only these objects:
 
@@ -29,7 +31,10 @@ Nothing on the router is exposed to the internet: no port forwards and no VPN li
      `ssh <node>` by NetBird name works from anywhere, peer to peer, without a routing peer. No nodes-to-nodes policy: the cluster talks over
      the LAN, and without one a leaked setup key enrolls a machine that can reach nothing.
    - **DNS:** a nameserver group that sends `your-domain` to AdGuard (`adguard_ip`), so service
-     names resolve the same way remotely as on the LAN.
+     names resolve the same way remotely as on the LAN. And DNS management is off for the
+     nodes' group: NetBird would otherwise rewrite their `resolv.conf` with its peer domain as
+     search domain, which pods inherit (`ndots:5`), so external names like `api.cloudflare.com`
+     could resolve to Traefik through a wildcard rewrite.
 
    Manage nodes from outside the LAN with `ansible_host` set to their NetBird name and their LAN
    address in `lan_ip` (see `hosts.yml.example`).
@@ -54,6 +59,27 @@ Side effect: NetBird's port rules don't apply to the LoadBalancer IPs. Remove it
   clients pick the same node (lowest metric among connected peers). When that node or its
   NetBird goes down, both move to the next node, usually within a minute, and move back when it
   returns.
+
+## NetBird and k3s share the firewall
+
+NetBird's default nftables backend writes rules that k3s's network policy controller
+(kube-router, through iptables-nft) can't parse: k3s crash-loops with `Parsing nftables rule
+failed` in `journalctl -u k3s`. `prepare.yml` and the reinstall's first boot therefore install
+`iptables` and set `NB_SKIP_NFTABLES_CHECK=true` in
+`/etc/systemd/system/netbird.service.d/10-iptables.conf` **before** NetBird first starts, so
+fresh nodes never hit this.
+
+A node that already runs NetBird on nftables keeps doing so until NetBird restarts. To switch it:
+
+1. Work from the **console or over the LAN** (SSH to its `10.10.20.x` address), never over
+   NetBird: the switch drops the node off NetBird until it reconnects, and if anything goes
+   wrong it stays off.
+2. Run `prepare.yml` against it, or create the drop-in by hand and `apt install iptables`.
+3. **Reboot** (`sudo systemctl reboot`). Nothing persists NetBird's nftables tables, so the node
+   comes back clean and NetBird and k3s start on iptables. Don't restart NetBird in place and
+   don't delete `table ip netbird`/`table ip6 netbird` or any other rules by hand.
+4. Check: `systemctl show k3s -p NRestarts` stays at 0, `netbird status` says
+   `Management: Connected`, and `sudo nft list tables` has no `netbird` table.
 
 ## Gaming PC
 

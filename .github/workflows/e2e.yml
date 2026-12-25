@@ -1,7 +1,7 @@
-# End-to-end test in a VM (about 8 minutes): unattended Debian install with the real preseed,
+# End-to-end test in a VM (about 11 minutes): unattended Debian install with the real preseed,
 # then the real Ansible node setup and K3s install, on one UEFI node with a 256 GB disk.
 # Runs on the release PR (so every release is tested) and on demand from the Actions tab.
-# Not covered: NetBird, the router/VLANs, multi-node etcd and Longhorn replication.
+# Not covered: NetBird (only that k3s stays up), the router/VLANs, multi-node etcd, Longhorn.
 name: e2e
 
 on:
@@ -35,7 +35,7 @@ jobs:
               ../bare-metal/preseed.cfg.example > preseed.cfg
           # Firmware NVRAM is throwaway in CI: also install GRUB to the removable EFI path.
           echo 'd-i grub-installer/force-efi-extra-removable boolean true' >> preseed.cfg
-          ! grep -q __RUNNER preseed.cfg
+          if grep -qE '__RUNNER_(USER|SSH_KEY|PASSWORD_HASH)__' preseed.cfg; then echo 'unreplaced placeholder'; exit 1; fi
           curl -fsSLO "$DI/linux" && curl -fsSLO "$DI/initrd.gz"
           # Same trick as playbooks/reinstall.yml: preseed.cfg in the initrd root.
           gunzip -c initrd.gz > initrd && echo preseed.cfg | cpio --quiet -H newc -o -A -F initrd && gzip -f initrd
@@ -105,7 +105,7 @@ jobs:
           admin_user: e2e-admin
           admin_password_hash: "!"
           netbird_mgmt_peers: []
-          k3s_config:
+          k3s_settings:
             disable: [traefik, servicelb, local-storage]
             embedded-registry: true
             secrets-encryption: true
@@ -134,9 +134,19 @@ jobs:
           kubectl get nodes -o wide
           kubectl get --raw /readyz
           kubectl -n kube-system wait --for=condition=Available deploy --all --timeout=5m
-          # Disabled components must stay off.
-          ! kubectl get storageclass local-path 2>/dev/null
-          ! kubectl -n kube-system get deploy traefik 2>/dev/null
+
+      # A firewall clash (e.g. NetBird's nftables rules vs kube-router) makes k3s crash-loop
+      # minutes after it looked healthy. NetBird isn't in CI, but k3s must not restart at all.
+      - name: K3s stays up (no restarts after 3 minutes)
+        run: |
+          sleep 180
+          n=$($SSH 'systemctl show k3s -p NRestarts --value')
+          $SSH 'systemctl is-active k3s'
+          [ "$n" = 0 ] || { $SSH 'sudo journalctl -u k3s --no-pager | grep -iE "panic|fatal|error" | tail -50'; echo "k3s restarted $n times"; exit 1; }
+          export PATH="$RUNNER_TEMP:$PATH" KUBECONFIG=e2e/kubeconfig
+          # Disabled components must stay off. (`! cmd` wouldn't fail the step: bash -e ignores it.)
+          if kubectl get storageclass local-path 2>/dev/null || kubectl -n kube-system get deploy traefik 2>/dev/null \
+             || kubectl -n kube-system get ds -o name | grep -q svclb; then echo "a disabled component is on"; exit 1; fi
 
       - name: Upload VM logs
         if: failure()

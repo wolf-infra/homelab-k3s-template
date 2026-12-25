@@ -26,7 +26,7 @@ spec:
     spec:
       containers:
         - name: adguard
-          image: adguard/adguardhome:v1.0.2
+          image: adguard/adguardhome:v1.0.3
           env: [{ name: TZ, value: "${TIMEZONE}" }]
           ports:
             - { name: dns-udp, containerPort: 53, protocol: UDP }

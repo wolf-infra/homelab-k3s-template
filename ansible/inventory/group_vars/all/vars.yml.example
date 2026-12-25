@@ -69,6 +69,13 @@ dhcp_reservations:
   - { name: switch,    mac: "02:00:00:00:99:02", ip: 10.10.99.2 }
   - { name: gaming-pc, mac: "02:00:00:00:40:10", ip: 10.10.40.10 }
 
+# --- Public hosts (optional, Cloudflare Tunnel: make cloudflare) -----------------
+# Nothing is public by default. Each name listed gets a CNAME to the tunnel and is forwarded to
+# Traefik; everything else gets no DNS and a 404. status = Uptime Kuma's public status page.
+public_hosts: []                                 # names under domain, e.g. [status]
+cloudflare_account_id: ""                        # dashboard > account home; same ID as in an R2 endpoint
+cloudflare_tunnel_name: homelab
+
 # --- Wi-Fi ----------------------------------------------------------------------
 # wifi_radios: auto (recommended) renders openwrt/wireless.sh instead of a wireless file. Run it on
 # the router: it keeps the router's own radio sections (paths and channels as that OpenWrt release

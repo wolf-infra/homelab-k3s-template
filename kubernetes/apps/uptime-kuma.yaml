@@ -67,3 +67,30 @@ spec:
           - path: /
             pathType: Prefix
             backend: { service: { name: uptime-kuma, port: { number: 80 } } }
+---
+# Public status page (status.${DOMAIN}, published through the Cloudflare Tunnel when "status" is in
+# public_hosts). Only what a status page uses gets through; the dashboard, login, /metrics and the
+# admin socket (/socket.io) 404 here and stay on kuma.${DOMAIN}. Paths from Kuma 2.5's routers.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: uptime-kuma-status
+  namespace: uptime-kuma
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  tls: [{ hosts: ["status.${DOMAIN}"], secretName: uptime-kuma-status-tls }]
+  rules:
+    - host: status.${DOMAIN}
+      http:
+        paths:
+          - { path: /, pathType: Exact, backend: { service: { name: uptime-kuma, port: { number: 80 } } } }   # the page for this domain
+          - { path: /status, pathType: Prefix, backend: { service: { name: uptime-kuma, port: { number: 80 } } } }
+          - { path: /api/status-page, pathType: Prefix, backend: { service: { name: uptime-kuma, port: { number: 80 } } } }
+          - { path: /api/entry-page, pathType: Exact, backend: { service: { name: uptime-kuma, port: { number: 80 } } } }
+          - { path: /api/badge, pathType: Prefix, backend: { service: { name: uptime-kuma, port: { number: 80 } } } }
+          - { path: /assets, pathType: Prefix, backend: { service: { name: uptime-kuma, port: { number: 80 } } } }
+          - { path: /upload, pathType: Prefix, backend: { service: { name: uptime-kuma, port: { number: 80 } } } }   # logo
+          - { path: /favicon.ico, pathType: Exact, backend: { service: { name: uptime-kuma, port: { number: 80 } } } }
+          - { path: /icon.svg, pathType: Exact, backend: { service: { name: uptime-kuma, port: { number: 80 } } } }
+          - { path: /apple-touch-icon.png, pathType: Exact, backend: { service: { name: uptime-kuma, port: { number: 80 } } } }

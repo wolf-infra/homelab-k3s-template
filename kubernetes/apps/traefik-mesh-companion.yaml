@@ -1,0 +1,72 @@
+# traefik-mesh-companion (TMC): creates an Uptime Kuma monitor for each Ingress annotated
+# mesh.kuma.enable: "true", and puts them on the public status page (status.${DOMAIN}).
+# A monitor that must stay off that page gets mesh.kuma.hide_status: "true".
+# DNS is not its job here: AdGuard answers internal names, `make cloudflare` the public ones.
+# Credentials: Secret traefik-mesh-companion, seeded by `make bootstrap` from kuma_admin_password.
+# On a fresh Kuma it creates the admin account (KUMA_AUTOSETUP), so a rebuild needs no clicks.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: traefik-mesh-companion
+  labels: { pod-security.kubernetes.io/enforce: restricted }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: traefik-mesh-companion, namespace: traefik-mesh-companion }
+---
+# Read-only, and only the two kinds it discovers.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: traefik-mesh-companion }
+rules:
+  - { apiGroups: [networking.k8s.io], resources: [ingresses], verbs: [get, list, watch] }
+  - { apiGroups: [traefik.io], resources: [ingressroutes], verbs: [get, list, watch] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: traefik-mesh-companion }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: traefik-mesh-companion }
+subjects: [{ kind: ServiceAccount, name: traefik-mesh-companion, namespace: traefik-mesh-companion }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: traefik-mesh-companion, namespace: traefik-mesh-companion }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }   # one writer to Kuma at a time
+  selector: { matchLabels: { app: traefik-mesh-companion } }
+  template:
+    metadata: { labels: { app: traefik-mesh-companion } }
+    spec:
+      serviceAccountName: traefik-mesh-companion
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: companion
+          image: ghcr.io/wolf-infra/traefik-mesh-companion:2.0.0
+          env:
+            - { name: WATCHER, value: kubernetes }
+            - { name: DRY_RUN, value: "false" }
+            - { name: INTERNAL_PROVIDER, value: none }
+            - { name: EXTERNAL_PROVIDER, value: none }
+            - { name: MONITOR_PROVIDER, value: kuma }
+            - { name: KUMA_URL, value: http://uptime-kuma.uptime-kuma.svc.cluster.local }
+            - { name: KUMA_AUTOSETUP, value: "true" }
+            - { name: KUMA_AUTO_ENABLE, value: "false" }   # only Ingresses annotated mesh.kuma.enable
+            - { name: KUMA_GLOBAL_STATUS_PAGE, value: status }
+            - { name: KUMA_GLOBAL_STATUS_PAGE_DOMAIN, value: "status.${DOMAIN}" }
+          envFrom: [{ secretRef: { name: traefik-mesh-companion } }]   # KUMA_USERNAME, KUMA_PASSWORD
+          readinessProbe:
+            exec: { command: [/companion, -health] }
+            periodSeconds: 30
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 5m, memory: 16Mi }
+            limits: { memory: 64Mi }

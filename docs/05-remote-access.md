@@ -9,31 +9,77 @@ Nothing on the router is exposed to the internet: no port forwards and no VPN li
 2. Create a reusable **setup key** that auto-assigns a group for the nodes (`homelab-nodes`
    below; any name works, e.g. an existing `Servers` group), and put it in `secrets.sops.yml`
    as `netbird_setup_key`. `site.yml` joins every node, and a reinstall rejoins on first boot.
-3. **Network route:** `10.10.20.0/24` with routing peer group `homelab-nodes`. Every node can
-   route, so losing one doesn't cut access.
-4. **DNS:** add a nameserver group that sends `your-domain` to `10.10.20.53` (AdGuard), so
-   service names resolve the same way remotely as on the LAN.
-5. **Access policy:** allow only your own devices to reach `homelab-nodes`, on TCP 22, 80, 443
-   and 6443, plus UDP/TCP 53 for the DNS above. The rule also covers the routed subnets.
-   Don't add a nodes-to-nodes policy: the cluster talks over the LAN, and without one a leaked
-   setup key enrolls a machine that can reach nothing.
+3. Create a **service user** with the **Network Admin** role, give it an access token and put
+   that in `secrets.sops.yml` as `netbird_api_token`. It stays on your machine, never in the
+   cluster.
+4. Run `make netbird` (`make netbird CHECK=1` shows the plan first), **before** `site.yml` if
+   you manage the nodes over NetBird: its last step runs `kubectl` from your machine against the
+   first server's LAN address. OpenTofu applies
+   `netbird/main.tf` with the official provider, values from `vars.yml`, state in the
+   etcd-backup bucket (`netbird/terraform.tfstate`). It manages only these objects:
+
+   - **Servers LAN** network: `10.10.20.0/24` plus the pod network (`k3s_pod_cidr`), with
+     every server as a routing peer (metric 100, 200, ... in inventory order), so losing one
+     doesn't cut access. A server that hasn't joined NetBird yet is picked up on the next run.
+   - **Mgmt** network (switch and router admin): `10.10.99.0/24` with **masquerade off**, the
+     `netbird_mgmt_peers` as routing peers, metric 1, 2, 3 in the same order. The switch UI
+     (`10.10.99.2`) and LuCI/SSH on the router then work remotely.
+   - **Policies:** your own devices (`netbird_managers_group`, a group you create) reach the
+     servers on TCP `netbird_admin_ports` (22, 80, 443, 6443), the Traefik pod ports and
+     UDP/TCP 53, and Mgmt on TCP 22/80/443. They also reach the nodes themselves
+     (`netbird_servers_group`, the setup key's group) on `netbird_admin_ports` plus ping, so
+     `ssh <node>` by NetBird name works from anywhere, peer to peer, without a routing peer. No nodes-to-nodes policy: the cluster talks over
+     the LAN, and without one a leaked setup key enrolls a machine that can reach nothing.
+   - **DNS:** a nameserver group that sends `your-domain` to AdGuard (`adguard_ip`), so service
+     names resolve the same way remotely as on the LAN. And DNS management is off for the
+     nodes' group: NetBird would otherwise rewrite their `resolv.conf` with its peer domain as
+     search domain, which pods inherit (`ndots:5`), so external names like `api.cloudflare.com`
+     could resolve to Traefik through a wildcard rewrite.
+
    Manage nodes from outside the LAN with `ansible_host` set to their NetBird name and their LAN
    address in `lan_ip` (see `hosts.yml.example`).
-6. **Switch and router admin (Mgmt VLAN):** add a network route `10.10.99.0/24` with
-   **Masquerade off**, distributed only to your own devices. Add each node from
-   `netbird_mgmt_peers` as its own routing peer (*Add Peer* in the High Availability column,
-   not the group), with metric 1, 2, 3 in the same order. The switch UI (`10.10.99.2`) and
-   LuCI/SSH on the router then work remotely.
 
-   - **Why masquerade off:** the router sees NetBird's own addresses (`100.64.0.0/10`) and its
-     firewall lets only that range into Mgmt, on ports 22/80/443. Ordinary node and pod
-     traffic comes from `10.10.20.x` and stays blocked, so a compromised container still
-     can't reach the admin pages.
-   - **Failover:** replies need a way back, so the router routes `100.64.0.0/10` to a floating
-     IP (`netbird_mgmt_vip`) that keepalived keeps on the first healthy node in the list.
-     NetBird clients pick the same node (lowest metric among connected peers). When that node
-     or its NetBird goes down, both move to the next node, usually within a minute, and move
-     back when it returns.
+### Why the pod network and the LoadBalancer fix
+
+A LoadBalancer IP (Traefik, AdGuard) is DNAT-ed to a pod on the routing peer, and NetBird filters
+after that, so the pod network is a resource too. NetBird's forward guard also drops that DNAT-ed
+traffic ([netbird#6022](https://github.com/netbirdio/netbird/issues/6022)): `prepare.yml`
+installs `netbird-lb-fix.service`, a small nft table that re-marks it for the MetalLB IPs only.
+Side effect: NetBird's port rules don't apply to the LoadBalancer IPs. Remove it once
+[netbird#6802](https://github.com/netbirdio/netbird/pull/6802) ships.
+
+### Mgmt: masquerade and failover
+
+- **Why masquerade off:** the router sees NetBird's own addresses (`100.64.0.0/10`) and its
+  firewall lets only that range into Mgmt, on ports 22/80/443. Ordinary node and pod traffic
+  comes from `10.10.20.x` and stays blocked, so a compromised container still can't reach the
+  admin pages.
+- **Failover:** replies need a way back, so the router routes `100.64.0.0/10` to a floating IP
+  (`netbird_mgmt_vip`) that keepalived keeps on the first healthy node in the list. NetBird
+  clients pick the same node (lowest metric among connected peers). When that node or its
+  NetBird goes down, both move to the next node, usually within a minute, and move back when it
+  returns.
+
+## NetBird and k3s share the firewall
+
+NetBird's default nftables backend writes rules that k3s's network policy controller
+(kube-router, through iptables-nft) can't parse: k3s crash-loops with `Parsing nftables rule
+failed` in `journalctl -u k3s`. `prepare.yml` and the reinstall's first boot therefore install
+`iptables` and set `NB_SKIP_NFTABLES_CHECK=true` in
+`/etc/systemd/system/netbird.service.d/10-iptables.conf` **before** NetBird first starts, so
+fresh nodes never hit this.
+
+A node that already runs NetBird on nftables keeps doing so until NetBird restarts. To switch it:
+
+1. Work from the **console or over the LAN** (SSH to its `10.10.20.x` address), never over
+   NetBird: the switch drops the node off NetBird until it reconnects, and if anything goes
+   wrong it stays off.
+2. Run `prepare.yml` against it, or create the drop-in by hand and `apt install iptables`.
+3. **Reboot** (`sudo systemctl reboot`). Nothing persists NetBird's nftables tables, so the node
+   comes back clean and NetBird and k3s start on iptables. Don't restart NetBird in place and
+   don't delete `table ip netbird`/`table ip6 netbird` or any other rules by hand.
+4. Check: `systemctl show k3s -p NRestarts` stays at 0, `netbird status` says
+   `Management: Connected`, and `sudo nft list tables` has no `netbird` table.
 
 ## Gaming PC
 

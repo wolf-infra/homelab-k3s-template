@@ -26,3 +26,5 @@ age.key
 *.stl
 *.3mf
 
+# OpenTofu working dir (state is remote, see netbird/main.tf)
+.terraform/

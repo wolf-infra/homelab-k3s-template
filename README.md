@@ -60,7 +60,7 @@ docs/          step-by-step guides, in order
 4. **Network:** [docs/02-network.md](docs/02-network.md): render and apply the OpenWrt config, then configure the switch.
 5. **Cluster:** [docs/03-cluster.md](docs/03-cluster.md): `cd ansible && ansible-galaxy install -r requirements.yml && ansible-playbook playbooks/site.yml`.
 6. **Commit your live config** in the private repo (it is gitignored on purpose):
-   `git add -f ansible/inventory/hosts.yml ansible/inventory/group_vars/all/{vars,secrets.sops}.yml`,
+   `git add -f .sops.yaml ansible/inventory/hosts.yml ansible/inventory/group_vars/all/{vars,secrets.sops}.yml`,
    then push. Flux syncs from it.
 
 ## Guides

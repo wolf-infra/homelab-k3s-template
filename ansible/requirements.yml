@@ -1,6 +1,8 @@
 collections:
   - name: ansible.posix
     version: 2.2.2
+  - name: community.general     # terraform module (make netbird)
+    version: 13.5.0
   - name: community.sops
     version: 2.5.2
   - name: https://github.com/k3s-io/k3s-ansible.git

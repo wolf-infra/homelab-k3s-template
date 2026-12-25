@@ -11,6 +11,7 @@ timezone: America/Toronto
 runner_user: ansible                             # Ansible's login: key only, passwordless sudo
 runner_ssh_key: "ssh-ed25519 AAAA_REPLACE ansible@homelab"   # its own key (1Password SSH agent, approve each use)
 runner_ssh_from: "100.64.0.0/10,10.10.10.0/24"   # where that key works: NetBird + Trusted; "" = anywhere
+                                                 # (match your vlans: a run from a source not listed is locked out)
 admin_user: admin                                # you: rename freely
 admin_ssh_keys:
   - "ssh-ed25519 AAAA_REPLACE you@laptop"
@@ -53,6 +54,15 @@ adguard_ip: 10.10.20.53                          # outside the DHCP pool, added 
 netbird_mgmt_peers: [k3s-srv-01, k3s-srv-02, k3s-srv-03]
 netbird_mgmt_vip: 10.10.20.10                    # floating IP, outside DHCP and node reservations
 netbird_overlay: 100.64.0.0/10                   # NetBird's address range (CGNAT)
+# make netbird applies these with OpenTofu (netbird/main.tf, token: netbird_api_token):
+netbird_network: Servers LAN                     # NetBird network to the Servers VLAN + pods
+netbird_lab_group: homelab-lan                   # group put on its resources (policy target)
+netbird_managers_group: Managers                 # your own devices
+netbird_servers_group: homelab-nodes             # the setup key's auto-assigned group (the nodes)
+netbird_admin_ports: [22, 80, 443, 6443]         # what Managers may reach (DNS 53 is added)
+k3s_pod_cidr: 10.42.0.0/16                       # K3s default cluster-cidr
+netbird_pod_ports: [8000, 8443]                  # Traefik's ports inside its pod: a LoadBalancer IP is
+                                                 # redirected to them, and NetBird filters after that
 
 # Non-cluster reservations (k3s nodes come from hosts.yml automatically).
 dhcp_reservations:
@@ -60,14 +70,21 @@ dhcp_reservations:
   - { name: gaming-pc, mac: "02:00:00:00:40:10", ip: 10.10.40.10 }
 
 # --- Wi-Fi ----------------------------------------------------------------------
-# Copy each radio's `path` and `band` from the stock /etc/config/wireless on YOUR router, or use
-# `macaddr` (OpenWrt 24.10; 25.12's wifi-scripts ignore it). On MT7621 boards a card that misses a
-# boot renumbers the other card's path: list that card once per path (radio0 + radio2, same band),
+# wifi_radios: auto (recommended) renders openwrt/wireless.sh instead of a wireless file. Run it on
+# the router: it keeps the router's own radio sections (paths and channels as that OpenWrt release
+# detected them) and attaches our SSIDs to whichever radio has the 2g / 5g band, so it survives
+# release upgrades and MT7621 PCIe path renumbering. See docs/02-network.md.
+#
+# Explicit mode (full control of channel/htmode): replace `auto` with one entry per radio, copying
+# `path` and `band` from the stock /etc/config/wireless on YOUR router, or use `macaddr`
+# (OpenWrt 24.10; 25.12's wifi-scripts ignore it). On MT7621 boards a card that misses a boot
+# renumbers the other card's path: list that card once per path (radio0 + radio2, same band),
 # only the one that exists comes up.
+#   wifi_radios:
+#     radio0: { band: 5g, channel: 36, htmode: VHT80, path: "REPLACE/with/stock/radio0/path" }
+#     radio1: { band: 2g, channel: 1,  htmode: HT20,  path: "REPLACE/with/stock/radio1/path" }
 wifi_country: CA
-wifi_radios:
-  radio0: { band: 5g, channel: 36, htmode: VHT80, path: "REPLACE/with/stock/radio0/path" }
-  radio1: { band: 2g, channel: 1,  htmode: HT20,  path: "REPLACE/with/stock/radio1/path" }
+wifi_radios: auto
 wifi_ssids:
   trusted: HomeLab
   iot: HomeLab-IoT

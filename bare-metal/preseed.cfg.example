@@ -6,6 +6,9 @@
 d-i debian-installer/locale string en_CA.UTF-8
 d-i keyboard-configuration/xkb-keymap select us
 d-i netcfg/choose_interface select auto
+# Intel I219 NICs (HP G3/G4) take a few seconds to get link; the 3 s default gives up first.
+d-i netcfg/link_wait_timeout string 15
+d-i netcfg/dhcp_timeout string 60
 d-i netcfg/get_hostname string debian
 d-i netcfg/get_domain string lan
 d-i mirror/country string manual
@@ -28,6 +31,10 @@ d-i clock-setup/ntp boolean true
 #   root      64 GB  -> / (OS, container images, etcd, logs)
 #   longhorn  rest   -> /var/lib/longhorn (Longhorn's default data path)
 # No swap (K3s wants it off). Resize later with lvextend/lvreduce if needed.
+# Target the first disk that isn't on USB: the install stick counts as a disk too, and with two
+# disks the installer stops to ask.
+d-i partman/early_command string \
+    debconf-set partman-auto/disk "$(for d in $(list-devices disk); do readlink -f /sys/class/block/${d#/dev/} | grep -q /usb/ || { echo $d; break; }; done)"
 d-i partman-auto/method string lvm
 d-i partman-auto-lvm/guided_size string max
 d-i partman-lvm/device_remove_lvm boolean true

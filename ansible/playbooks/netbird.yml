@@ -1,0 +1,40 @@
+# NetBird account setup with OpenTofu and the official provider (netbird/main.tf): the network to
+# the Servers VLAN + the pod network with the servers as routing peers, the Mgmt network for
+# switch/router admin, the access policies and the DNS nameserver group for your domain. Values
+# come from vars.yml; the state lives in the etcd-backup bucket. Needs netbird_api_token (a
+# service user with the Network Admin role).
+#   make netbird            apply
+#   make netbird CHECK=1    show what would change (tofu plan)
+- name: NetBird account (networks, policies, DNS)
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Apply netbird/main.tf
+      community.general.terraform:
+        binary_path: "{{ lookup('ansible.builtin.pipe', 'command -v tofu') }}"   # OpenTofu (mise)
+        project_path: "{{ playbook_dir }}/../../netbird"
+        force_init: true
+        backend_config:
+          bucket: "{{ s3_bucket }}"
+          region: "{{ s3_region }}"
+        complex_vars: true
+        variables:
+          network: "{{ netbird_network }}"
+          lab_group: "{{ netbird_lab_group }}"
+          managers_group: "{{ netbird_managers_group }}"
+          servers_group: "{{ netbird_servers_group }}"
+          admin_ports: "{{ netbird_admin_ports }}"
+          servers_net: "{{ (vlans | selectattr('name', 'equalto', 'servers') | first).net }}.0/24"
+          pod_cidr: "{{ k3s_pod_cidr }}"
+          routing_peers: "{{ groups['server'] }}"
+          mgmt_net: "{{ (vlans | selectattr('name', 'equalto', 'mgmt') | first).net }}.0/24"
+          mgmt_peers: "{{ netbird_mgmt_peers }}"
+          tcp_ports: "{{ netbird_admin_ports + [53] + netbird_pod_ports }}"
+          domain: "{{ domain }}"
+          dns_ip: "{{ adguard_ip }}"
+      environment:
+        NB_PAT: "{{ netbird_api_token }}"
+        NB_MANAGEMENT_URL: "{{ netbird_api_url | default('https://api.netbird.io') }}"
+        AWS_ENDPOINT_URL_S3: "https://{{ s3_endpoint_host }}"
+        AWS_ACCESS_KEY_ID: "{{ s3_access_key }}"
+        AWS_SECRET_ACCESS_KEY: "{{ s3_secret_key }}"

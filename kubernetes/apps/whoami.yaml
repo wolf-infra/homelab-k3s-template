@@ -38,6 +38,7 @@ metadata:
     # The status page's "Cluster" check: Traefik's LoadBalancer IP -> a running pod, end to end.
     mesh.kuma.enable: "true"
     mesh.kuma.name: Cluster
+    mesh.kuma.pages: status   # also on the public page
 spec:
   tls: [{ hosts: ["whoami.${DOMAIN}"], secretName: whoami-tls }]
   rules:

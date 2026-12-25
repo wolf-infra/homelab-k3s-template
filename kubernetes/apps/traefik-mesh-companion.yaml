@@ -55,9 +55,10 @@ spec:
             - { name: MONITOR_PROVIDER, value: kuma }
             - { name: KUMA_URL, value: http://uptime-kuma.uptime-kuma.svc.cluster.local }
             - { name: KUMA_AUTOSETUP, value: "true" }
-            - { name: KUMA_AUTO_ENABLE, value: "false" }   # only Ingresses annotated mesh.kuma.enable
-            - { name: KUMA_GLOBAL_STATUS_PAGE, value: status }
-            - { name: KUMA_GLOBAL_STATUS_PAGE_DOMAIN, value: "status.${DOMAIN}" }
+            - { name: KUMA_AUTO_ENABLE, value: "true" }   # every Ingress; opt out with mesh.kuma.enable: "false"
+            # Every monitor lands on "lab" (the LAN view of status.${DOMAIN}); the public page
+            # "status" only gets those annotated mesh.kuma.pages: status.
+            - { name: KUMA_GLOBAL_STATUS_PAGE, value: lab }
           envFrom: [{ secretRef: { name: traefik-mesh-companion } }]   # KUMA_USERNAME, KUMA_PASSWORD
           readinessProbe:
             exec: { command: [/companion, -health] }

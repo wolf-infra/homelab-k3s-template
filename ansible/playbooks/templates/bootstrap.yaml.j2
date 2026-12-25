@@ -95,6 +95,7 @@ data:
   METALLB_RANGE: {{ metallb_range | to_json }}
   TRAEFIK_IP: {{ traefik_ip | to_json }}
   ADGUARD_IP: {{ adguard_ip | to_json }}
+  POD_CIDR: {{ k3s_pod_cidr | default('10.42.0.0/16') | to_json }}
   MGMT_NET: {{ (vlans | selectattr('name', 'eq', 'mgmt') | map(attribute='net') | first | default('')) | to_json }}
   SWITCH_IP: {{ (dhcp_reservations | default([]) | selectattr('name', 'eq', 'switch') | map(attribute='ip') | first | default('')) | to_json }}
   LONGHORN_BACKUP_TARGET: {{ ('s3://' ~ s3_bucket ~ '@' ~ s3_region ~ '/longhorn') | to_json }}

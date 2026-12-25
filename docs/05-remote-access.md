@@ -126,7 +126,15 @@ same Let's Encrypt certificate a browser would.
 
 ### The public status page
 
-`status.<domain>` is Uptime Kuma's public status page, for checking on the lab from a phone
-without the VPN. Its Ingress (`kubernetes/apps/uptime-kuma.yaml`) only passes the paths a status
-page uses; the dashboard, login and the admin socket stay on `kuma.<domain>`, which is not in
-`public_hosts`. In Kuma, create a status page and set its custom domain to `status.<domain>`.
+`status.<domain>` is Uptime Kuma's status page, for checking on the lab from a phone without the
+VPN. It shows two views at one address:
+
+- **From the internet** (through the tunnel): the page `status`, with only the monitors annotated
+  `mesh.kuma.pages: status` (out of the box, `Cluster`). Its Ingress only passes the paths a status
+  page uses; the dashboard, login and admin socket 404.
+- **From the LAN or NetBird** (AdGuard resolves it to Traefik): the page `lab`, with every monitor,
+  and the rest of Kuma behind it. Traefik tells the two apart by source address: tunnel traffic
+  comes from the cloudflared pods (`k3s_pod_cidr`), everything else is local.
+
+traefik-mesh-companion creates both pages, a monitor for every Ingress, and the page's domain
+mapping (`kubernetes/apps/uptime-kuma.yaml`, `traefik-mesh-companion.yaml`).

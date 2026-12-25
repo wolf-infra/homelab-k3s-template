@@ -10,7 +10,9 @@ Nothing on the router is exposed to the internet: no port forwards and no VPN li
    below; any name works, e.g. an existing `Servers` group), and put it in `secrets.sops.yml`
    as `netbird_setup_key`. `site.yml` joins every node, and a reinstall rejoins on first boot.
 3. **Network route:** `10.10.20.0/24` with routing peer group `homelab-nodes`. Every node can
-   route, so losing one doesn't cut access.
+   route, so losing one doesn't cut access. Managing the nodes over NetBird? Create this route
+   and the access policy (step 5) **before** `site.yml`: its last step runs `kubectl` from your
+   machine against the first server's LAN address.
 4. **DNS:** add a nameserver group that sends `your-domain` to `10.10.20.53` (AdGuard), so
    service names resolve the same way remotely as on the LAN.
 5. **Access policy:** allow only your own devices to reach `homelab-nodes`, on TCP 22, 80, 443

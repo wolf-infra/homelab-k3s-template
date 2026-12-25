@@ -30,10 +30,12 @@
     # Plus the servers' LAN IPs: over the NetBird route to the Servers VLAN, the routing peer
     # masquerades, so the node sees another server as the source.
     - name: Runner key, accepted only from runner_ssh_from
+      vars:
+        runner_from: "{{ [runner_ssh_from] + groups['server'] | map('extract', hostvars, 'lan_ip') | list }}"
       ansible.posix.authorized_key:
         user: "{{ runner_user }}"
         key: "{{ runner_ssh_key }}"
-        key_options: "{{ ('from=\"' ~ ([runner_ssh_from] + groups['server'] | map('extract', hostvars, 'lan_ip') | list) | join(',') ~ '\"') if runner_ssh_from | default('') | length > 0 else omit }}"
+        key_options: "{{ ('from=\"' ~ runner_from | join(',') ~ '\"') if runner_ssh_from | default('') | length > 0 else omit }}"
         exclusive: true
 
     - name: Runner sudo without a password

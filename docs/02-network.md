@@ -19,11 +19,29 @@ All of this lives in the `vlans:` block of `vars.yml`. Change it there, then re-
 ## 1. Render
 
 ```sh
-cd ansible && ansible-playbook playbooks/openwrt.yml   # writes openwrt/{network,dhcp,firewall,wireless,dropbear}
+cd ansible && ansible-playbook playbooks/openwrt.yml   # writes openwrt/{network,dhcp,firewall,dropbear} + Wi-Fi
 ```
 
-Before applying, copy each radio's `path` from your router's stock `/etc/config/wireless`
-into `wifi_radios` in `vars.yml`.
+### Wi-Fi: two modes
+
+Radios are the fragile part of an OpenWrt config: they are matched by PCIe `path` (or `macaddr`),
+MT7621 boards renumber those paths when a card misses a boot, OpenWrt 25.12 ignores `macaddr`,
+and each release can rename them. So `wifi_radios` in `vars.yml` has two modes:
+
+- **`wifi_radios: auto`** (default). No `config wifi-device` sections are rendered. You get
+  `openwrt/wireless.sh` instead of `openwrt/wireless`: a small script you run on the router. It
+  keeps the radio sections the router detected itself, finds the radio for each band with
+  `uci show wireless` (`band='2g'` / `band='5g'`), deletes our managed SSID sections and the stock
+  open `OpenWrt` ones, re-creates them on the right radio, sets `wifi_country` and turns the radios
+  on. It is idempotent: run it again after any upgrade or radio renumbering. Channels stay as the
+  router picked them (change them in LuCI if you want). If one card is missing (say a dead
+  2.4 GHz card), Trusted goes on the band that is left and IoT + guest fall back to 5 GHz with a
+  warning: 2.4 GHz-only devices can't join until the card is back. It stops only if there is no
+  radio at all.
+- **Explicit**: `wifi_radios` is a dict of radios with `band`, `channel`, `htmode` and `path` (or
+  `macaddr`), copied from your router's stock `/etc/config/wireless` (see the comment in
+  `vars.yml.example`). You get a full `openwrt/wireless` file. Full control, but you re-check the
+  paths after every release change.
 
 The same run writes `openwrt/wifi-cards.html`: a printable card with a QR code per network in
 `wifi_qr` (phone cameras join by scanning it). It contains the passphrases, like the UCI files, so
@@ -32,19 +50,33 @@ it stays in the gitignored `openwrt/` folder: print it, don't commit or share it
 
 ## 2. Apply (carefully: you can lock yourself out)
 
+> **Only `/etc/config` files are portable across OpenWrt releases.** Never restore a full
+> `sysupgrade -b` backup taken on an older release onto a newer one: it also restores
+> files outside `/etc/config` (init links, package files) that belong to the old release, and
+> can hang the router at boot. To migrate, copy individual `/etc/config/*` files (or re-render
+> these) and re-apply them.
+
 1. Connect your laptop to **router port lan2–lan4**. Those ports become Trusted access ports,
    so you keep access after the switch to VLANs.
 2. Give the router your SSH key first, and check you can log in with it: in LuCI, **System →
    Administration → SSH-Keys**, paste your public key (`~/.ssh/id_ed25519.pub`). The rendered
    `dropbear` turns password logins off, so the key is your way in (LuCI keeps the root password).
-3. Back up first: `ssh root@192.168.1.1 sysupgrade -b /tmp/backup.tar.gz` and `scp` it off the router.
+3. Back up first, and keep the backup **for this release only** (see above):
+   `ssh root@192.168.1.1 sysupgrade -b /tmp/backup.tar.gz`, then `scp -O` it off the router.
 4. Copy the files over and reboot:
    ```sh
-   scp -O openwrt/{network,dhcp,firewall,wireless,dropbear} root@192.168.1.1:/etc/config/
+   scp -O openwrt/{network,dhcp,firewall,dropbear} root@192.168.1.1:/etc/config/
+   scp -O openwrt/wireless root@192.168.1.1:/etc/config/   # explicit mode only
    ssh root@192.168.1.1 reboot
    ```
-5. Reconnect: the router is now `10.10.10.1`.
-6. If something goes wrong, use OpenWrt failsafe mode (hold reset during boot) and restore the backup.
+5. Reconnect: the router is now `10.10.10.1`. Check you can log in and reach the internet.
+6. Wi-Fi last, once the wired side works (`auto` mode):
+   ```sh
+   ssh root@10.10.10.1 sh -s < openwrt/wireless.sh
+   ```
+   It prints which radio got which SSIDs. Wi-Fi drops for a few seconds while it reloads.
+7. If something goes wrong, use OpenWrt failsafe mode (hold reset during boot) and restore the
+   backup you took in step 3 (same release), or reflash and copy the `/etc/config` files back.
 
 ## 3. Managed switch (manual, in the switch web UI)
 

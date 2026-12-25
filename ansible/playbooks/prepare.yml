@@ -141,10 +141,41 @@
             components: main
             signed_by: https://pkgs.netbird.io/debian/public.key
 
+        # NetBird must write its firewall rules with iptables, not nftables. Its default nftables
+        # backend puts native nft rules into the shared `filter` chains, which iptables-nft
+        # (used by k3s's kube-router network policy controller) can't parse: kube-router panics
+        # ("Parsing nftables rule failed") and k3s crash-loops. With NB_SKIP_NFTABLES_CHECK both
+        # write the same xtables-nft rules, whichever iptables binary k3s picks (host or
+        # bundled), so no k3s setting is needed. That backend shells out to the host's
+        # `iptables`; without it a kernel-mode NetBird has no firewall and doesn't come up.
+        # Kernel WireGuard (the default) stays: NetBird's userspace mode still opens its interface
+        # in the nft chains, and prefer-bundled-bin wouldn't help, both binaries speak iptables-nft.
+        # A drop-in, not `netbird service install --service-env`: it survives the unit being
+        # regenerated on upgrades. The package starts NetBird on install, so the drop-in and
+        # iptables come first and NetBird never creates nftables rules here.
+        # Never switch a running NetBird's backend over NetBird itself (docs/05-remote-access.md).
+        - name: Install iptables (NetBird's firewall backend)
+          ansible.builtin.apt:
+            name: iptables
+            update_cache: true
+
+        - name: Create the NetBird drop-in directory
+          ansible.builtin.file:
+            path: /etc/systemd/system/netbird.service.d
+            state: directory
+            mode: "0755"
+
+        - name: NetBird uses iptables, like kube-router (before NetBird first starts)
+          ansible.builtin.copy:
+            dest: /etc/systemd/system/netbird.service.d/10-iptables.conf
+            mode: "0644"
+            content: |
+              [Service]
+              Environment=NB_SKIP_NFTABLES_CHECK=true
+
         - name: Install NetBird
           ansible.builtin.apt:
             name: netbird
-            update_cache: true
 
         - name: Install NetBird service
           ansible.builtin.command: netbird service install
@@ -156,6 +187,7 @@
             name: netbird
             enabled: true
             state: started
+            daemon_reload: true   # picks up the drop-in; doesn't restart a running NetBird
 
         - name: Check NetBird status
           ansible.builtin.command: netbird status
@@ -164,7 +196,9 @@
           failed_when: false
 
         - name: Join the NetBird network
-          ansible.builtin.command: netbird up --setup-key {{ netbird_setup_key | quote }}
+          # --disable-dns: NetBird would otherwise take over /etc/resolv.conf with a resolver that only
+          # knows NetBird names, and image pulls and Helm repos stop resolving. Nodes use the router's DNS.
+          ansible.builtin.command: netbird up --disable-dns --setup-key {{ netbird_setup_key | quote }}
           when: "'Management: Connected' not in netbird_status.stdout"
           changed_when: true
           no_log: true

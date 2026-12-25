@@ -111,6 +111,7 @@ metadata:
   namespace: homepage
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt
+    mesh.kuma.name: Homepage
 spec:
   tls: [{ hosts: ["home.${DOMAIN}"], secretName: homepage-tls }]
   rules:

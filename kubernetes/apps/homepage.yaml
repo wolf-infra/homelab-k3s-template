@@ -52,7 +52,16 @@ data:
         nodes: { show: true, cpu: true, memory: true, showLabel: true }
     - search: { provider: duckduckgo, target: _blank }
   services.yaml: ""
-  bookmarks.yaml: ""
+  # Admin pages outside the cluster (no Ingress to discover). Over NetBird they go through the
+  # Mgmt route; from home, through Trusted.
+  bookmarks.yaml: |
+    - Admin:
+        - Router:
+            - { icon: openwrt.png, href: "http://${MGMT_NET}.1" }
+        - Switch:
+            - { icon: tp-link.png, href: "http://${SWITCH_IP}" }
+        - NetBird:
+            - { icon: netbird.png, href: "https://app.netbird.io" }
   docker.yaml: ""
 ---
 apiVersion: apps/v1

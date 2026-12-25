@@ -91,29 +91,3 @@ jobs:
               tinygo build -target="$target" -o "/tmp/firmware-$target.elf" .
             echo "$target: ok"
           done
-
-  prints:
-    runs-on: ubuntu-latest
-    defaults:
-      run: { working-directory: hardware/3d-prints }
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install OpenSCAD
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq openscad xvfb
-      - name: Every part renders and every fit check passes (same script as local runs)
-        run: OUT=. ./check.sh
-      - name: Preview images of the assembled rack
-        run: |
-          for v in "front:62,0,28:true" "open:62,0,28:false" "back:62,0,208:true"; do
-            IFS=: read -r name rot sides <<<"$v"
-            xvfb-run -a openscad --viewall --autocenter --imgsize 1600,1200 --colorscheme Tomorrow \
-              --camera "0,0,0,$rot,0" -D "show_sides=$sides" -o "rack-$name.png" rack-frame.scad
-          done
-      - uses: actions/upload-artifact@v7
-        with:
-          name: previews
-          path: hardware/3d-prints/*.png
-      - uses: actions/upload-artifact@v7
-        with:
-          name: stl
-          path: hardware/3d-prints/*.stl

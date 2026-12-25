@@ -1,5 +1,6 @@
-# Rack status LED controller (hardware/rack-led). Pinned to the node the
-# microcontroller is plugged into; talks to it over /dev/rack-led.
+# HexDen Light controller (wolf-infra/hexden, hardware/rack-led), kubernetes
+# source (the default). Pinned to the node the microcontroller is plugged into; talks to it
+# over /dev/rack-led (udev rule: ansible/playbooks/files/99-rack-led.rules, installed by prepare.yml).
 apiVersion: v1
 kind: Namespace
 metadata:

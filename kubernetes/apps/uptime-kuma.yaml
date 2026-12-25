@@ -55,6 +55,7 @@ metadata:
     cert-manager.io/cluster-issuer: letsencrypt
     gethomepage.dev/enabled: "true"
     gethomepage.dev/name: Uptime Kuma
+    mesh.kuma.name: Uptime Kuma
     gethomepage.dev/group: Observability
     gethomepage.dev/icon: uptime-kuma.png
     gethomepage.dev/pod-selector: app=uptime-kuma

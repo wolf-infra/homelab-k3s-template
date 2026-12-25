@@ -56,6 +56,7 @@ spec:
             - { name: KUMA_URL, value: http://uptime-kuma.uptime-kuma.svc.cluster.local }
             - { name: KUMA_AUTOSETUP, value: "true" }
             - { name: KUMA_AUTO_ENABLE, value: "true" }   # every Ingress; opt out with mesh.kuma.enable: "false"
+            - { name: KUMA_DEFAULT_ACCEPTED_STATUS_CODES, value: "200-399" }   # apps answer / with a redirect to their login
             # Every monitor lands on "lab" (the LAN view of status.${DOMAIN}); the public page
             # "status" only gets those annotated mesh.kuma.pages: status.
             - { name: KUMA_GLOBAL_STATUS_PAGE, value: lab }

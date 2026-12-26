@@ -1,0 +1,38 @@
+# Keeps an A record per direct_hosts name (vars.yml) on the home IP, for things the Cloudflare
+# Tunnel can't carry, like game servers. DNS only (no proxy): the name points straight at home.
+# Reuses cert-manager's Cloudflare token (seeded by bootstrap as ddns/cloudflare).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ddns
+  labels: { pod-security.kubernetes.io/enforce: restricted }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: ddns, namespace: ddns }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: ddns } }
+  template:
+    metadata: { labels: { app: ddns } }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: ddns
+          image: favonia/cloudflare-ddns:1.18.0
+          env:
+            - { name: DOMAINS, value: "${DIRECT_HOSTS}" }
+            - { name: PROXIED, value: "false" }
+            - { name: IP6_PROVIDER, value: none }
+          envFrom: [{ secretRef: { name: cloudflare } }]   # CLOUDFLARE_API_TOKEN
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 5m, memory: 16Mi }
+            limits: { memory: 64Mi }

@@ -43,6 +43,20 @@ kind: Secret
 metadata: { name: cloudflare-api-token, namespace: cert-manager }
 stringData:
   api-token: {{ cloudflare_api_token | to_json }}
+{% if direct_hosts | default([]) | length > 0 %}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ddns
+  labels: { pod-security.kubernetes.io/enforce: restricted }
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: cloudflare, namespace: ddns }
+stringData:
+  CLOUDFLARE_API_TOKEN: {{ cloudflare_api_token | to_json }}
+{% endif %}
 ---
 apiVersion: v1
 kind: Secret
@@ -95,6 +109,7 @@ data:
   METALLB_RANGE: {{ metallb_range | to_json }}
   TRAEFIK_IP: {{ traefik_ip | to_json }}
   ADGUARD_IP: {{ adguard_ip | to_json }}
+  DIRECT_HOSTS: {{ direct_hosts | default([]) | map('regex_replace', '$', '.' ~ domain) | join(',') | to_json }}
   POD_CIDR: {{ k3s_pod_cidr | default('10.42.0.0/16') | to_json }}
   MGMT_NET: {{ (vlans | selectattr('name', 'eq', 'mgmt') | map(attribute='net') | first | default('')) | to_json }}
   SWITCH_IP: {{ (dhcp_reservations | default([]) | selectattr('name', 'eq', 'switch') | map(attribute='ip') | first | default('')) | to_json }}

@@ -1,0 +1,75 @@
+# Headlamp: a web UI to see what runs on the cluster (with Flux), and to start/stop apps such as
+# game servers by scaling them. https://headlamp.${DOMAIN}, LAN and NetBird only (not in public_hosts).
+# Log in with the headlamp-user token: it can read everything but Secrets, and scale Deployments
+# only in namespaces that bind headlamp-scale (e.g. games). Full admin stays in k9s.
+#   kubectl -n headlamp get secret headlamp-user -o jsonpath='{.data.token}' | base64 -d
+apiVersion: v1
+kind: Namespace
+metadata: { name: headlamp }
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata: { name: headlamp, namespace: headlamp }
+spec:
+  interval: 24h
+  url: https://kubernetes-sigs.github.io/headlamp/
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata: { name: headlamp, namespace: headlamp }
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: headlamp
+      version: 0.47.0
+      sourceRef: { kind: HelmRepository, name: headlamp }
+  values:
+    pluginsManager:
+      enabled: true
+      config:
+        plugins:
+          - name: flux
+            source: https://artifacthub.io/packages/headlamp/headlamp-plugins/headlamp_flux
+    ingress:
+      enabled: true
+      annotations:
+        cert-manager.io/cluster-issuer: letsencrypt
+        gethomepage.dev/enabled: "true"
+        gethomepage.dev/name: Headlamp
+        gethomepage.dev/group: Admin
+        gethomepage.dev/icon: headlamp.png
+        gethomepage.dev/pod-selector: app.kubernetes.io/name=headlamp
+        mesh.kuma.name: Headlamp
+      hosts: [{ host: "headlamp.${DOMAIN}", paths: [{ path: /, type: Prefix }] }]
+      tls: [{ hosts: ["headlamp.${DOMAIN}"], secretName: headlamp-tls }]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: headlamp-user, namespace: headlamp }
+---
+apiVersion: v1
+kind: Secret
+type: kubernetes.io/service-account-token
+metadata:
+  name: headlamp-user
+  namespace: headlamp
+  annotations: { kubernetes.io/service-account.name: headlamp-user }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: headlamp-user-view }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: view }
+subjects: [{ kind: ServiceAccount, name: headlamp-user, namespace: headlamp }]
+---
+# Bound per namespace with a RoleBinding, never cluster-wide.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: headlamp-scale }
+rules:
+  - apiGroups: [apps]
+    resources: [deployments/scale]
+    verbs: [get, update, patch]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [patch]

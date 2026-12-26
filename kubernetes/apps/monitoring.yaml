@@ -53,6 +53,16 @@ spec:
           resources: { requests: { storage: 10Gi } }
     vlagent:
       enabled: true
+      # The operator's default logsPath mounts all of host /var/lib, which captures
+      # Longhorn's CSI mounts in vlagent's mount namespace: an RWO volume then can't
+      # detach and its pod hangs in ContainerCreating on reschedule. K3s keeps pod
+      # logs entirely under /var/log, so a non-default path (trailing slash) skips
+      # those mounts and only /var/log is mounted.
+      spec:
+        k8sCollector:
+          logsPath: /var/log/containers/
+        volumes: [{ name: varlog, hostPath: { path: /var/log } }]
+        volumeMounts: [{ name: varlog, mountPath: /var/log, readOnly: true }]
 
     alertmanager:
       spec:

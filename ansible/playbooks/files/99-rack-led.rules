@@ -1,5 +1,5 @@
 # Gives the rack LED microcontroller a stable name: /dev/rack-led
-# Copy of hardware/rack-led/udev/99-rack-led.rules in wolf-infra/hexden (HexDen Light).
+# Copy of hardware/rack-led/udev/99-rack-led.rules in studiodrave/hexden (HexDen Light).
 # Find your board's IDs with: udevadm info -a /dev/ttyACM0 | grep -E 'idVendor|idProduct'
 # Keep exactly ONE line uncommented.
 

@@ -1,4 +1,4 @@
-# HexDen Light controller (wolf-infra/hexden, hardware/rack-led), kubernetes
+# HexDen Light controller (studiodrave/hexden, hardware/rack-led), kubernetes
 # source (the default). Pinned to the node the microcontroller is plugged into; talks to it
 # over /dev/rack-led (udev rule: ansible/playbooks/files/99-rack-led.rules, installed by prepare.yml).
 apiVersion: v1

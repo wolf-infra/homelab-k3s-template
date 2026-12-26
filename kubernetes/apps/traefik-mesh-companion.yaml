@@ -46,6 +46,8 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: companion
+          # Pre-move path (repo is now studiodrave/meshpost): it gets every tag until 3.0,
+          # while ghcr.io/studiodrave/meshpost has no release tags yet.
           image: ghcr.io/wolf-infra/traefik-mesh-companion:2.0.0
           env:
             - { name: WATCHER, value: kubernetes }

@@ -10,4 +10,4 @@ resources:
   # - traefik-mesh-companion.yaml   # enable after kuma_admin_password + `make bootstrap`
   # - ddns.yaml   # set direct_hosts in vars.yml first, then `make bootstrap`
   # - cloudflared.yaml   # enable after `make cloudflare` (docs/05-remote-access.md)
-  # - rack-led.yaml   # set rack_led_* in vars.yml first (controller: wolf-infra/hexden, hardware/rack-led)
+  # - rack-led.yaml   # set rack_led_* in vars.yml first (controller: studiodrave/hexden, hardware/rack-led)

@@ -88,7 +88,7 @@ no UPnP or port forward is needed for remote play.
 
 ## traefik-mesh-companion (optional)
 
-[traefik-mesh-companion](https://github.com/wolf-infra/traefik-mesh-companion) (TMC) syncs
+[traefik-mesh-companion](https://github.com/studiodrave/meshpost) (TMC) syncs
 Traefik hostnames to NetBird DNS, Cloudflare and Uptime Kuma/Gatus. With `WATCHER=kubernetes`
 it discovers `Ingress` and `IngressRoute` objects through the API server, with read-only RBAC.
 It never touches certificates: cert-manager keeps owning TLS.

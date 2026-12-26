@@ -129,8 +129,8 @@ kubectl -n flux-system get fluxreport/flux -o yaml   # overall sync status
 Flux syncs from **your private repo** (`git_repo_url`), created from this template:
 
 ```sh
-gh repo create you/homelab --private --template wolf-infra/homelab-k3s-template --clone
-cd homelab && git remote add upstream https://github.com/wolf-infra/homelab-k3s-template.git
+gh repo create you/homelab --private --template studiodrave/homelab-k3s-template --clone
+cd homelab && git remote add upstream https://github.com/studiodrave/homelab-k3s-template.git
 git add -f ansible/inventory/hosts.yml ansible/inventory/group_vars/all/vars.yml \
   ansible/inventory/group_vars/all/secrets.sops.yml .sops.yaml
 ```

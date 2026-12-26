@@ -83,6 +83,38 @@ config rule
 {% endif %}
 {% endfor %}
 
+{% if port_forwards | default([]) | length > 0 %}
+# --- Port forwards (port_forwards in vars.yml) ---
+# WAN -> a MetalLB IP, for what the Cloudflare Tunnel can't carry (game servers). Behind the ISP
+# router (wan_proto dhcp) it needs the same ports forwarded to this router's WAN address too.
+{% for f in port_forwards %}
+{% for proto in (f.proto | default('tcp')).split() %}
+
+config redirect
+	option name 'Forward-{{ f.name }}-{{ proto }}'
+	option src 'wan'
+	option src_dport '{{ f.port }}'
+	option dest 'servers'
+	option dest_ip '{{ f.ip }}'
+	option dest_port '{{ f.port }}'
+	option proto '{{ proto }}'
+	option target 'DNAT'
+{% endfor %}
+{% for v in vlans if v.services | default(false) or v.games | default(false) %}
+
+# {{ v.name }} reaches {{ f.name }} at home too.
+config rule
+	option name 'Allow-{{ f.name }}-{{ v.name }}'
+	option src '{{ v.name }}'
+	option dest 'servers'
+	option dest_ip '{{ f.ip }}'
+	option proto '{{ f.proto | default('tcp') }}'
+	option dest_port '{{ f.port }}'
+	option target 'ACCEPT'
+{% endfor %}
+{% endfor %}
+
+{% endif %}
 # --- Remote admin over NetBird ---
 # Only the NetBird overlay range, arriving via the Servers VLAN, may reach the management UIs.
 config rule

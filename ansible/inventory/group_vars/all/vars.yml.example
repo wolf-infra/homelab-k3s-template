@@ -31,7 +31,7 @@ vlans:
   - { name: trusted, id: 10, net: 10.10.10, forward_to: [iot, gaming, guest], services: true, router_admin: true, dns: adguard }
   - { name: servers, id: 20, net: 10.10.20 }
   - { name: iot,     id: 30, net: 10.10.30, force_dns: true }
-  - { name: gaming,  id: 40, net: 10.10.40 }
+  - { name: gaming,  id: 40, net: 10.10.40, games: true }
   - { name: guest,   id: 50, net: 10.10.50, force_dns: true }
   - { name: mgmt,    id: 99, net: 10.10.99, router_admin: true }
 
@@ -75,6 +75,15 @@ dhcp_reservations:
 public_hosts: []                                 # names under domain, e.g. [status]
 cloudflare_account_id: ""                        # dashboard > account home; same ID as in an R2 endpoint
 cloudflare_tunnel_name: homelab
+
+# --- Direct hosts and port forwards (optional: game servers) --------------------
+# For what the tunnel can't carry. Each direct_hosts name gets a DNS-only A record on the home IP,
+# kept current by kubernetes/apps/ddns.yaml (uncomment it, then `make bootstrap`); it reveals the
+# home IP. Each port_forwards entry becomes a WAN redirect in the rendered OpenWrt firewall, open
+# to VLANs with services or games set. Behind the ISP router, forward the same ports there too.
+# At home, add an AdGuard rewrite <name>.<domain> -> the forward's IP (the wildcard points at Traefik).
+direct_hosts: []                                 # names under domain, e.g. [mc]
+port_forwards: []                                # e.g. [{ name: minecraft, ip: 10.10.20.210, port: 25565, proto: tcp }]
 
 # --- Wi-Fi ----------------------------------------------------------------------
 # wifi_radios: auto (recommended) renders openwrt/wireless.sh instead of a wireless file. Run it on

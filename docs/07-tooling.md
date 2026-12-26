@@ -18,7 +18,7 @@
 | Tool | Why |
 |---|---|
 | **k9s** | Terminal UI for everything: logs, shell into pods, port-forwards. The one you'll use most. |
-| **Headlamp** (desktop app) | A graphical cluster UI with a Flux plugin, using your kubeconfig |
+| **Headlamp** | A graphical cluster UI with a Flux plugin. In the cluster at `https://headlamp.<domain>` (LAN/NetBird, read-only plus starting/stopping apps in namespaces that allow it; token in `kubernetes/apps/headlamp.yaml`), or the desktop app with your kubeconfig |
 | **Flux web UI** | `make ui-flux`: Flux Operator's built-in UI |
 | `flux` CLI | `flux get all -A`, `flux reconcile ks apps --with-source`, `flux logs` |
 | `kubectl krew` plugins | `stern` (logs from many pods at once), `neat` (strips noise from `-o yaml`), `view-secret` |

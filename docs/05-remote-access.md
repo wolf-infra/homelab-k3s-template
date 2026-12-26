@@ -138,3 +138,20 @@ VPN. It shows two views at one address:
 
 traefik-mesh-companion creates both pages, a monitor for every Ingress, and the page's domain
 mapping (`kubernetes/apps/uptime-kuma.yaml`, `traefik-mesh-companion.yaml`).
+
+### Direct hosts (game servers)
+
+The tunnel only carries web traffic. For anything else, such as a game server on its own MetalLB
+IP, list it in `vars.yml`:
+
+- `direct_hosts: [mc]` gives `mc.<domain>` a DNS-only A record on the home IP, kept current by
+  `kubernetes/apps/ddns.yaml` (uncomment it, then `make bootstrap`). Anyone can look up that name
+  and see the home IP.
+- `port_forwards` adds a WAN redirect to the rendered OpenWrt firewall, and lets VLANs with
+  `services` or `games` reach it at home. Behind the ISP router (`wan_proto: dhcp`), forward the
+  same ports there to this router's WAN address too.
+- At home, add an AdGuard rewrite `mc.<domain>` to the forward's IP: AdGuard's wildcard otherwise
+  sends it to Traefik.
+
+Deployments meant to be started and stopped by hand (game servers) leave out `replicas`, so Flux
+doesn't undo a start or stop from Headlamp. Bind `headlamp-scale` in their namespace.
